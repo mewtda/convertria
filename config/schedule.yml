@@ -97,3 +97,13 @@ pre_sale_daily_reconcile:
   cron: "15 4 * * * America/Sao_Paulo"
   class: "PreSale::DailyReconcileJob"
   queue: default
+
+busca_frete_quota_reset:
+  cron: "5 * * * * America/Sao_Paulo"
+  class: "BuscaFrete::QuotaResetJob"
+  queue: default
+
+busca_frete_retention:
+  cron: "30 4 1 * * America/Sao_Paulo"
+  class: "BuscaFrete::RetentionJob"
+  queue: default

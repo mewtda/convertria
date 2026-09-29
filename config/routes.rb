@@ -166,6 +166,15 @@ Rails.application.routes.draw do
   scope '/crm' do
     devise_for :user, skip: [:registrations]
 
+    namespace :busca_frete, path: 'busca_frete', module: 'busca_frete/admin', as: 'busca_frete_admin' do
+      resources :clients, only: %i[index show] do
+        member do
+          post :custom_plans, action: :create_custom_plan
+          post :sync
+        end
+      end
+    end
+
     authenticate :user do
       mount Sidekiq::Web => '/sidekiq'
     end

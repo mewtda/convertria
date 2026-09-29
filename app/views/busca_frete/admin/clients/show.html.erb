@@ -1,0 +1,40 @@
+<div class="container-fluid py-4">
+  <%= link_to '← Lojas', busca_frete_admin_clients_path %>
+  <h1 class="h3 my-3"><%= @client.shop_name.presence || @client.shop_domain %></h1>
+  <p><%= @client.shop_domain %> · <%= @client.shop_email %> · status <strong><%= @client.status %></strong> · plano <strong><%= @client.plan_key || '—' %></strong> · <%= @client.quotes_used %>/<%= @client.quota_limit %> · <%= @client.dev_store ? 'dev store' : 'loja real' %></p>
+  <%= button_to 'Sincronizar com a Shopify', sync_busca_frete_admin_client_path(@client), class: 'btn btn-outline-primary btn-sm' %>
+
+  <h2 class="h5 mt-4">Resultados no ciclo</h2>
+  <p><%= @outcomes.map { |k, v| "#{k}: #{v}" }.join(' · ').presence || 'Nenhuma tentativa.' %></p>
+
+  <h2 class="h5 mt-4">Pacote personalizado</h2>
+  <%= form_with url: custom_plans_busca_frete_admin_client_path(@client), method: :post, class: 'row g-2 align-items-end' do %>
+    <div class="col-auto"><label class="form-label">Cotações/mês</label><input name="quota_limit" class="form-control" required></div>
+    <div class="col-auto"><label class="form-label">Preço (US$)</label><input name="price_usd" class="form-control" required></div>
+    <div class="col-auto"><button class="btn btn-primary">Criar e gerar cobrança</button></div>
+  <% end %>
+  <table class="table table-sm mt-3">
+    <thead><tr><th>#</th><th>Cota</th><th>Preço</th><th>Status</th><th>Link de aprovação</th></tr></thead>
+    <tbody>
+      <% @custom_plans.each do |p| %>
+        <tr><td><%= p.id %></td><td><%= p.quota_limit %></td><td>US$ <%= p.price_usd %></td><td><%= p.status %></td>
+            <td><% if p.confirmation_url %><input class="form-control form-control-sm" readonly value="<%= p.confirmation_url %>"><% end %></td></tr>
+      <% end %>
+    </tbody>
+  </table>
+
+  <h2 class="h5 mt-4">Últimas 100 tentativas</h2>
+  <table class="table table-sm">
+    <thead><tr><th>Quando</th><th>Origem</th><th>CEP</th><th>Resultado</th><th>Contou</th><th>Provedores</th><th>Erro</th></tr></thead>
+    <tbody>
+      <% @attempts.each do |a| %>
+        <tr>
+          <td><%= l(a.created_at, format: '%d/%m %H:%M:%S') %></td><td><%= a.origin %></td><td><%= a.destination_cep %></td>
+          <td><%= a.outcome %></td><td><%= a.counted ? 'sim' : 'não' %></td>
+          <td><%= a.provider_results.map { "#{_1.provider}:#{_1.ok ? 'ok' : "erro #{_1.http_status}"}" }.join(', ') %></td>
+          <td><small><%= a.error_message %></small></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>

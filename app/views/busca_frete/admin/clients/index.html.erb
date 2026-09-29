@@ -1,0 +1,18 @@
+<div class="container-fluid py-4">
+  <h1 class="h3 mb-4">Busca Frete — lojas</h1>
+  <table class="table table-sm align-middle">
+    <thead><tr><th>Loja</th><th>Status</th><th>Plano</th><th>Uso</th><th>Renova</th><th>Instalado</th></tr></thead>
+    <tbody>
+      <% @clients.each do |c| %>
+        <tr>
+          <td><%= link_to c.shop_name.presence || c.shop_domain, busca_frete_admin_client_path(c) %><br><small class="text-muted"><%= c.shop_domain %></small></td>
+          <td><span class="badge bg-<%= { 'active' => 'success', 'quota_exceeded' => 'danger', 'frozen' => 'secondary', 'uninstalled' => 'dark' }.fetch(c.status, 'warning') %>"><%= c.status %></span></td>
+          <td><%= c.plan_key %></td>
+          <td><%= c.quotes_used %> / <%= c.quota_limit %> (<%= c.usage_percent.round %>%)</td>
+          <td><%= c.cycle_ends_at&.strftime('%d/%m/%Y') %></td>
+          <td><%= c.installed_at&.strftime('%d/%m/%Y') %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>

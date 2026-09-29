@@ -123,6 +123,8 @@ module SidebarHelper
     Group.new(label: 'Administrador', desc: 'Só para a equipe Mewtda', icon: 'fa-user-shield', items: [
       nav_item('Usuários', 'Quem acessa o painel', 'fa-user', users_path, path_starts?(users_path)),
       nav_item('Clientes', 'Lojas cadastradas, planos e integrações', 'fa-building', clients_path, clients_active),
+      nav_item('Busca Frete', 'Lojas que usam o app de frete', 'fa-truck', busca_frete_admin_clients_path,
+               path_starts?(busca_frete_admin_clients_path)),
       nav_item('Perfis', 'Permissões de cada tipo de usuário', 'fa-id-badge', profiles_path, path_starts?(profiles_path)),
       nav_item('Sidekiq', 'Filas de tarefas em segundo plano', 'fa-bolt', '/crm/sidekiq', target: '_blank'),
       nav_item('Try-On Virtual', 'Teste da prova virtual por imagem', 'fa-wand-magic-sparkles', try_on_index_path,
