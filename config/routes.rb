@@ -6,6 +6,13 @@ Rails.application.routes.draw do
   constraints(->(req) { req.host.start_with?('app.') }) do
     get '/', to: redirect('/crm'), as: nil
   end
+  # Busca Frete: no `shopify app dev` a application_url é a raiz do túnel.
+  if Rails.env.development?
+    get '/', to: redirect { |_params, req| "/busca_frete/app?#{req.query_string}" },
+             constraints: ->(req) { req.query_parameters['shop'].present? && req.query_parameters['host'].present? }
+    post '/webhooks', to: 'busca_frete/webhooks#create'
+  end
+
   root to: 'home#index'
   get 'site', to: redirect('/')
 
@@ -20,6 +27,13 @@ Rails.application.routes.draw do
 
   # O Pode Trocar (ex-Quero Trocar) agora tem site próprio
   get 'quero-trocar', to: redirect('https://www.podetrocar.com.br/')
+
+  scope '/busca_frete', module: 'busca_frete', as: 'busca_frete' do
+    post 'proxy/quote', to: 'proxy#quote'
+    get 'proxy/settings', to: 'proxy#settings'
+    post 'app/webhooks', to: 'webhooks#create'
+    get 'privacidade', to: 'pages#privacy', as: :privacy
+  end
 
   namespace :integrations do
     match 'shopify/events', to: 'shopify_events#create', via: [:post, :options]
