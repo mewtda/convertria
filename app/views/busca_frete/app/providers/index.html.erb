@@ -1,0 +1,40 @@
+<s-page heading="Provedores de frete">
+  <s-paragraph>Ative um ou mais provedores. A calculadora consulta todos os ativos ao mesmo tempo e mostra as opções juntas.</s-paragraph>
+  <% @credentials.each do |cred| %>
+    <s-section heading="<%= cred.label %>">
+      <form data-bf-form method="post" action="<%= busca_frete_app_provider_path(cred.provider) %>">
+        <s-stack gap="base">
+          <s-checkbox name="enabled" value="true" label="Ativo" <%= 'checked' if cred.enabled %>></s-checkbox>
+          <% unless cred.provider == 'frenet' %>
+            <s-select name="environment" label="Ambiente">
+              <s-option value="production" <%= 'selected' unless cred.sandbox? %>>Produção</s-option>
+              <s-option value="sandbox" <%= 'selected' if cred.sandbox? %>>Sandbox (teste)</s-option>
+            </s-select>
+          <% end %>
+          <% cred.fields.each do |field| %>
+            <% if field[:secret] %>
+              <s-password-field name="credentials[<%= field[:key] %>]" label="<%= field[:label] %>"
+                placeholder="<%= cred[field[:key]].present? ? '•••••••• salvo — deixe vazio para manter' : '' %>"
+                details="<%= field[:help] %>"></s-password-field>
+            <% else %>
+              <s-text-field name="credentials[<%= field[:key] %>]" label="<%= field[:label] %>"
+                value="<%= cred[field[:key]] %>" details="<%= field[:help] %>"></s-text-field>
+            <% end %>
+          <% end %>
+          <s-button type="submit" variant="primary">Salvar</s-button>
+        </s-stack>
+      </form>
+      <% if cred.persisted? %>
+        <form data-bf-form method="post" action="<%= busca_frete_app_provider_test_path(cred.provider) %>" style="margin-top: 12px">
+          <s-button type="submit">Testar conexão</s-button>
+        </form>
+        <% if cred.last_test_at %>
+          <s-paragraph>
+            <s-badge tone="<%= cred.last_test_ok ? 'success' : 'critical' %>"><%= cred.last_test_ok ? 'OK' : 'Falhou' %></s-badge>
+            <%= l(cred.last_test_at, format: '%d/%m %H:%M') %> — <%= cred.last_test_message %>
+          </s-paragraph>
+        <% end %>
+      <% end %>
+    </s-section>
+  <% end %>
+</s-page>

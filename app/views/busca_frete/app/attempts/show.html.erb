@@ -1,0 +1,42 @@
+<s-page heading="Tentativa #<%= @attempt.id %>">
+  <s-section>
+    <s-paragraph><%= l(@attempt.created_at, format: '%d/%m/%Y %H:%M:%S') %> · <%= bf_origin(@attempt.origin) %> · CEP <%= @attempt.destination_cep %> · <%= bf_outcome_badge(@attempt.outcome) %> · <%= @attempt.counted ? 'contou na cota' : 'não contou' %> · <%= @attempt.duration_ms %> ms</s-paragraph>
+    <% if @attempt.error_message.present? %><s-paragraph>Erro: <%= @attempt.error_message %></s-paragraph><% end %>
+  </s-section>
+  <s-section heading="Provedores">
+    <table class="bf-table">
+      <thead><tr><th>Provedor</th><th>OK</th><th>HTTP</th><th>Serviços</th><th>Tempo</th><th>Erro</th></tr></thead>
+      <tbody>
+        <% @attempt.provider_results.each do |r| %>
+          <tr>
+            <td><%= BuscaFrete::ProviderCredential::LABELS[r.provider] %></td>
+            <td><s-badge tone="<%= r.ok ? 'success' : 'critical' %>"><%= r.ok ? 'Sim' : 'Não' %></s-badge></td>
+            <td><%= r.http_status %></td>
+            <td><%= r.raw_services.map { "#{_1['name']} R$ #{_1['price']} (#{_1['days']}d)" }.join(' · ') %></td>
+            <td><%= r.duration_ms %> ms</td>
+            <td><%= r.error_message %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </s-section>
+  <s-section heading="Mostrado ao cliente">
+    <table class="bf-table">
+      <tbody>
+        <% @attempt.options_returned.each do |o| %>
+          <tr><td><%= o['name'] %></td><td><%= o['carrier'] %></td><td><%= o['price_formatted'] %></td><td><%= o['delivery_label'] %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </s-section>
+  <s-section heading="Itens">
+    <table class="bf-table">
+      <thead><tr><th>Produto</th><th>Variante</th><th>Qtd</th><th>Peso (g)</th><th>Preço</th></tr></thead>
+      <tbody>
+        <% @attempt.items.each do |i| %>
+          <tr><td><%= i['product_id'] %></td><td><%= i['variant_id'] %></td><td><%= i['quantity'] %></td><td><%= i['grams'] %></td><td><%= number_to_currency(i['price_cents'].to_i / 100.0, unit: 'R$ ', separator: ',', delimiter: '.') %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </s-section>
+</s-page>

@@ -1,0 +1,28 @@
+<s-page heading="Tentativas de cotação">
+  <s-section>
+    <form method="get" action="<%= busca_frete_app_attempts_path %>">
+      <input type="hidden" name="shop" value="<%= params[:shop] %>">
+      <input type="hidden" name="host" value="<%= params[:host] %>">
+      <s-stack direction="inline" gap="base">
+        <s-select name="outcome" label="Resultado">
+          <s-option value="">Todos</s-option>
+          <% BuscaFrete::AppHelper::OUTCOMES.each do |value, (label, _)| %>
+            <s-option value="<%= value %>" <%= 'selected' if params[:outcome] == value %>><%= label %></s-option>
+          <% end %>
+        </s-select>
+        <s-select name="origin" label="Onde">
+          <s-option value="">Todos</s-option>
+          <% BuscaFrete::AppHelper::ORIGINS.each do |value, label| %>
+            <s-option value="<%= value %>" <%= 'selected' if params[:origin] == value %>><%= label %></s-option>
+          <% end %>
+        </s-select>
+        <s-text-field name="cep" label="CEP" value="<%= params[:cep] %>"></s-text-field>
+        <s-button type="submit">Filtrar</s-button>
+      </s-stack>
+    </form>
+  </s-section>
+  <s-section>
+    <%= render 'busca_frete/app/attempts/table', attempts: @attempts %>
+    <%= will_paginate @attempts, params: { shop: params[:shop], host: params[:host] }, previous_label: 'Anterior', next_label: 'Próxima' %>
+  </s-section>
+</s-page>

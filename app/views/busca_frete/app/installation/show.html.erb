@@ -1,0 +1,26 @@
+<% key = BuscaFrete.api_key %>
+<s-page heading="Instalação">
+  <s-section heading="1. Página de produto">
+    <s-paragraph>Adiciona o bloco "Calculadora de frete" na página de produto. Depois arraste para a posição desejada e clique em Salvar no editor.</s-paragraph>
+    <s-button variant="primary" data-top-href="<%= bf_editor_url(@client, template: 'product', addAppBlockId: "#{key}/product-calculator", target: 'mainSection') %>">Adicionar na página de produto</s-button>
+  </s-section>
+
+  <s-section heading="2. Página do carrinho">
+    <s-button variant="primary" data-top-href="<%= bf_editor_url(@client, template: 'cart', addAppBlockId: "#{key}/cart-calculator", target: 'mainSection') %>">Adicionar na página do carrinho</s-button>
+  </s-section>
+
+  <s-section heading="3. Carrinho drawer">
+    <s-paragraph>Ative a incorporação "Busca Frete (carrinho drawer)". Nos temas Dawn, Horizon e derivados a calculadora entra sozinha no drawer.</s-paragraph>
+    <s-button variant="primary" data-top-href="<%= bf_editor_url(@client, context: 'apps', activateAppId: "#{key}/drawer-embed") %>">Ativar no carrinho drawer</s-button>
+    <s-paragraph>Em outros temas, cole este código no arquivo do carrinho drawer do tema, no lugar onde a calculadora deve aparecer (normalmente acima do subtotal):</s-paragraph>
+    <div class="bf-code">&lt;div id="busca-frete-drawer"&gt;&lt;/div&gt;</div>
+    <s-stack direction="inline" gap="base">
+      <s-button data-copy='<div id="busca-frete-drawer"></div>'>Copiar código</s-button>
+      <s-button href="https://wa.me/<%= BuscaFrete::WHATSAPP_NUMBER %>?text=<%= ERB::Util.url_encode("Olá! Preciso de ajuda para instalar o Busca Frete no carrinho drawer da loja #{@client.shop_domain}") %>" target="_blank">Pedir ajuda no WhatsApp</s-button>
+    </s-stack>
+  </s-section>
+
+  <s-section heading="4. Dimensões dos produtos (opcional)">
+    <s-paragraph>Na tela de cada produto aparecem os campos "Busca Frete: Comprimento/Largura/Altura (cm)". Sem eles, usamos as dimensões padrão da aba Regras. O peso vem do cadastro da variante.</s-paragraph>
+  </s-section>
+</s-page>

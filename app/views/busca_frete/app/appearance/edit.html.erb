@@ -1,0 +1,24 @@
+<s-page heading="Aparência do carrinho drawer">
+  <s-paragraph>Na página de produto e no carrinho, a aparência é ajustada no editor de tema, no próprio bloco. Aqui fica a do carrinho drawer.</s-paragraph>
+  <form data-bf-form method="post" action="<%= busca_frete_app_appearance_path %>">
+    <s-section>
+      <s-stack gap="base">
+        <s-text-field name="drawer_title" label="Título" value="<%= @setting.drawer_title %>"></s-text-field>
+        <s-text-field name="drawer_button_text" label="Texto do botão" value="<%= @setting.drawer_button_text %>"></s-text-field>
+        <s-color-field name="drawer_primary_color" label="Cor do botão" value="<%= @setting.drawer_primary_color %>"></s-color-field>
+        <s-color-field name="drawer_text_color" label="Cor do texto do botão" value="<%= @setting.drawer_text_color %>"></s-color-field>
+        <s-number-field name="drawer_border_radius" label="Arredondamento (px)" value="<%= @setting.drawer_border_radius %>" min="0" max="32"></s-number-field>
+        <s-button type="submit" variant="primary">Salvar</s-button>
+      </s-stack>
+    </s-section>
+  </form>
+  <s-section heading="Prévia">
+    <div style="max-width: 360px; font-family: system-ui">
+      <p style="margin: 0 0 8px; font-weight: 600"><%= @setting.drawer_title %></p>
+      <div style="display: flex; gap: 8px">
+        <input disabled placeholder="00000-000" style="flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: <%= @setting.drawer_border_radius %>px">
+        <button disabled style="padding: 10px 16px; border: 0; border-radius: <%= @setting.drawer_border_radius %>px; background: <%= @setting.drawer_primary_color %>; color: <%= @setting.drawer_text_color %>"><%= @setting.drawer_button_text %></button>
+      </div>
+    </div>
+  </s-section>
+</s-page>

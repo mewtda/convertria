@@ -1,0 +1,72 @@
+<s-page heading="Regras">
+  <form data-bf-form method="post" action="<%= busca_frete_app_rules_path %>">
+    <s-section heading="Origem">
+      <s-text-field name="origin_cep" label="CEP de origem (de onde saem os pedidos)" value="<%= @setting.origin_cep %>" required></s-text-field>
+    </s-section>
+
+    <s-section heading="Acréscimos">
+      <s-stack gap="base">
+        <s-number-field name="extra_days" label="Dias a mais no prazo" value="<%= @setting.extra_days %>" min="0" max="60"></s-number-field>
+        <s-text-field name="extra_price_fixed" label="Valor a mais no frete (R$)" value="<%= number_with_precision(@setting.extra_price_fixed, precision: 2, separator: ',') %>" details="Use negativo para desconto."></s-text-field>
+        <s-text-field name="extra_price_percent" label="Percentual a mais no frete (%)" value="<%= number_with_precision(@setting.extra_price_percent, precision: 2, separator: ',') %>"></s-text-field>
+      </s-stack>
+    </s-section>
+
+    <s-section heading="Exibição">
+      <s-stack gap="base">
+        <s-select name="display_mode" label="Quais opções mostrar">
+          <% { 'all' => 'Todas', 'cheapest' => 'Só a mais barata', 'fastest' => 'Só a mais rápida', 'cheapest_and_fastest' => 'A mais barata e a mais rápida' }.each do |value, label| %>
+            <s-option value="<%= value %>" <%= 'selected' if @setting.display_mode == value %>><%= label %></s-option>
+          <% end %>
+        </s-select>
+        <s-select name="delivery_format" label="Formato do prazo">
+          <s-option value="days" <%= 'selected' if @setting.delivery_format == 'days' %>>Até N dias úteis</s-option>
+          <s-option value="date" <%= 'selected' if @setting.delivery_format == 'date' %>>Data estimada (chega até dd/mm)</s-option>
+        </s-select>
+        <s-checkbox name="include_cart_on_product" value="true" label="Na página de produto, somar o que já está no carrinho" <%= 'checked' if @setting.include_cart_on_product %>></s-checkbox>
+      </s-stack>
+    </s-section>
+
+    <s-section heading="Frete grátis na calculadora">
+      <s-paragraph>Só visual: a regra de frete grátis no checkout continua nas configurações de frete da Shopify.</s-paragraph>
+      <s-stack gap="base">
+        <s-text-field name="free_shipping_threshold" label="A partir de (R$) — vazio desliga" value="<%= @setting.free_shipping_threshold && number_with_precision(@setting.free_shipping_threshold, precision: 2, separator: ',') %>"></s-text-field>
+        <s-text-field name="free_shipping_label" label="Texto no lugar do preço" value="<%= @setting.free_shipping_label %>"></s-text-field>
+      </s-stack>
+    </s-section>
+
+    <s-section heading="Serviços">
+      <% if @known_services.empty? %>
+        <s-paragraph>Teste a conexão de um provedor para listar os serviços aqui.</s-paragraph>
+      <% else %>
+        <table class="bf-table">
+          <thead><tr><th>Serviço</th><th>Ocultar</th><th>Nome exibido</th></tr></thead>
+          <tbody>
+            <% @known_services.each do |svc| %>
+              <% id = "#{svc['provider']}:#{svc['code']}" %>
+              <tr>
+                <td><%= svc['name'] %> <small>(<%= svc['carrier'] %> · <%= BuscaFrete::ProviderCredential::LABELS[svc['provider']] %>)</small></td>
+                <td><s-checkbox name="hidden_services[]" value="<%= id %>" <%= 'checked' if @setting.hidden_services.include?(id) %>></s-checkbox></td>
+                <td><s-text-field name="service_renames[<%= id %>]" value="<%= @setting.service_renames[id] %>" placeholder="<%= svc['name'] %>"></s-text-field></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% end %>
+    </s-section>
+
+    <s-section heading="Dimensões padrão">
+      <s-paragraph>Usadas quando o produto não tem peso ou dimensões. As dimensões por produto ficam nos campos "Busca Frete" da tela do produto.</s-paragraph>
+      <s-stack gap="base">
+        <s-text-field name="default_weight_kg" label="Peso (kg)" value="<%= number_with_precision(@setting.default_weight_kg, precision: 3, separator: ',', strip_insignificant_zeros: true) %>"></s-text-field>
+        <s-text-field name="default_length_cm" label="Comprimento (cm)" value="<%= number_with_precision(@setting.default_length_cm, precision: 1, separator: ',', strip_insignificant_zeros: true) %>"></s-text-field>
+        <s-text-field name="default_width_cm" label="Largura (cm)" value="<%= number_with_precision(@setting.default_width_cm, precision: 1, separator: ',', strip_insignificant_zeros: true) %>"></s-text-field>
+        <s-text-field name="default_height_cm" label="Altura (cm)" value="<%= number_with_precision(@setting.default_height_cm, precision: 1, separator: ',', strip_insignificant_zeros: true) %>"></s-text-field>
+      </s-stack>
+    </s-section>
+
+    <s-section>
+      <s-button type="submit" variant="primary">Salvar regras</s-button>
+    </s-section>
+  </form>
+</s-page>
