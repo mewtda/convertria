@@ -1,0 +1,52 @@
+<s-page heading="Busca Frete">
+  <% if @pending_custom %>
+    <s-banner tone="info" heading="Seu pacote personalizado está pronto">
+      <s-paragraph><%= bf_number(@pending_custom.quota_limit) %> cotações por <%= bf_usd(@pending_custom.price_usd) %> a cada 30 dias.</s-paragraph>
+      <s-button variant="primary" data-top-href="<%= @pending_custom.confirmation_url %>">Aprovar pacote</s-button>
+    </s-banner>
+  <% end %>
+
+  <% case @client.status %>
+  <% when 'quota_exceeded' %>
+    <s-banner tone="critical" heading="Sua cota acabou">
+      <s-paragraph>A calculadora está escondida na loja até <%= @client.cycle_ends_at&.strftime('%d/%m/%Y') %>. Troque de plano para voltar agora.</s-paragraph>
+      <s-button href="<%= app_path_for(busca_frete_app_plans_path) %>">Ver planos</s-button>
+    </s-banner>
+  <% when 'frozen' %>
+    <s-banner tone="critical" heading="Assinatura inativa">
+      <s-paragraph>A calculadora está escondida na loja. Escolha um plano para reativar.</s-paragraph>
+      <s-button href="<%= app_path_for(busca_frete_app_plans_path) %>">Ver planos</s-button>
+    </s-banner>
+  <% else %>
+    <% if @client.usage_percent >= 80 %>
+      <s-banner tone="warning" heading="Você já usou <%= @client.usage_percent.round %>% da cota">
+        <s-paragraph>Quando a cota acabar, a calculadora some da loja até a renovação.</s-paragraph>
+        <s-button href="<%= app_path_for(busca_frete_app_plans_path) %>">Ver planos</s-button>
+      </s-banner>
+    <% end %>
+  <% end %>
+
+  <s-section heading="Uso do ciclo">
+    <s-paragraph>
+      <%= bf_number(@client.quotes_used) %> de <%= bf_number(@client.quota_limit) %> cotações (<%= @client.usage_percent.round %>%)
+      <% if @client.cycle_ends_at %> · renova em <%= @client.cycle_ends_at.strftime('%d/%m/%Y') %><% end %>
+    </s-paragraph>
+    <div class="bf-usage is-<%= bf_usage_tone(@client) %>"><span style="width: <%= [@client.usage_percent, 100].min %>%"></span></div>
+    <s-paragraph>Consultas repetidas do mesmo carrinho e CEP em 10 minutos, CEPs inválidos e falhas dos provedores não contam.</s-paragraph>
+  </s-section>
+
+  <s-section heading="Primeiros passos">
+    <ul class="bf-check">
+      <li class="<%= @client.serving? || @client.status == 'quota_exceeded' ? 'ok' : 'todo' %>">Plano ativo</li>
+      <li class="<%= @setting.origin_cep.present? ? 'ok' : 'todo' %>"><a href="<%= app_path_for(busca_frete_app_rules_path) %>">CEP de origem</a></li>
+      <li class="<%= @enabled_providers.any? ? 'ok' : 'todo' %>"><a href="<%= app_path_for(busca_frete_app_providers_path) %>">Pelo menos um provedor ativo</a></li>
+      <li class="<%= @origins_seen.include?('product') ? 'ok' : 'todo' %>"><a href="<%= app_path_for(busca_frete_app_installation_path) %>">Calculadora na página de produto</a></li>
+      <li class="<%= @origins_seen.include?('cart') ? 'ok' : 'todo' %>"><a href="<%= app_path_for(busca_frete_app_installation_path) %>">Calculadora na página do carrinho</a></li>
+      <li class="<%= @origins_seen.include?('drawer') ? 'ok' : 'todo' %>"><a href="<%= app_path_for(busca_frete_app_installation_path) %>">Calculadora no carrinho drawer</a></li>
+    </ul>
+  </s-section>
+
+  <s-section heading="Últimas tentativas">
+    <%= render 'busca_frete/app/attempts/table', attempts: @recent %>
+  </s-section>
+</s-page>

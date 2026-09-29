@@ -1,0 +1,41 @@
+<s-page heading="Plano">
+  <% if @client.status == 'pending_plan' %>
+    <s-banner tone="info" heading="Escolha um plano para começar">
+      <s-paragraph>A calculadora aparece na loja assim que o plano é aprovado.</s-paragraph>
+    </s-banner>
+  <% end %>
+  <% if @client.pending_plan_key %>
+    <s-banner tone="info">
+      <s-paragraph>Mudança para o plano <%= BuscaFrete::Plans.fetch(@client.pending_plan_key)[:name] %> agendada para a próxima renovação.</s-paragraph>
+    </s-banner>
+  <% end %>
+
+  <s-section>
+    <div class="bf-grid">
+      <% @plans.each do |key, plan| %>
+        <div class="bf-card <%= 'is-current' if @client.plan_key == key && @client.status != 'frozen' %>">
+          <s-heading><%= plan[:name] %></s-heading>
+          <div class="bf-price"><%= bf_usd(plan[:price]) %><small>/mês</small></div>
+          <s-paragraph><%= bf_number(plan[:quota]) %> cotações por mês</s-paragraph>
+          <% if @client.plan_key == key && @client.status != 'frozen' %>
+            <s-badge tone="success">Plano atual</s-badge>
+          <% else %>
+            <form data-bf-form method="post" action="<%= busca_frete_app_subscribe_path(key) %>">
+              <s-button type="submit" variant="primary">Assinar</s-button>
+            </form>
+          <% end %>
+        </div>
+      <% end %>
+      <div class="bf-card <%= 'is-current' if @client.plan_key == 'custom' %>">
+        <s-heading>Personalizado</s-heading>
+        <div class="bf-price">Sob medida</div>
+        <s-paragraph>Mais de 25.000 cotações por mês? Montamos um pacote para a sua loja.</s-paragraph>
+        <s-button href="<%= BuscaFrete.whatsapp_url(@client.shop_domain) %>" target="_blank">Falar com a gente</s-button>
+      </div>
+    </div>
+  </s-section>
+
+  <s-section>
+    <s-paragraph>Cobrança mensal pela Shopify, junto com a fatura da loja. Upgrade vale na hora, com cota nova. Downgrade vale na próxima renovação. Quando a cota acaba, a calculadora some da loja até a renovação ou a troca de plano.</s-paragraph>
+  </s-section>
+</s-page>

@@ -33,6 +33,23 @@ Rails.application.routes.draw do
     get 'proxy/settings', to: 'proxy#settings'
     post 'app/webhooks', to: 'webhooks#create'
     get 'privacidade', to: 'pages#privacy', as: :privacy
+
+    namespace :app, path: 'app' do
+      get 'bounce', to: 'bounce#show'
+      get '/', to: 'home#show', as: :home
+      get 'plans', to: 'plans#index'
+      post 'plans/:plan_key', to: 'plans#subscribe', as: :subscribe
+      get 'providers', to: 'providers#index'
+      post 'providers/:provider', to: 'providers#update', as: :provider
+      post 'providers/:provider/test', to: 'providers#test', as: :provider_test
+      get 'rules', to: 'rules#edit'
+      post 'rules', to: 'rules#update'
+      get 'appearance', to: 'appearance#edit'
+      post 'appearance', to: 'appearance#update'
+      get 'installation', to: 'installation#show'
+      get 'attempts', to: 'attempts#index'
+      get 'attempts/:id', to: 'attempts#show', as: :attempt
+    end
   end
 
   namespace :integrations do

@@ -1,0 +1,20 @@
+<% if attempts.empty? %>
+  <s-paragraph>Nenhuma consulta ainda.</s-paragraph>
+<% else %>
+  <table class="bf-table">
+    <thead><tr><th>Quando</th><th>Onde</th><th>CEP</th><th>Resultado</th><th>Contou</th><th>Opções</th><th>Tempo</th></tr></thead>
+    <tbody>
+      <% attempts.each do |attempt| %>
+        <tr>
+          <td><a href="<%= app_path_for(busca_frete_app_attempt_path(attempt)) %>"><%= l(attempt.created_at, format: '%d/%m %H:%M:%S') %></a></td>
+          <td><%= bf_origin(attempt.origin) %></td>
+          <td><%= attempt.destination_cep %></td>
+          <td><%= bf_outcome_badge(attempt.outcome) %></td>
+          <td><%= attempt.counted ? 'Sim' : 'Não' %></td>
+          <td><%= attempt.options_count %></td>
+          <td><%= attempt.duration_ms %> ms</td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>

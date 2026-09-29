@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="shopify-api-key" content="<%= BuscaFrete.api_key %>">
+  <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
+  <script src="https://cdn.shopify.com/shopifycloud/polaris.js"></script>
+  <title>Busca Frete</title>
+  <style>
+    .bf-usage { height: 8px; background: #e3e3e3; border-radius: 4px; overflow: hidden; margin-top: 8px; }
+    .bf-usage > span { display: block; height: 100%; background: #1a7fe0; }
+    .bf-usage.is-warning > span { background: #e2a300; }
+    .bf-usage.is-critical > span { background: #d72c0d; }
+    .bf-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .bf-card { border: 1px solid #e3e3e3; border-radius: 12px; padding: 16px; background: #fff; }
+    .bf-card.is-current { border-color: #1a7fe0; box-shadow: 0 0 0 1px #1a7fe0; }
+    .bf-price { font-size: 24px; font-weight: 700; margin: 8px 0; }
+    .bf-code { font-family: ui-monospace, monospace; background: #f1f1f1; padding: 12px; border-radius: 8px; word-break: break-all; }
+    .bf-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .bf-table th, .bf-table td { text-align: left; padding: 8px; border-bottom: 1px solid #ebebeb; vertical-align: top; }
+    .bf-check { list-style: none; padding: 0; margin: 0; }
+    .bf-check li { padding: 4px 0; }
+    .bf-check .ok::before { content: "✓ "; color: #1a7f37; font-weight: 700; }
+    .bf-check .todo::before { content: "○ "; color: #8a8a8a; }
+  </style>
+</head>
+<body>
+  <ui-nav-menu>
+    <a href="<%= app_path_for(busca_frete_app_home_path) %>" rel="home">Início</a>
+    <a href="<%= app_path_for(busca_frete_app_providers_path) %>">Provedores</a>
+    <a href="<%= app_path_for(busca_frete_app_rules_path) %>">Regras</a>
+    <a href="<%= app_path_for(busca_frete_app_appearance_path) %>">Aparência</a>
+    <a href="<%= app_path_for(busca_frete_app_installation_path) %>">Instalação</a>
+    <a href="<%= app_path_for(busca_frete_app_attempts_path) %>">Tentativas</a>
+    <a href="<%= app_path_for(busca_frete_app_plans_path) %>">Plano</a>
+  </ui-nav-menu>
+
+  <%= yield %>
+
+  <script>
+    // Forms marcados com data-bf-form vão por fetch (o App Bridge injeta o session token).
+    document.addEventListener('submit', async (event) => {
+      const form = event.target.closest('form[data-bf-form]');
+      if (!form) return;
+      event.preventDefault();
+      const button = form.querySelector('[type="submit"]');
+      button && button.setAttribute('loading', '');
+      try {
+        const response = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
+        const data = await response.json().catch(() => ({}));
+        if (data.redirect_top) { window.open(data.redirect_top, '_top'); return; }
+        shopify.toast.show(data.message || (response.ok ? 'Salvo' : 'Não foi possível salvar'), { isError: !response.ok });
+        if (response.ok && data.reload) setTimeout(() => window.location.reload(), 600);
+      } finally {
+        button && button.removeAttribute('loading');
+      }
+    });
+
+    document.addEventListener('click', (event) => {
+      const copy = event.target.closest('[data-copy]');
+      if (copy) {
+        navigator.clipboard.writeText(copy.dataset.copy).then(() => shopify.toast.show('Copiado'));
+        return;
+      }
+      const top = event.target.closest('[data-top-href]');
+      if (top) window.open(top.dataset.topHref, '_top');
+    });
+  </script>
+</body>
+</html>
