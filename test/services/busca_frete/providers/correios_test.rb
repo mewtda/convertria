@@ -37,4 +37,19 @@ class BuscaFrete::Providers::CorreiosTest < ActiveSupport::TestCase
     assert_requested @token, times: 1
     assert_equal BigDecimal('25.40'), quote(adapter).first.price
   end
+
+  test 'um serviço fora do contrato não derruba os outros' do
+    @cred.update!(credentials: @cred.credentials.merge('services' => '03220, 03298'))
+    stub_request(:get, %r{/preco/v1/nacional/03220}).to_return(status: 400, body: '{"msgs":["Serviço não contratado"]}')
+    stub_request(:get, %r{/preco/v1/nacional/03298}).to_return(status: 200, headers: { 'Content-Type' => 'application/json' }, body: { pcFinal: '18,90' }.to_json)
+    stub_request(:get, %r{/prazo/v1/nacional/03298}).to_return(status: 200, headers: { 'Content-Type' => 'application/json' }, body: { prazoEntrega: 6 }.to_json)
+
+    services = quote
+    assert_equal ['PAC'], services.map(&:name)
+  end
+
+  test 'todos os serviços falhando levanta erro' do
+    stub_request(:get, %r{/preco/v1/nacional/03220}).to_return(status: 400, body: 'x')
+    assert_raises(BuscaFrete::Providers::Error) { quote }
+  end
 end

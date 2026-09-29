@@ -83,4 +83,28 @@ class BuscaFrete::App::SettingsPagesTest < ActionDispatch::IntegrationTest
     page("/busca_frete/app/attempts/#{other.id}")
     assert_response :not_found
   end
+
+  test 'parser de números brasileiros' do
+    parse = BuscaFrete::App::RulesController.method(:decimal)
+    assert_equal BigDecimal('1500'), parse.call('1.500')
+    assert_equal BigDecimal('1234567'), parse.call('1.234.567')
+    assert_equal BigDecimal('200'), parse.call('R$ 200,00')
+    assert_equal BigDecimal('10.5'), parse.call('10.5')
+    assert_equal BigDecimal('-5'), parse.call('-5')
+    assert_nil parse.call('')
+    assert_raises(ArgumentError) { parse.call('abc') }
+  end
+
+  test 'número ilegível não é salvo e responde erro' do
+    @client.setting.update!(free_shipping_threshold: 100)
+    post '/busca_frete/app/rules', headers: @auth, params: { free_shipping_threshold: 'duzentos' }
+    assert_response :unprocessable_entity
+    assert_equal BigDecimal('100'), @client.setting.reload.free_shipping_threshold
+  end
+
+  test 'acréscimo em branco vira zero em vez de erro 500' do
+    post '/busca_frete/app/rules', headers: @auth, params: { extra_price_fixed: '', extra_price_percent: '' }
+    assert_response :success
+    assert_equal 0, @client.setting.reload.extra_price_fixed
+  end
 end

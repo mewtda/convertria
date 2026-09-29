@@ -10,6 +10,9 @@ class BuscaFrete::BillingTest < ActiveSupport::TestCase
   end
 
   def stub_create(client, url = 'https://shopify/confirm')
+    stub_request(:post, graphql_url(client)).with { |r| r.body.include?('partnerDevelopment') }
+      .to_return(status: 200, headers: { 'Content-Type' => 'application/json' },
+                 body: { data: { shop: { plan: { partnerDevelopment: false } } } }.to_json)
     stub_request(:post, graphql_url(client)).with { |r| r.body.include?('appSubscriptionCreate') }
       .to_return(status: 200, headers: { 'Content-Type' => 'application/json' },
                  body: { data: { appSubscriptionCreate: { confirmationUrl: url, userErrors: [] } } }.to_json)
@@ -82,5 +85,16 @@ class BuscaFrete::BillingTest < ActiveSupport::TestCase
     assert_equal 'custom', client.plan_key
     assert_equal 80_000, client.quota_limit
     assert_equal 'accepted', custom.reload.status
+  end
+
+  test 'confere na hora se é dev store antes de cobrar' do
+    client = bf_client(status: 'pending_plan', plan_key: nil, quota_limit: 0, dev_store: false)
+    stub_create(client)
+    stub_request(:post, graphql_url(client)).with { |r| r.body.include?('partnerDevelopment') }
+      .to_return(status: 200, headers: { 'Content-Type' => 'application/json' },
+                 body: { data: { shop: { plan: { partnerDevelopment: true } } } }.to_json)
+    BuscaFrete::Billing.subscribe(client, 'basico')
+    assert_requested(:post, graphql_url(client)) { |r| r.body.include?('appSubscriptionCreate') && JSON.parse(r.body)['variables']['test'] == true }
+    assert client.reload.dev_store
   end
 end

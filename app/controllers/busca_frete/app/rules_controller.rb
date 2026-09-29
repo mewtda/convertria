@@ -5,13 +5,17 @@ module BuscaFrete
                     default_length_cm default_width_cm default_height_cm].freeze
       TEXTS = %w[origin_cep display_mode delivery_format free_shipping_label extra_days].freeze
 
-      # "1.234,56" → 1234.56 · "10,5" → 10.5 · "10.5" → 10.5 · "" → nil
+      THOUSANDS_ONLY = /\A-?\d{1,3}(\.\d{3})+\z/
+      ZERO_WHEN_BLANK = %w[extra_price_fixed extra_price_percent].freeze
+
+      # "1.234,56" → 1234.56 · "1.500" → 1500 · "R$ 10,5" → 10.5 · "10.5" → 10.5 · "" → nil
+      # Texto que não é número levanta ArgumentError.
       def self.decimal(value)
-        str = value.to_s.strip
+        str = value.to_s.gsub(/R\$|\s/, '')
         return nil if str.empty?
 
-        str = str.delete('.').tr(',', '.') if str.include?(',')
-        BigDecimal(str, exception: false)
+        str = str.delete('.').tr(',', '.') if str.include?(',') || str.match?(THOUSANDS_ONLY)
+        BigDecimal(str, exception: false) || raise(ArgumentError, "número inválido: #{value}")
       end
 
       def edit
@@ -22,7 +26,19 @@ module BuscaFrete
       def update
         setting = current_client.setting
         attrs = params.permit(*TEXTS).to_h
-        DECIMALS.each { attrs[_1] = self.class.decimal(params[_1]) if params.key?(_1) }
+        invalid = []
+        DECIMALS.each do |field|
+          next unless params.key?(field)
+
+          attrs[field] = self.class.decimal(params[field])
+          attrs[field] ||= 0 if ZERO_WHEN_BLANK.include?(field)
+        rescue ArgumentError
+          invalid << Setting.human_attribute_name(field)
+        end
+        if invalid.any?
+          return render(json: { message: "Número inválido em: #{invalid.join(', ')}" }, status: :unprocessable_entity)
+        end
+
         # Checkbox desmarcado não é enviado: só zera quando o form completo chega (ele sempre manda origin_cep).
         if params.key?(:origin_cep)
           attrs['include_cart_on_product'] = params[:include_cart_on_product] == 'true'

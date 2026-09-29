@@ -17,6 +17,9 @@ class BuscaFrete::App::PlansControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'assinar devolve o link para abrir fora do iframe' do
+    stub_request(:post, %r{graphql.json}).with { |r| r.body.include?('partnerDevelopment') }
+      .to_return(status: 200, headers: { 'Content-Type' => 'application/json' },
+                 body: { data: { shop: { plan: { partnerDevelopment: true } } } }.to_json)
     stub_request(:post, %r{graphql.json}).with { |r| r.body.include?('appSubscriptionCreate') }
       .to_return(status: 200, headers: { 'Content-Type' => 'application/json' },
                  body: { data: { appSubscriptionCreate: { confirmationUrl: 'https://confirm', userErrors: [] } } }.to_json)

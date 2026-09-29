@@ -9,18 +9,31 @@ module BuscaFrete
       }.freeze
       TOKEN_TTL = 50.minutes
 
+      # Um serviço fora do contrato não derruba os outros; só falha se todos falharem.
       def quote(origin_cep:, destination_cep:, package:)
-        service_codes.map do |code|
-          price = request(:get, "#{host}/preco/v1/nacional/#{code}", headers: auth_headers,
-                                                                    query: price_query(origin_cep, destination_cep, package))
-          term = request(:get, "#{host}/prazo/v1/nacional/#{code}", headers: auth_headers,
-                                                                   query: { cepOrigem: origin_cep, cepDestino: destination_cep })
-          service(code: code, carrier: 'Correios', name: SERVICE_NAMES.fetch(code, "Correios #{code}"),
-                  price: parse_price(price['pcFinal']), days: term['prazoEntrega'])
+        headers = auth_headers
+        errors = []
+        services = service_codes.filter_map do |code|
+          quote_service(code, headers, origin_cep, destination_cep, package)
+        rescue Error => e
+          errors << e
+          nil
         end
+        raise errors.first if services.empty? && errors.any?
+
+        services
       end
 
       private
+
+      def quote_service(code, headers, origin_cep, destination_cep, package)
+        price = request(:get, "#{host}/preco/v1/nacional/#{code}", headers: headers,
+                                                                  query: price_query(origin_cep, destination_cep, package))
+        term = request(:get, "#{host}/prazo/v1/nacional/#{code}", headers: headers,
+                                                                 query: { cepOrigem: origin_cep, cepDestino: destination_cep })
+        service(code: code, carrier: 'Correios', name: SERVICE_NAMES.fetch(code, "Correios #{code}"),
+                price: parse_price(price['pcFinal']), days: term['prazoEntrega'])
+      end
 
       def host = credential.sandbox? ? 'https://apihom.correios.com.br' : 'https://api.correios.com.br'
 

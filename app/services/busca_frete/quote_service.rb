@@ -6,6 +6,8 @@ module BuscaFrete
     VISITOR_LIMIT_PER_MINUTE = 30
     SHOP_LIMIT_PER_MINUTE = 1_200
     CACHE_TTL = 10.minutes
+    LOCK_TTL = 15.seconds
+    LOCK_WAIT = 6
     PROVIDERS_DEADLINE = 10
     UNAVAILABLE = 'Não foi possível calcular o frete agora.'.freeze
 
@@ -37,12 +39,23 @@ module BuscaFrete
       cached = BuscaFrete.cache.read(cache_key(items))
       return finish('cache_hit', 200, cached) if cached
 
-      body, outcome = quote(items)
-      if QuoteAttempt::COUNTED_OUTCOMES.include?(outcome)
-        return finish('quota_exceeded', 200, { hidden: true }) unless Quota.consume!(@client)
+      # Mesma consulta já em andamento (drawer + carrinho, re-render): espera o resultado
+      # dela em vez de cotar e cobrar de novo.
+      unless acquire_lock
+        cached = wait_for_cached_result
+        return finish('cache_hit', 200, cached) if cached
+      end
 
-        @attempt.counted = true
-        BuscaFrete.cache.write(cache_key(items), body, expires_in: CACHE_TTL)
+      begin
+        body, outcome = quote(items)
+        if QuoteAttempt::COUNTED_OUTCOMES.include?(outcome)
+          return finish('quota_exceeded', 200, { hidden: true }) unless Quota.consume!(@client)
+
+          @attempt.counted = true
+          BuscaFrete.cache.write(cache_key(items), body, expires_in: CACHE_TTL)
+        end
+      ensure
+        BuscaFrete.cache.delete(lock_key)
       end
       finish(outcome, 200, body)
     rescue PackageBuilder::InvalidItems => e
@@ -111,6 +124,22 @@ module BuscaFrete
         digest = Digest::SHA1.hexdigest(items.sort_by { [_1['product_id'], _1['variant_id'].to_s] }.to_json)
         "quote:#{@client.id}:#{@attempt.destination_cep}:#{digest}:#{version}"
       end
+    end
+
+    def lock_key = "#{@cache_key}:lock"
+
+    def acquire_lock
+      BuscaFrete.cache.write(lock_key, 1, expires_in: LOCK_TTL, unless_exist: true)
+    end
+
+    def wait_for_cached_result
+      deadline = monotonic + LOCK_WAIT
+      while monotonic < deadline
+        sleep 0.2
+        cached = BuscaFrete.cache.read(@cache_key)
+        return cached if cached
+      end
+      nil
     end
 
     def cep_formatted = "#{@attempt.destination_cep[0, 5]}-#{@attempt.destination_cep[5, 3]}"

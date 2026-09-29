@@ -96,4 +96,26 @@ class BuscaFrete::QuoteServiceTest < ActiveSupport::TestCase
     assert_equal 'rate_limited', @client.quote_attempts.last.outcome
     assert_equal 200, call(visitor: 'cliente-de-verdade').status
   end
+
+  test 'requisição idêntica em andamento: espera o resultado da primeira e não conta de novo' do
+    stub_frenet
+    items = BuscaFrete::PackageBuilder.normalize_items(@params[:items])
+    key = BuscaFrete::QuoteService.new(client: BuscaFrete::Client.find(@client.id), params: @params, visitor: 'x').send(:cache_key, items)
+    BuscaFrete.cache.write("#{key}:lock", 1, expires_in: 15.seconds)
+    Thread.new { sleep 0.3; BuscaFrete.cache.write(key, { options: [{ name: 'PAC' }] }, expires_in: 1.minute) }
+
+    result = call
+    assert_equal 'PAC', result.body[:options].first[:name]
+    assert_equal 'cache_hit', @client.quote_attempts.last.outcome
+    assert_equal 0, @client.reload.quotes_used
+    assert_not_requested :post, 'https://api.frenet.com.br/shipping/quote'
+  end
+
+  test 'trava é liberada depois da cotação' do
+    stub_frenet
+    call
+    items = BuscaFrete::PackageBuilder.normalize_items(@params[:items])
+    key = BuscaFrete::QuoteService.new(client: BuscaFrete::Client.find(@client.id), params: @params, visitor: 'x').send(:cache_key, items)
+    assert_nil BuscaFrete.cache.read("#{key}:lock")
+  end
 end

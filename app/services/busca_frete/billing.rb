@@ -49,7 +49,16 @@ module BuscaFrete
       result['confirmationUrl']
     end
 
-    def test_charge?(client) = BuscaFrete.billing_test? || client.dev_store?
+    DEV_STORE_QUERY = '{ shop { plan { partnerDevelopment } } }'.freeze
+
+    # Confere na hora (o AfterInstallJob pode ainda não ter rodado): dev store nunca leva cobrança real.
+    def test_charge?(client)
+      return true if BuscaFrete.billing_test? || client.dev_store?
+
+      dev = ShopifyGraphql.new(client).query(DEV_STORE_QUERY).dig('shop', 'plan', 'partnerDevelopment') == true
+      client.update!(dev_store: true) if dev
+      dev
+    end
 
     def sync!(client)
       subs = ShopifyGraphql.new(client).query(ACTIVE_QUERY).dig('currentAppInstallation', 'activeSubscriptions')
