@@ -1,0 +1,12 @@
+Olá, <%= @client.shop_name.presence || @client.shop_domain %>!
+
+<% if @level >= 100 %>
+Sua loja usou todas as <%= @client.quota_limit %> cotações do ciclo atual. A calculadora de frete foi escondida da loja até a renovação em <%= @client.cycle_ends_at&.strftime('%d/%m/%Y') %>.
+Para voltar agora, troque de plano no app:
+<% else %>
+Sua loja já usou <%= @client.quotes_used %> de <%= @client.quota_limit %> cotações (<%= @client.usage_percent.round %>%) deste ciclo.
+Se precisar de mais, veja os planos no app:
+<% end %>
+<%= @client.admin_app_url %>
+
+Busca Frete by Mewtda
