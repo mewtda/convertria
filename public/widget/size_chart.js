@@ -14,11 +14,12 @@
   const SIZE_OPTION = /tamanho|size|tam\b|talla/i;
 
   const STYLE = `
-    .mwsz-link { display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .mwsz-link { flex: 0 0 100%; display: inline-flex; align-items: center; gap: 6px; width: max-content; max-width: 100%; margin: 6px 0 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .mwsz-overlay { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .45); font-family: inherit; }
     .mwsz-modal { position: relative; width: 100%; max-width: 420px; max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 20px; background: #fff; color: #111; padding: 22px 20px 20px; box-sizing: border-box; }
     @media (max-width: 640px) { .mwsz-overlay { align-items: flex-end; padding: 0; } .mwsz-modal { max-width: none; border-radius: 20px 20px 0 0; max-height: 92vh; } }
     .mwsz-modal * { box-sizing: border-box; }
+    .mwsz-overlay [hidden] { display: none !important; }
     .mwsz-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
     .mwsz-title { margin: 0; font-size: 17px; font-weight: 600; }
     .mwsz-close { width: 32px; height: 32px; border: 1.5px solid #111; border-radius: 50%; background: #fff; font-size: 16px; line-height: 1; cursor: pointer; color: #111; }
@@ -51,6 +52,7 @@
     .mwsz-note { font-size: 12.5px; color: #8a5a00; }
     .mwsz-actions { display: grid; gap: 8px; width: 100%; }
     .mwsz-table { width: 100%; border-collapse: separate; border-spacing: 0 6px; font-size: 13px; }
+    .mwsz-table th, .mwsz-table td { border: 0 !important; }
     .mwsz-table th { padding: 4px 8px; font-weight: 500; color: #333; text-align: center; }
     .mwsz-table th:first-child, .mwsz-table td:first-child { text-align: left; }
     .mwsz-table td { padding: 10px 8px; text-align: center; background: #f4f4f4; }
@@ -74,12 +76,21 @@
   };
 
   // Marca o tamanho na página: botão/rádio do tema, select de opção ou, por último, a variação no form.
+  // Procura primeiro no bloco do produto principal (a página pode ter compra rápida de outros produtos).
+  const productScope = (product) => {
+    const ids = product.variants.map((v) => String(v.id));
+    const form = [...document.querySelectorAll('form[action*="/cart/add"]')].find((f) => ids.includes(f.querySelector('[name="id"]')?.value));
+    return form?.closest("product-info, .product, section, main") || document;
+  };
+
   const selectSize = (product, option, size) => {
-    const radio = [...document.querySelectorAll('input[type="radio"]')].find((input) => input.value === size && input.closest("form, product-info, variant-selects, variant-radios, .product, main"));
+    const scopes = [productScope(product), document];
+    const pick = (selector, test) => scopes.map((scope) => [...scope.querySelectorAll(selector)].find(test)).find(Boolean);
+    const radio = pick('input[type="radio"]', (input) => input.value === size);
     if (radio) { radio.click(); radio.dispatchEvent(new Event("change", { bubbles: true })); return true; }
-    const select = [...document.querySelectorAll("select")].find((s) => s.name !== "id" && [...s.options].some((o) => o.value === size));
+    const select = pick("select", (s) => s.name !== "id" && [...s.options].some((o) => o.value === size));
     if (select) { select.value = size; select.dispatchEvent(new Event("change", { bubbles: true })); return true; }
-    const button = [...document.querySelectorAll('button, [role="radio"], [data-value]')].find((el) => (el.dataset.value || el.textContent.trim()) === size && el.closest("form, main"));
+    const button = pick('button, [role="radio"], [data-value]', (el) => (el.dataset.value || el.textContent.trim()) === size);
     if (button) { button.click(); return true; }
     const current = new URLSearchParams(location.search).get("variant");
     const base = product.variants.find((v) => String(v.id) === current) || product.variants[0];
