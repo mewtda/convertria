@@ -1,19 +1,73 @@
-<!DOCTYPE html>
-<html lang="<%= I18n.locale %>">
-  <head>
-    <meta charset="utf-8">
-    <title><%= content_for?(:title) ? "#{yield(:title)} - Mewtda" : 'Mewtda' %></title>
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#050507">
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=IBM+Plex+Mono:wght@400;500;700&display=swap">
-    <%= csrf_meta_tags %>
-    <%= csp_meta_tag %>
-    <%= stylesheet_link_tag 'home_city', media: 'all' %>
-  </head>
-  <body class="mw-city">
-    <%= yield %>
-  </body>
+<!doctype html>
+<%#
+  Layout da home pública (home/city.html.erb), feito com o taste-skill
+  (https://github.com/Leonxlnx/taste-skill). O kit do skill (system.css,
+  system.js, motion, ui, layout, moments) fica em public/taste/ e é carregado
+  como arquivo estático, fora do asset pipeline. Não editar os arquivos do kit:
+  o estilo próprio da página fica no <style> do content_for :page_css.
+%>
+<html lang="<%= I18n.locale %>" data-type="software" data-radius="soft" data-ground="sand" data-buttons="pill" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title><%= t('home.taste.meta_title') %></title>
+<meta name="description" content="<%= t('home.taste.meta_description') %>">
+<meta property="og:type" content="website">
+<meta property="og:title" content="<%= t('home.taste.meta_title') %>">
+<meta property="og:description" content="<%= t('home.taste.meta_description') %>">
+<meta property="og:image" content="<%= image_url('landing/share.jpg') %>">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f6f6f4">
+<link rel="canonical" href="https://www.mewtda.com.br/">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<%= csrf_meta_tags %>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/taste/system.css">
+<link rel="stylesheet" href="/taste/ui/cards.css">
+<link rel="stylesheet" href="/taste/motion/motion.css">
+<link rel="stylesheet" href="/taste/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="/taste/layout/layout.css">
+<link rel="stylesheet" href="/taste/icons/icon.css">
+<%# :root como o start.mjs imprimiu (cores da marca Mewtda: o azul do logo como destaque) %>
+<style>
+:root {
+  --p-bg: #f6f6f4; --p-surface: #ecebe7; --p-ink: #16171a; --p-muted: #626364;
+  --p-accent: #0b63ce; --p-accent-ink: #f6f6f4; --p-action: #0b63ce; --p-action-ink: #f6f6f4;
+  --p-inv-bg: #16171a; --p-inv-surface: #232426; --p-inv-ink: #f6f6f4; --p-inv-muted: #989899;
+  --p-inv-accent: #0b63ce; --p-inv-accent-ink: #f6f6f4; --p-inv-action: #0b63ce; --p-inv-action-ink: #f6f6f4;
+  --font-display: "Instrument Sans", system-ui, sans-serif;
+  --font-text: "Instrument Sans", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.028em;
+  --display-tracking-xl: -0.036em;
+  --display-stretch: 96%;
+  --ly-scale: 1.04;
+}
+</style>
+<link rel="stylesheet" href="/taste/ui/base.css">
+<link rel="stylesheet" href="/taste/ui/window/fragment.css">
+<link rel="stylesheet" href="/taste/ui/chat/fragment.css">
+<link rel="stylesheet" href="/taste/ui/notify/fragment.css">
+<link rel="stylesheet" href="/taste/ui/toggles/fragment.css">
+<link rel="stylesheet" href="/taste/ui/integrations/fragment.css">
+<link rel="stylesheet" href="/taste/moments/marquee-row/moment.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="/taste/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="/taste/moments/moments.js">
+<link rel="modulepreload" href="/taste/moments/lib.js">
+<link rel="modulepreload" href="/taste/moments/marquee-row/moment.js">
+<%= yield :page_css %>
+</head>
+<body>
+<%= yield %>
+<script type="module" src="/taste/system.js"></script>
+<script type="module" src="/taste/motion/motion.js"></script>
+<script type="module" src="/taste/layout/layout.js"></script>
+</body>
 </html>
