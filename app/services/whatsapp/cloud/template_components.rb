@@ -2,6 +2,8 @@ module Whatsapp
   module Cloud
     # Lê os componentes de um modelo vindo da Meta e devolve os campos do WhatsappTemplate, mais o motivo
     # quando o painel não consegue enviá-lo (o envio só preenche {{1}} do corpo com o primeiro nome).
+    # Guarda a posição do botão de link e a do botão "Copiar código": o envio informa à Meta o índice de cada
+    # botão que leva parâmetro, e o de link deixa de ser o primeiro quando o "Copiar código" vem antes.
     class TemplateComponents
       def initialize(data)
         @data = data
@@ -20,6 +22,7 @@ module Whatsapp
           footer: footer&.dig('text'),
           button_text: url_button&.dig('text')&.first(25),
           button_url: url_button&.dig('url'),
+          **button_indexes,
           unsupported_reason: unsupported_reason(body, header)
         }
       end
@@ -27,6 +30,11 @@ module Whatsapp
       private
 
       def component(type) = @components.find { |item| item['type'] == type }
+
+      def button_indexes
+        { url_button_index: buttons.index { |button| button['type'] == 'URL' },
+          copy_code_button_index: buttons.index { |button| button['type'] == 'COPY_CODE' } }
+      end
 
       def buttons = Array(component('BUTTONS')&.dig('buttons'))
 
@@ -43,6 +51,7 @@ module Whatsapp
         extra = variables(body['text']) - ['1']
         return 'Usa variáveis além de {{1}}; o painel só preenche o primeiro nome' if extra.any?
         return 'Botão com variável; o painel ainda não preenche o link' if buttons.any? { |button| variables(button['url']).any? }
+        return 'Botão Copiar código; só a recuperação de carrinho preenche o cupom' if buttons.any? { |button| button['type'] == 'COPY_CODE' }
 
         nil
       end

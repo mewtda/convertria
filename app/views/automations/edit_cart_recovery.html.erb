@@ -158,8 +158,11 @@
             <div class="crr-msg__help">
               <p><code>{{1}}</code> no texto vira o primeiro nome do cliente.</p>
               <p>O botão de link deve apontar para
-                <code><%= cart_recovery_link_url(slug: 'x').delete_suffix('x') %>{{1}}</code>: ele abre o checkout
-                do cliente com o cupom já aplicado e conta o clique.</p>
+                <code><%= @client.cart_link_domain.present? ? @client.cart_link_base : cart_recovery_link_url(slug: 'x').delete_suffix('x') %>{{1}}</code>: ele abre o checkout
+                do cliente com o cupom já aplicado e conta o clique.
+                <% unless @client.cart_link_domain.present? %>No WhatsApp o botão mostra o domínio desse link; para mostrar o da loja
+                  (ex.: link.<%= @client.site_url.to_s[%r{//(?:www\.)?([^/]+)}, 1] || 'sualoja.com.br' %>), configure o domínio de links da loja.<% end %></p>
+              <p>Um botão <strong>Copiar código</strong> no modelo recebe o cupom da automação (o cupom precisa estar ligado).</p>
             </div>
           </div>
 
@@ -194,8 +197,11 @@
                         <% if t.footer.present? %><span class="crr-wa__footer"><%= t.footer %></span><% end %>
                         <span class="crr-wa__time"><%= Time.current.strftime('%H:%M') %></span>
                       </div>
+                      <% if t.copy_code_button_index %>
+                        <div class="crr-wa__button" style="order: <%= t.copy_code_button_index %>"><i class="fa-regular fa-copy"></i> Copiar código da oferta</div>
+                      <% end %>
                       <% if t.button_text.present? %>
-                        <div class="crr-wa__button"><i class="fa-solid fa-arrow-up-right-from-square"></i> <%= t.button_text %></div>
+                        <div class="crr-wa__button" style="order: <%= t.url_button_index.to_i %>"><i class="fa-solid fa-arrow-up-right-from-square"></i> <%= t.button_text %></div>
                       <% end %>
                     </div>
                   <% end %>

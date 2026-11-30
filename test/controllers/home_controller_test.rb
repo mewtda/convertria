@@ -55,4 +55,13 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to events_path(utm_code: affiliate.utm_code)
   end
+
+  test 'the root of a store cart link domain goes to the store site' do
+    Client.create!(name: 'Loja', email: "loja-#{SecureRandom.hex(4)}@example.com", site_url: 'https://loja.com.br',
+                   cart_link_domain: 'Link.Loja.com.br')
+
+    get root_path, headers: { 'Host' => 'link.loja.com.br' }
+
+    assert_redirected_to 'https://loja.com.br'
+  end
 end

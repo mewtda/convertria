@@ -110,13 +110,15 @@ class Automation < ApplicationRecord
     errors.add(:end_date, 'deve ser posterior à data de início') if end_date < start_date
   end
 
-  # A recuperação de carrinho só envia modelo cadastrado e aprovado na Meta.
-  # Desligada, salva sem modelo (para deixar datas e cupom prontos antes da aprovação).
+  # A recuperação de carrinho só envia modelo cadastrado e aprovado na Meta (com o botão Copiar código,
+  # só com cupom, que vai no botão). Desligada, salva sem modelo (para deixar datas e cupom prontos antes da aprovação).
   def meta_template_when_active
     if whatsapp_template.nil?
       errors.add(:whatsapp_template, 'precisa ser um modelo cadastrado na Meta para ativar a automação')
     elsif !whatsapp_template.approved?
       errors.add(:whatsapp_template, "\"#{whatsapp_template.label}\" ainda não foi aprovado pela Meta")
+    elsif whatsapp_template.copy_code_button_index && !(include_coupon? && coupon_code.present?)
+      errors.add(:whatsapp_template, "\"#{whatsapp_template.label}\" tem o botão Copiar código: ligue o cupom da automação")
     end
   end
 

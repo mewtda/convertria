@@ -64,6 +64,9 @@ class Client < ApplicationRecord
            :whatsapp_cloud_access_token
 
   before_validation :generate_slug, if: -> { slug.blank? && name.present? }
+  # Domínio de links da recuperação de carrinho (ex.: link.fernandafarah.com.br): um CNAME da loja para o
+  # painel, para o botão do WhatsApp mostrar o domínio da loja. Guardado só como host, sem https:// nem barra.
+  normalizes :cart_link_domain, with: ->(value) { value.to_s.strip.downcase.sub(%r{\Ahttps?://}, '').split('/').first.presence }
 
   validates :name, presence: true
   validates :email, presence: true
@@ -73,11 +76,20 @@ class Client < ApplicationRecord
             format: { with: /\A([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}\z/i,
                       message: 'não parece um domínio válido' },
             allow_blank: true
+  validates :cart_link_domain,
+            format: { with: /\A([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}\z/,
+                      message: 'não parece um domínio válido' },
+            uniqueness: true, allow_blank: true
   validate :logo_must_be_png_or_jpeg, if: -> { logo.attached? }
   validate :logo_must_be_small, if: -> { logo.attached? }
   validates :slug, presence: true, uniqueness: true,
                    format: { with: LandingPage::SLUG_FORMAT, message: 'use só letras minúsculas, números e hífens' },
                    exclusion: { in: LandingPage::RESERVED_PREFIXES, message: 'é reservado pelo sistema' }
+
+  # Link do botão "Finalizar compra" para colar no modelo da Meta: no domínio da loja quando ele está configurado.
+  def cart_link_base
+    "https://#{cart_link_domain.presence || 'www.mewtda.com.br'}/carrinho/"
+  end
 
   def site_url_configured?
     site_url.present?

@@ -127,4 +127,18 @@ class Whatsapp::Cloud::ApiTest < ActiveSupport::TestCase
     HTTParty.stub(:post, ->(url, opts) { seen = [url, opts[:query]] and ok(success: true) }) { @api.enable_template_insights! }
     assert_equal ['https://graph.facebook.com/v26.0/222', { is_enabled_for_insights: true }], seen
   end
+
+  test 'send_template fills the copy code button with the coupon, after the url button' do
+    seen = nil
+    HTTParty.stub(:post, ->(_url, opts) { seen = JSON.parse(opts[:body]) and ok(messages: [{ id: 'w' }]) }) do
+      @api.send_template(to: '16992375432', name: 'carrinho', language: 'pt_BR', url_button_param: 'abc123',
+                         url_button_index: 1, copy_code: 'FF10', copy_code_index: 0)
+    end
+
+    assert_equal [{ 'type' => 'button', 'sub_type' => 'url', 'index' => '1',
+                    'parameters' => [{ 'type' => 'text', 'text' => 'abc123' }] },
+                  { 'type' => 'button', 'sub_type' => 'copy_code', 'index' => '0',
+                    'parameters' => [{ 'type' => 'coupon_code', 'coupon_code' => 'FF10' }] }],
+                 seen.dig('template', 'components')
+  end
 end
