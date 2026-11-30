@@ -2,7 +2,8 @@
 # A sidebar e a busca de telas do cabeçalho ("Buscar telas...") leem daqui, então um item novo entra nos dois.
 # As explicações somem com o "Modo resumido" (classe crm-nav-compact no <html>, guardada no navegador).
 module SidebarHelper
-  Item = Struct.new(:label, :desc, :icon, :url, :active, :target, keyword_init: true)
+  # soon: aparece no menu com "Em breve"; só administradores conseguem abrir.
+  Item = Struct.new(:label, :desc, :icon, :url, :active, :target, :soon, keyword_init: true)
   Group = Struct.new(:label, :desc, :icon, :items, keyword_init: true) do
     def active? = items.any?(&:active)
   end
@@ -27,13 +28,14 @@ module SidebarHelper
   # Lista plana para a busca de telas do cabeçalho (com a explicação, que também é pesquisada).
   def crm_nav_search_items(user)
     crm_nav_sections(user).flat_map { |entry| entry.is_a?(Group) ? entry.items : [entry] }
+                          .reject { |item| item.soon && !user.admin? }
                           .map { |item| { label: item.label, url: item.url, icon: "fa-solid #{item.icon}", desc: item.desc } }
   end
 
   private
 
-  def nav_item(label, desc, icon, url, active = false, target: nil)
-    Item.new(label:, desc:, icon:, url:, active: active ? true : false, target:)
+  def nav_item(label, desc, icon, url, active = false, target: nil, soon: false)
+    Item.new(label:, desc:, icon:, url:, active: active ? true : false, target:, soon:)
   end
 
   def path_starts?(path) = request.path.start_with?(path)
@@ -66,7 +68,9 @@ module SidebarHelper
   def messages_group
     email_active = path_starts?(email_templates_path) || path_starts?('/crm/email_configuration') ||
                    path_starts?(email_suppressions_path)
-    Group.new(label: 'Mensagens', desc: 'Campanhas de e-mail e WhatsApp', icon: 'fa-paper-plane', items: [
+    Group.new(label: 'Mensagens', desc: 'Chat, campanhas de e-mail e WhatsApp', icon: 'fa-paper-plane', items: [
+      nav_item('Chat', 'Converse com os clientes pelo WhatsApp da loja', 'fa-comments', chats_path, path_starts?(chats_path),
+               soon: true),
       nav_item('Campanhas', 'Disparos de e-mail e WhatsApp para uma lista', 'fa-bullhorn', campaigns_path, path_starts?(campaigns_path)),
       nav_item('Segmentos e listas', 'Grupos de clientes para usar nas campanhas', 'fa-layer-group', segments_path,
                path_starts?(segments_path)),

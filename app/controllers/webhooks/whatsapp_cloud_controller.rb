@@ -1,6 +1,6 @@
 module Webhooks
   # Webhook da API Oficial do WhatsApp (app Mewtda na Meta). GET: verificação da assinatura do webhook;
-  # POST: eventos assinados com o segredo do app (X-Hub-Signature-256). Hoje só usa os status das mensagens.
+  # POST: eventos assinados com o segredo do app (X-Hub-Signature-256): status das mensagens e mensagens recebidas (chat).
   class WhatsappCloudController < ActionController::API
     MAX_BYTES = 512.kilobytes
 
@@ -18,7 +18,9 @@ module Webhooks
       return head :payload_too_large if raw.bytesize > MAX_BYTES
       return head :forbidden unless signed?(raw)
 
-      Whatsapp::Cloud::StatusWebhook.process(JSON.parse(raw))
+      payload = JSON.parse(raw)
+      Whatsapp::Cloud::StatusWebhook.process(payload)
+      Whatsapp::Cloud::InboundWebhook.process(payload)
       head :ok
     rescue JSON::ParserError
       head :bad_request

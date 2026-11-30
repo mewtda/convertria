@@ -1,0 +1,26 @@
+<%# locals: (chats:, current:, tab:) %>
+<% if chats.empty? %>
+  <p class="cht-list__empty">Nenhuma conversa aqui.</p>
+<% end %>
+<% chats.each do |chat| %>
+  <%= link_to chats_path(id: chat.id, tab:, q: params[:q].presence), class: "cht-item #{'is-active' if current&.id == chat.id} #{'is-unread' if chat.unread_count.positive?}",
+                                                                     data: { chat_id: chat.id } do %>
+    <span class="cht-avatar"><%= chat.display_name.to_s.delete('+').split.first(2).map { |w| w[0] }.join.upcase.presence || '?' %></span>
+    <span class="cht-item__body">
+      <span class="cht-item__top">
+        <strong class="cht-item__name"><%= chat.display_name %></strong>
+        <small class="cht-item__time"><%= chat.last_message_at && (chat.last_message_at.today? ? chat.last_message_at.strftime('%H:%M') : chat.last_message_at.strftime('%d/%m')) %></small>
+      </span>
+      <span class="cht-item__bottom">
+        <span class="cht-item__preview"><%= chat.last_message_preview %></span>
+        <% if chat.unread_count.positive? %><span class="cht-item__badge"><%= chat.unread_count %></span><% end %>
+      </span>
+      <% if chat.assigned_user || chat.tags.any? %>
+        <span class="cht-item__meta">
+          <% if chat.assigned_user %><span class="cht-chip"><i class="fa-solid fa-headset"></i> <%= chat.assigned_user.name.to_s.split.first %></span><% end %>
+          <% chat.tags.first(2).each do |tag| %><span class="cht-chip cht-chip--tag"><%= tag %></span><% end %>
+        </span>
+      <% end %>
+    </span>
+  <% end %>
+<% end %>

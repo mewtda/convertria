@@ -64,6 +64,16 @@ Rails.application.routes.draw do
     get 'campaigns', to: redirect('/crm/automations'), as: nil
     get 'campaigns/:id', to: redirect('/crm/automations/%{id}/actions'), as: nil
 
+    get   'chat',                     to: 'chats#index', as: :chats
+    get   'chat/poll',                to: 'chats#poll',  as: :poll_chats
+    post  'chat/start',               to: 'chats#start', as: :start_chats
+    post  'chat/:id/messages',        to: 'chats#create_message', as: :chat_messages
+    patch 'chat/:id/assign',          to: 'chats#assign', as: :assign_chat
+    patch 'chat/:id/close',           to: 'chats#close',  as: :close_chat
+    patch 'chat/:id/reopen',          to: 'chats#reopen', as: :reopen_chat
+    patch 'chat/:id/tags',            to: 'chats#tags',   as: :tags_chat
+    get   'chat/:id/media/:message_id', to: 'chats#media', as: :chat_media
+    resources :whatsapp_quick_replies, path: 'chat/respostas-rapidas', only: %i[create destroy]
     get   'automations',                    to: 'automations#index',           as: :automations
     get   'automations/tracking',           to: 'automations#edit_tracking',   as: :edit_tracking_automation
     patch 'automations/tracking',           to: 'automations#update_tracking', as: :tracking_automation

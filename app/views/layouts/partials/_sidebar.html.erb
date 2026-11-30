@@ -50,13 +50,23 @@
           </summary>
           <div class="crm-sidebar__submenu-body">
             <% entry.items.each do |item| %>
-              <%= link_to item.url, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if item.active}",
-                                    target: item.target do %>
-                <i class="fa-solid <%= item.icon %> crm-fa"></i>
-                <span class="crm-sidebar__text">
-                  <span class="crm-sidebar__label"><%= item.label %></span>
-                  <span class="crm-sidebar__desc"><%= item.desc %></span>
+              <% if item.soon && !current_user.admin? %>
+                <span class="crm-sidebar__link crm-sidebar__link--sub crm-sidebar__link--soon" title="Em breve">
+                  <i class="fa-solid <%= item.icon %> crm-fa"></i>
+                  <span class="crm-sidebar__text">
+                    <span class="crm-sidebar__label"><%= item.label %> <span class="crm-sidebar__soon">Em breve</span></span>
+                    <span class="crm-sidebar__desc"><%= item.desc %></span>
+                  </span>
                 </span>
+              <% else %>
+                <%= link_to item.url, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if item.active}",
+                                      target: item.target do %>
+                  <i class="fa-solid <%= item.icon %> crm-fa"></i>
+                  <span class="crm-sidebar__text">
+                    <span class="crm-sidebar__label"><%= item.label %><% if item.soon %> <span class="crm-sidebar__soon">Em breve</span><% end %></span>
+                    <span class="crm-sidebar__desc"><%= item.desc %></span>
+                  </span>
+                <% end %>
               <% end %>
             <% end %>
           </div>
