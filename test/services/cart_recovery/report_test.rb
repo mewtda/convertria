@@ -86,4 +86,14 @@ class CartRecovery::ReportTest < ActiveSupport::TestCase
     assert_equal 24, report.by_hour.size
     assert_equal 2, report.funnel.first[1]
   end
+
+  test 'cliques no link entram no resumo, no funil e no filtro' do
+    clicked = checkout(phone: '+5511900000009', first_notified_at: 1.day.ago, link_clicks: 2)
+    checkout(phone: '+5511900000008', first_notified_at: 1.day.ago)
+
+    assert_equal 1, report.summary[:clicked]
+    assert_equal 50.0, report.summary[:click_rate]
+    assert_includes report.funnel, ['Clicou no link', 1]
+    assert_equal [clicked], report.filter(clicked: '1').map(&:checkout)
+  end
 end

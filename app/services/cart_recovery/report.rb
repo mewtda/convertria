@@ -59,10 +59,11 @@ module CartRecovery
       @rows ||= build_rows
     end
 
-    def filter(status: nil, q: nil, coupon: nil, sort: nil)
+    def filter(status: nil, q: nil, coupon: nil, clicked: nil, sort: nil)
       list = rows
       list = list.select { |row| row.stage == status } if STATUSES.key?(status)
       list = list.select(&:coupon_used?) if coupon == 'used'
+      list = list.select { |row| row.checkout.link_clicks.to_i.positive? } if clicked == '1'
       if q.present?
         term = q.to_s.downcase.strip
         digits = term.gsub(/\D/, '')
@@ -81,6 +82,7 @@ module CartRecovery
         sent = rows.select { |r| r.checkout.first_notified_at.present? && r.checkout.skip_reason.blank? }
         delivered = sent.count { |r| %w[delivered read].include?(r.checkout.whatsapp_status) }
         read = sent.count { |r| r.checkout.whatsapp_status == 'read' }
+        clicked = sent.count { |r| r.checkout.link_clicks.to_i.positive? }
         failed = rows.count { |r| r.checkout.skip_reason.present? || r.checkout.whatsapp_status == 'failed' }
         converted = rows.select(&:converted?)
         organic = rows.select(&:organic?)
@@ -90,7 +92,8 @@ module CartRecovery
         {
           count: rows.size, with_phone: with_phone.size, total:,
           average_ticket: rows.empty? ? 0.to_d : (total / rows.size).round(2),
-          sent: sent.size, delivered:, read:, failed:,
+          sent: sent.size, delivered:, read:, failed:, clicked:,
+          click_rate: percent(clicked, sent.size),
           converted: converted.size, recovered_total: recovered,
           recovered_ticket: converted.empty? ? 0.to_d : (recovered / converted.size).round(2),
           organic: organic.size, organic_total: organic.sum(&:revenue),
@@ -121,7 +124,7 @@ module CartRecovery
     def funnel
       s = summary
       [['Abandonados', s[:count]], ['Com telefone', s[:with_phone]], ['Mensagem enviada', s[:sent]],
-       ['Entregue', s[:delivered]], ['Lida', s[:read]], ['Compraram', s[:converted]]]
+       ['Entregue', s[:delivered]], ['Lida', s[:read]], ['Clicou no link', s[:clicked]], ['Compraram', s[:converted]]]
     end
 
     def by_hour

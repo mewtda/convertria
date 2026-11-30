@@ -66,3 +66,4 @@
   .crr-kpis--main, .crr-kpis--small { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .crr-kpi strong { font-size: 19px; line-height: 26px; }
 }
+.crr-sub--click { color: var(--primary); }

@@ -93,12 +93,13 @@ class AutomationsController < ApplicationController
     @report = CartRecovery::Report.new(@client, from:, to:)
     previous_span = to - from
     @previous = CartRecovery::Report.new(@client, from: from - previous_span, to: from).summary
-    @list = @report.filter(status: params[:status], q: params[:q], coupon: params[:coupon], sort: params[:sort])
+    @list = @report.filter(status: params[:status], q: params[:q], coupon: params[:coupon], clicked: params[:clicked],
+                           sort: params[:sort])
                    .paginate(page: params[:page], per_page: 25)
   end
 
   def cart_recovery_filter_params
-    params.permit(:period, :from, :to, :status, :q, :coupon, :sort, :page).to_h.compact_blank
+    params.permit(:period, :from, :to, :status, :q, :coupon, :clicked, :sort, :page).to_h.compact_blank
   end
 
   def parse_date(value)

@@ -1,7 +1,7 @@
 <%# locals: (period:, from_date:, to_date:, filters:, tab:, report:) %>
 <%= form_with url: edit_cart_recovery_automation_path, method: :get, class: 'crr-period', local: true, data: { turbo: false } do %>
   <%= hidden_field_tag :tab, tab, id: nil, data: { screen_tab_input: true } %>
-  <% filters.slice('status', 'q', 'coupon', 'sort').each do |key, value| %>
+  <% filters.slice('status', 'q', 'coupon', 'clicked', 'sort').each do |key, value| %>
     <%= hidden_field_tag key, value, id: nil %>
   <% end %>
   <div class="crr-period__chips" role="group" aria-label="Período">

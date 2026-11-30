@@ -26,5 +26,8 @@
       <span class="crr-muted">não usou</span>
     <% end %>
   </td>
-  <td><%= duration.call(row.time_after_message) %></td>
+  <td>
+    <%= duration.call(row.time_after_message) %>
+    <% if c.link_clicks.to_i.positive? %><small class="crr-sub crr-sub--click"><i class="fa-solid fa-arrow-pointer"></i> clicou no link</small><% end %>
+  </td>
 </tr>

@@ -30,6 +30,6 @@ class AbandonedCheckout < ApplicationRecord
   private
 
   def random_slug
-    SecureRandom.hex(6)
+    SecureRandom.hex(16)
   end
 end
