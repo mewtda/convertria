@@ -80,6 +80,23 @@ class Billing::UsageAndInvoiceTest < ActiveSupport::TestCase
     assert_equal BigDecimal('100.30'), invoice.total
   end
 
+  test 'invoice also charges the WhatsApp cart recovery messages accepted by Meta' do
+    client = build_client(plan_name: 'Pro', plan_price: '100,00')
+    base = { whatsapp_provider: 'cloud', phone: '+5516990000000', checkout_created_at: Time.current }
+    2.times { |i| client.abandoned_checkouts.create!(base.merge(shopify_checkout_id: "ok#{i}", first_notified_at: Time.current)) }
+    client.abandoned_checkouts.create!(base.merge(shopify_checkout_id: 'recusada', first_notified_at: Time.current,
+                                                  skip_reason: 'API Oficial: bloqueado'))
+    client.abandoned_checkouts.create!(base.merge(shopify_checkout_id: 'antiga', first_notified_at: 2.months.ago))
+    client.abandoned_checkouts.create!(base.merge(shopify_checkout_id: 'fila'))
+
+    invoice = Billing::Invoice.new(client)
+
+    assert_equal 0, invoice.campaign_whatsapp_messages
+    assert_equal 2, invoice.cart_recovery_whatsapp_messages
+    assert_equal 2, invoice.whatsapp_messages_sent
+    assert_equal BigDecimal('100.20'), invoice.total
+  end
+
   test 'SES service stops at the daily email limit and counts sends' do
     client = build_client(daily_email_limit: 1, email_sending_domain: 'loja.com.br', ses_verification_status: 'verified')
     fake_ses = Minitest::Mock.new

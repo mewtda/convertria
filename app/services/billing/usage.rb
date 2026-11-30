@@ -14,6 +14,9 @@ module Billing
     # Mensagens de campanha pela API Oficial aceitas pela Meta (base da taxa da plataforma).
     def campaign_whatsapp_count(range) = campaign_whatsapp_scope(range).count
 
+    # Mensagens da recuperação de carrinho pela API Oficial aceitas pela Meta (também pagam a taxa).
+    def cart_recovery_whatsapp_count(range) = whatsapp_scope(range).count
+
     def today(channel)
       count(channel, today_range(channel))
     end
