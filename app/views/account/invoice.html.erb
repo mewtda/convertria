@@ -47,7 +47,10 @@
         <tr>
           <td>
             <strong>Mensagens de WhatsApp (API Oficial)</strong>
-            <small>Taxa da plataforma por mensagem de campanha enviada. A tarifa da mensagem é cobrada pela Meta direto no cartão da conta do WhatsApp.</small>
+            <small>Taxa da plataforma por mensagem enviada:
+              <%= number_with_delimiter(@invoice.campaign_whatsapp_messages, delimiter: '.') %> de campanhas e
+              <%= number_with_delimiter(@invoice.cart_recovery_whatsapp_messages, delimiter: '.') %> da recuperação de carrinho.
+              A tarifa da mensagem é cobrada pela Meta direto no cartão da conta do WhatsApp.</small>
           </td>
           <td class="invoice-table__amount invoice-table__hide-sm"><%= number_with_delimiter(@invoice.whatsapp_messages_sent, delimiter: '.') %></td>
           <td class="invoice-table__amount invoice-table__hide-sm"><%= brl.call(Billing::Invoice::WHATSAPP_PRICE_PER_MESSAGE) %></td>
