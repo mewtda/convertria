@@ -108,8 +108,8 @@
         <%= link_to edit_cart_recovery_automation_path, class: 'crm-btn crm-btn--primary automations-card__cta' do %>
           <%= @cart_recovery_automation.nil? ? 'Configurar' : 'Editar' %>
         <% end %>
-        <%= link_to cart_recovery_data_automation_path, class: 'crm-btn crm-btn--secondary automations-card__cta' do %>
-          Ver Dados
+        <%= link_to edit_cart_recovery_automation_path(tab: 'resultados'), class: 'crm-btn crm-btn--secondary automations-card__cta' do %>
+          Ver resultados
         <% end %>
       </div>
     </div>

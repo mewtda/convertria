@@ -1,0 +1,30 @@
+<%# locals: (row:, brl:, duration:) %>
+<% c = row.checkout %>
+<tr>
+  <td>
+    <div class="crr-person">
+      <strong><%= row.name %></strong>
+      <% if c.phone.present? %><small><%= phone_link(c.phone) %></small><% end %>
+      <% if c.email.present? %><small><%= c.email %></small><% end %>
+    </div>
+  </td>
+  <td>
+    <strong><%= c.total_price.present? ? brl.call(c.total_price) : '—' %></strong>
+    <small class="crr-sub"><%= c.checkout_created_at&.strftime('%d/%m %H:%M') %></small>
+  </td>
+  <td>
+    <strong><%= brl.call(row.revenue) %></strong>
+    <small class="crr-sub">
+      <%= row.order ? "##{row.order.shopify_order_number.to_s.delete_prefix('#')}" : 'Checkout finalizado' %>
+      · <%= row.bought_at.strftime('%d/%m %H:%M') %>
+    </small>
+  </td>
+  <td>
+    <% if row.coupon_used? %>
+      <span class="crm-tag crm-tag--success"><i class="fa-solid fa-ticket"></i> <%= c.first_coupon_code %></span>
+    <% else %>
+      <span class="crr-muted">não usou</span>
+    <% end %>
+  </td>
+  <td><%= duration.call(row.time_after_message) %></td>
+</tr>

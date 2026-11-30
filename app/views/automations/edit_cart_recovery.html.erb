@@ -5,11 +5,14 @@
   @automation.no_end_date = true if @automation.persisted? && @automation.end_date.nil?
   no_end_date = @automation.no_end_date
   meta_templates = @client.whatsapp_templates.approved.order(:label).to_a
+  summary = @report.summary
   tabs = [
+    ['resultados', 'Resultados', 'fa-chart-line'],
+    ['checkouts', 'Checkouts', 'fa-table-list', summary[:count]],
     ['geral', 'Geral', 'fa-sliders'],
-    ['mensagens', 'Mensagens', 'fa-comment-dots'],
-    ['resultados', 'Resultados', 'fa-chart-line']
+    ['mensagens', 'Mensagem', 'fa-comment-dots']
   ]
+  default_tab = @automation.persisted? ? 'resultados' : 'geral'
   switch = lambda do |form, attribute, label, description|
     content_tag(:label, class: 'scr-switch') do
       safe_join([
@@ -36,9 +39,6 @@
       <p>Mensagens de WhatsApp para quem abandonou o checkout de <%= @client.name %></p>
     </div>
     <div class="scr-header__actions">
-      <%= link_to cart_recovery_data_automation_path, class: 'crm-btn crm-btn--secondary' do %>
-        <i class="fa-solid fa-table-list"></i> Checkouts abandonados
-      <% end %>
       <%= link_to automations_path, class: 'crm-btn crm-btn--secondary' do %>
         <i class="fa-solid fa-arrow-left"></i> Automações
       <% end %>
@@ -71,7 +71,7 @@
   </nav>
 
   <%= form_with model: @automation, url: cart_recovery_automation_path, method: :patch, html: { autocomplete: 'off' } do |form| %>
-    <%= hidden_field_tag :tab, params[:tab], data: { screen_tab_input: true } %>
+    <%= hidden_field_tag :tab, params[:tab], id: nil, data: { screen_tab_input: true } %>
 
     <section class="scr-panel" data-panel="geral" hidden>
       <div class="scr-grid">
@@ -179,23 +179,8 @@
     </div>
   <% end %>
 
-  <section class="scr-panel" data-panel="resultados" hidden>
-    <div class="scr-header">
-      <h2 class="scr-card__title"><i class="fa-solid fa-chart-line"></i> Checkouts abandonados</h2>
-      <div class="scr-header__actions">
-        <% [7, 30, 90].each do |days| %>
-          <%= link_to "#{days} dias", edit_cart_recovery_automation_path(period: days, tab: 'resultados'),
-                      class: "crm-btn #{days == @period ? 'crm-btn--primary' : 'crm-btn--secondary'}" %>
-        <% end %>
-      </div>
-    </div>
-    <div class="scr-kpis">
-      <div class="scr-kpi"><span>Ticket médio</span><strong><%= brl.call(@metrics[:average_ticket]) %></strong></div>
-      <div class="scr-kpi"><span>Checkouts abandonados</span><strong><%= @metrics[:count] %></strong></div>
-      <div class="scr-kpi"><span>Valor abandonado</span><strong><%= brl.call(@metrics[:total]) %></strong></div>
-      <div class="scr-kpi"><span>Valor recuperado</span><strong><%= brl.call(@metrics[:recovered_total]) %></strong><span><%= @metrics[:recovered_count] %> checkout(s)</span></div>
-    </div>
-  </section>
+  <%= render 'automations/cart_recovery_results', report: @report, summary:, previous: @previous, list: @list,
+             period: @period, from_date: @from_date, to_date: @to_date, filters: @filters, automation: @automation %>
 </div>
 
 <script>
@@ -204,10 +189,10 @@
     var tabs = root.querySelectorAll('.scr-tab');
     var panels = root.querySelectorAll('.scr-panel');
     var save = root.querySelector('[data-screen-save]');
-    var input = root.querySelector('[data-screen-tab-input]');
+    var inputs = root.querySelectorAll('[data-screen-tab-input]');
     var formTabs = ['geral', 'mensagens'];
     var show = function (key) {
-      if (!root.querySelector('.scr-panel[data-panel="' + key + '"]')) key = 'geral';
+      if (!root.querySelector('.scr-panel[data-panel="' + key + '"]')) key = <%= raw default_tab.to_json %>;
       tabs.forEach(function (t) {
         var on = t.dataset.tab === key;
         t.classList.toggle('is-active', on);
@@ -215,14 +200,15 @@
       });
       panels.forEach(function (p) { p.hidden = p.dataset.panel !== key; });
       save.hidden = formTabs.indexOf(key) === -1;
-      input.value = key;
+      inputs.forEach(function (i) { i.value = key; });
+      window.dispatchEvent(new Event('resize'));
       history.replaceState(null, '', '#' + key);
     };
     tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.dataset.tab); }); });
     root.querySelectorAll('[data-tab-link]').forEach(function (a) {
       a.addEventListener('click', function (e) { e.preventDefault(); show(a.dataset.tabLink); });
     });
-    show((location.hash || '').slice(1) || <%= raw params[:tab].to_s.to_json %>);
+    show((location.hash || '').slice(1) || <%= raw params[:tab].to_s.to_json %> || <%= raw default_tab.to_json %>);
 
     var noEnd = document.getElementById('automation_no_end_date');
     var endInput = root.querySelector('[data-end-date-input]');

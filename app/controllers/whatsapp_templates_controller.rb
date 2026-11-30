@@ -16,6 +16,7 @@ class WhatsappTemplatesController < ApplicationController
     @stats_error ||= flash[:stats_error]
     @templates = @client.whatsapp_templates.where.not(status: 'draft').ordered
     @stats_synced_at = @templates.filter_map(&:stats_synced_at).max
+    @panel_stats = panel_stats
   end
 
   # Botão "Atualizar da Meta": importa os modelos da conta conectada, status e números.
@@ -40,6 +41,29 @@ class WhatsappTemplatesController < ApplicationController
   end
 
   private
+
+  # Mensagens que o próprio painel enviou por modelo, na mesma janela dos números da Meta: recuperação de
+  # carrinho + campanhas. A análise de modelos da Meta chega atrasada (ou zerada, sem insights ligados);
+  # esta contagem sai na hora. Entregues/lidas vêm do webhook de status da Meta.
+  def panel_stats
+    since = Whatsapp::Cloud::TemplateSync::STATS_DAYS.days.ago
+    stats = Hash.new { |h, k| h[k] = { sent: 0, delivered: 0, read: 0 } }
+    @client.abandoned_checkouts.where(whatsapp_provider: 'cloud', skip_reason: nil, first_notified_at: since..)
+           .where.not(whatsapp_template_id: nil).group(:whatsapp_template_id, :whatsapp_status).count
+           .each { |(id, status), n| add_panel_stat(stats[id], status, n) }
+    CampaignRecipient.joins(:campaign, :message).where(campaigns: { client_id: @client.id })
+                     .where(channel: 'whatsapp', status: 'sent', sent_at: since..)
+                     .where.not(campaign_messages: { whatsapp_template_id: nil })
+                     .group('campaign_messages.whatsapp_template_id', :delivery_status).count
+                     .each { |(id, status), n| add_panel_stat(stats[id], status, n) }
+    stats
+  end
+
+  def add_panel_stat(row, status, count)
+    row[:sent] += count
+    row[:delivered] += count if %w[delivered read].include?(status)
+    row[:read] += count if status == 'read'
+  end
 
   def api
     @api ||= Whatsapp::Cloud::Api.new(@client)

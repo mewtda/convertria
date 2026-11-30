@@ -36,6 +36,7 @@ class SendCartRecoveryTemplateJob < ApplicationJob
       url_button_param: (checkout.slug if template.button_url.to_s.include?(WhatsappTemplate::VARIABLE))
     )
     checkout.update!(first_notified_at: Time.current, first_message_sent: template.preview_body(first_name),
+                     whatsapp_template_id: template.id,
                      whatsapp_provider: 'cloud', skip_reason: nil, whatsapp_message_id: message_id,
                      whatsapp_status: 'sent', whatsapp_status_at: Time.current, whatsapp_error: nil)
   rescue Whatsapp::Cloud::Api::Blocked => e

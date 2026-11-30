@@ -36,7 +36,8 @@
       <p class="cx-muted wt-stats-note">
         Os modelos são criados e aprovados no Gerenciador do WhatsApp da Meta e aparecem aqui sozinhos.
         Números da Meta dos últimos <%= Whatsapp::Cloud::TemplateSync::STATS_DAYS %> dias<% if @stats_synced_at %>,
-        atualizados há <%= time_ago_in_words(@stats_synced_at) %><% end %>.
+        atualizados há <%= time_ago_in_words(@stats_synced_at) %><% end %>. A Meta processa a análise de modelos
+        com atraso; embaixo de cada número aparece o que o próprio painel enviou, que conta na hora.
       </p>
       <% if @stats_error %>
         <div class="crm-card wt-notice">
@@ -79,10 +80,18 @@
               <% unless template.supported? %><small class="cx-muted ec-sub">Não dá para usar em campanha: <%= template.unsupported_reason %></small><% end %>
             </td>
             <td class="cx-muted wt-excerpt" data-label="Mensagem"><%= truncate(template.preview_body, length: 110) %></td>
-            <td class="text-center" data-label="Enviadas"><%= number_with_delimiter(template.stats_sent, delimiter: '.') %></td>
-            <td class="text-center" data-label="Entregues"><%= number_with_delimiter(template.stats_delivered, delimiter: '.') %></td>
+            <% panel = @panel_stats.fetch(template.id, { sent: 0, delivered: 0, read: 0 }) %>
+            <td class="text-center" data-label="Enviadas">
+              <%= number_with_delimiter(template.stats_sent, delimiter: '.') %>
+              <% if panel[:sent].positive? %><small class="cx-muted ec-sub" title="Enviadas pelo painel (recuperação de carrinho e campanhas)"><%= number_with_delimiter(panel[:sent], delimiter: '.') %> pelo painel</small><% end %>
+            </td>
+            <td class="text-center" data-label="Entregues">
+              <%= number_with_delimiter(template.stats_delivered, delimiter: '.') %>
+              <% if panel[:delivered].positive? %><small class="cx-muted ec-sub"><%= number_with_delimiter(panel[:delivered], delimiter: '.') %> pelo painel</small><% end %>
+            </td>
             <td class="text-center" data-label="Lidas">
               <%= number_with_delimiter(template.stats_read, delimiter: '.') %>
+              <% if panel[:read].positive? %><small class="cx-muted ec-sub"><%= number_with_delimiter(panel[:read], delimiter: '.') %> pelo painel</small><% end %>
               <% if template.read_rate %><small class="cx-muted ec-sub"><%= template.read_rate %>% das entregues</small><% end %>
             </td>
             <td class="text-center" data-label="Cliques"><%= number_with_delimiter(template.stats_clicked, delimiter: '.') %></td>

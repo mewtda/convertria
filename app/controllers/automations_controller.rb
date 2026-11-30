@@ -38,7 +38,7 @@ class AutomationsController < ApplicationController
 
   def edit_cart_recovery
     @automation = cart_recovery_automation
-    load_cart_recovery_metrics
+    load_cart_recovery_report
   end
 
   def update_cart_recovery
@@ -47,44 +47,64 @@ class AutomationsController < ApplicationController
       tab = %w[geral mensagens].include?(params[:tab]) ? params[:tab] : 'geral'
       redirect_to edit_cart_recovery_automation_path(anchor: tab), notice: 'Automação de recuperação de carrinho salva.'
     else
-      load_cart_recovery_metrics
+      load_cart_recovery_report
       render :edit_cart_recovery, status: :unprocessable_entity
     end
   end
 
-  # Fila de checkouts abandonados com telefone — não usa AutomationAction (não
-  # há Order nem sempre Customer pra vincular), então tem sua própria tela.
-  # A fila mostra só checkouts a partir da data de início da automação (os anteriores nunca recebem mensagem).
+  # Endereço antigo da fila: agora é a aba Checkouts da tela da automação, com os mesmos filtros.
   def cart_recovery_data
-    load_cart_recovery_metrics
-    @since = @client.automations.find_by(kind: :cart_recovery)&.start_date
-    checkouts = @client.abandoned_checkouts.with_phone.recent
-    checkouts = checkouts.where(checkout_created_at: @since.beginning_of_day..) if @since
-    @checkouts = checkouts.paginate(page: params[:page], per_page: 20)
+    redirect_to edit_cart_recovery_automation_path(cart_recovery_filter_params.merge(tab: 'checkouts'))
   end
 
   # Reenvia a mensagem (o modelo aprovado da automação) para um checkout, mesmo que já tenha recebido.
   def resend_cart_recovery
+    back = edit_cart_recovery_automation_path(cart_recovery_filter_params.merge(tab: 'checkouts'))
     checkout = @client.abandoned_checkouts.friendly.find(params[:id])
     template = @client.automations.find_by(kind: :cart_recovery)&.whatsapp_template
 
     unless template&.approved? && @client.whatsapp_ready?
-      return redirect_to cart_recovery_data_automation_path,
-                         alert: 'Configure a API Oficial e escolha um modelo aprovado antes de reenviar.'
+      return redirect_to back, alert: 'Configure a API Oficial e escolha um modelo aprovado antes de reenviar.'
     end
 
     SendCartRecoveryTemplateJob.perform_later(checkout.id, true)
-    redirect_to cart_recovery_data_automation_path, notice: 'Reenvio agendado com sucesso.'
+    redirect_to back, notice: 'Reenvio agendado com sucesso.'
   rescue ActiveRecord::RecordNotFound
-    redirect_to cart_recovery_data_automation_path, alert: 'Checkout não encontrado.'
+    redirect_to back, alert: 'Checkout não encontrado.'
   end
 
   private
 
-  # Período dos cards de ticket médio: 7, 30 (padrão) ou 90 dias.
-  def load_cart_recovery_metrics
-    @period = %w[7 30 90].include?(params[:period].to_s) ? params[:period].to_i : 30
-    @metrics = Sales::AbandonedCheckoutMetrics.new(@client, from: @period.days.ago, to: Time.current).call
+  # Período do relatório: 7, 30 (padrão) ou 90 dias, ou um intervalo de datas (de/até, sem period).
+  # Os filtros de status, busca, cupom e ordem valem só para a lista de checkouts.
+  def load_cart_recovery_report
+    @filters = cart_recovery_filter_params
+    @from_date = parse_date(params[:from])
+    @to_date = parse_date(params[:to])
+    if params[:period].blank? && @from_date && @to_date && @from_date <= @to_date
+      @period = 'custom'
+      from = @from_date.beginning_of_day
+      to = @to_date.end_of_day
+    else
+      @period = CartRecovery::Report::PERIODS.include?(params[:period].to_i) ? params[:period].to_i : 30
+      from = (@period - 1).days.ago.beginning_of_day
+      to = Time.current
+    end
+    @report = CartRecovery::Report.new(@client, from:, to:)
+    previous_span = to - from
+    @previous = CartRecovery::Report.new(@client, from: from - previous_span, to: from).summary
+    @list = @report.filter(status: params[:status], q: params[:q], coupon: params[:coupon], sort: params[:sort])
+                   .paginate(page: params[:page], per_page: 25)
+  end
+
+  def cart_recovery_filter_params
+    params.permit(:period, :from, :to, :status, :q, :coupon, :sort, :page).to_h.compact_blank
+  end
+
+  def parse_date(value)
+    Date.iso8601(value.to_s) if value.present?
+  rescue Date::Error
+    nil
   end
 
   def require_client!

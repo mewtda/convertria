@@ -4,6 +4,7 @@ class AbandonedCheckout < ApplicationRecord
 
   belongs_to :client
   belongs_to :customer, optional: true
+  belongs_to :whatsapp_template, optional: true
 
   scope :recent, -> { order(checkout_created_at: :desc) }
   scope :with_phone, -> { where.not(phone: [nil, '']) }
