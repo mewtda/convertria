@@ -70,7 +70,7 @@
     <div class="crr-kpi">
       <span><i class="fa-brands fa-whatsapp"></i> Mensagens enviadas</span>
       <strong><%= int.call(summary[:sent]) %></strong>
-      <small><%= pct.call(summary[:delivery_rate]) %> entregues · <%= pct.call(summary[:read_rate]) %> lidas</small>
+      <small><%= pct.call(summary[:delivery_rate]) %> entregues · <%= pct.call(summary[:read_rate]) %> lidas · <%= pct.call(summary[:click_rate]) %> clicaram</small>
       <%= delta.call(:sent) %>
     </div>
     <div class="crr-kpi">
@@ -84,6 +84,9 @@
   <div class="crr-kpis crr-kpis--small">
     <div class="crr-kpi"><span>Com telefone</span><strong><%= int.call(summary[:with_phone]) %></strong>
       <small><%= pct.call(summary[:count].zero? ? 0 : summary[:with_phone] * 100.0 / summary[:count]) %> dos checkouts</small></div>
+    <div class="crr-kpi"><span>Clicaram no link</span><strong><%= int.call(summary[:clicked]) %></strong>
+      <small><%= pct.call(summary[:click_rate]) %> de quem recebeu</small>
+      <% if summary[:clicked].positive? %><small><%= link_to 'ver quem', edit_cart_recovery_automation_path(filter_base.merge(tab: 'checkouts', clicked: '1')) %></small><% end %></div>
     <div class="crr-kpi"><span>Ticket recuperado</span><strong><%= brl.call(summary[:recovered_ticket]) %></strong></div>
     <div class="crr-kpi"><span>Tempo até comprar</span>
       <strong><%= summary[:median_hours_to_buy] ? duration.call(summary[:median_hours_to_buy] * 3600) : '—' %></strong>
@@ -191,8 +194,11 @@
       <label class="crr-check">
         <%= check_box_tag :coupon, 'used', params[:coupon] == 'used', id: nil, onchange: 'this.form.requestSubmit()' %> Usou o cupom
       </label>
+      <label class="crr-check">
+        <%= check_box_tag :clicked, '1', params[:clicked] == '1', id: nil, onchange: 'this.form.requestSubmit()' %> Clicou no link
+      </label>
       <button type="submit" class="crm-btn crm-btn--primary"><i class="fa-solid fa-filter"></i> Filtrar</button>
-      <% if filters.slice('status', 'q', 'coupon', 'sort').any? %>
+      <% if filters.slice('status', 'q', 'coupon', 'clicked', 'sort').any? %>
         <%= link_to 'Limpar', edit_cart_recovery_automation_path(filter_base.merge(tab: 'checkouts')), class: 'crm-btn crm-btn--secondary' %>
       <% end %>
     <% end %>
@@ -242,6 +248,12 @@
                       title="<%= c.whatsapp_error.presence || c.skip_reason %>"><%= stage_label[row.stage] %></span>
                 <% if c.first_notified_at %><small class="crr-sub">enviada <%= c.first_notified_at.strftime('%d/%m %H:%M') %></small><% end %>
                 <% if row.bought? && c.whatsapp_status.present? %><small class="crr-sub">mensagem <%= { 'sent' => 'enviada', 'delivered' => 'entregue', 'read' => 'lida', 'failed' => 'falhou' }[c.whatsapp_status] %></small><% end %>
+                <% if c.link_clicks.to_i.positive? %>
+                  <small class="crr-sub crr-sub--click" title="Primeiro clique: <%= c.link_first_clicked_at&.strftime('%d/%m %H:%M') %>">
+                    <i class="fa-solid fa-arrow-pointer"></i> clicou <%= c.link_clicks == 1 ? '1 vez' : "#{c.link_clicks} vezes" %>
+                    · <%= c.link_last_clicked_at&.strftime('%d/%m %H:%M') %>
+                  </small>
+                <% end %>
                 <% error = c.whatsapp_error.presence || c.skip_reason.presence %>
                 <% if error %><small class="crr-sub crr-sub--error"><%= error %></small><% end %>
               </td>
@@ -359,7 +371,7 @@
       chart: Object.assign(base().chart, { type: 'bar' }),
       series: [{ name: 'Checkouts', data: funnel.map(function (f) { return f[1]; }) }],
       plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: '70%', distributed: true } },
-      colors: ['#ddd6fe', '#c4b5fd', '#a78bfa', '#8b5cf6', '#7c3aed', success],
+      colors: ['#ddd6fe', '#c4b5fd', '#a78bfa', '#8b5cf6', '#7c3aed', '#6d28d9', success],
       dataLabels: {
         enabled: true,
         formatter: function (v, o) {
