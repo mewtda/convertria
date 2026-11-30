@@ -1,0 +1,91 @@
+<% title 'Tabelas de medidas' %>
+<% int = ->(v) { number_with_delimiter(v, delimiter: '.') } %>
+
+<div class="scr">
+  <div class="scr-header">
+    <div>
+      <h1><i class="fa-solid fa-ruler-horizontal" style="color: var(--primary)"></i> Tabelas de medidas
+        <span class="scr-chip <%= 'scr-chip--on' if @setting.active? %>"><%= @setting.active? ? 'Provador ligado' : 'Provador desligado' %></span>
+      </h1>
+      <p>Tabela por modelagem e o "<%= @setting.link_text %>" na página de produto de <%= @client.name %>.</p>
+    </div>
+    <div class="scr-header__actions">
+      <%= button_to import_size_charts_path, method: :post, class: 'crm-btn crm-btn--secondary', form: { data: { turbo: false } },
+                    title: 'Cria tabelas com os tamanhos que a loja vende e as medidas da tabela brasileira feminina' do %>
+        <i class="fa-solid fa-file-import"></i> Importar tabelas padrão
+      <% end %>
+      <%= link_to new_size_chart_path, class: 'crm-btn crm-btn--primary' do %><i class="fa-solid fa-plus"></i> Nova tabela<% end %>
+    </div>
+  </div>
+
+  <div class="crr-kpis crr-kpis--small">
+    <div class="crr-kpi"><span>Aberturas (30 dias)</span><strong><%= int.call(@opens) %></strong></div>
+    <div class="crr-kpi"><span>Recomendações (30 dias)</span><strong><%= int.call(@recommendations) %></strong>
+      <small><%= @opens.zero? ? '—' : "#{(@recommendations * 100.0 / @opens).round}% de quem abriu" %></small></div>
+    <div class="crr-kpi"><span>Tamanhos mais recomendados</span>
+      <strong style="font-size: 15px"><%= @top_sizes.any? ? @top_sizes.first(4).map { |size, n| "#{size} (#{n})" }.join(' · ') : '—' %></strong></div>
+  </div>
+
+  <div class="scr-grid">
+    <div class="scr-stack">
+      <div class="scr-card">
+        <h2 class="scr-card__title"><i class="fa-solid fa-table"></i> Tabelas</h2>
+        <% if @charts.empty? %>
+          <p class="scr-card__hint" style="margin: 0">Nenhuma tabela ainda. Use <strong>Importar tabelas padrão</strong> para começar com os tamanhos
+            da loja e a tabela brasileira, depois ajuste as medidas da sua modelagem.</p>
+        <% else %>
+          <table class="crm-table sc-table">
+            <thead><tr><th>Tabela</th><th>Tamanhos</th><th>Produtos</th><th class="text-center">Uso (30 dias)</th><th></th></tr></thead>
+            <tbody>
+              <% @charts.each do |chart| %>
+                <tr>
+                  <td><strong><%= chart.name %></strong>
+                    <small class="crr-sub"><%= chart.measures.map { |m| chart.measure_label(m) }.join(', ') %> · <%= SizeChart::GENDERS[chart.gender] %><%= ' · desligada' unless chart.active? %></small></td>
+                  <td><%= chart.sizes.join(', ') %></td>
+                  <td><small><%= [chart.product_types.presence && "Tipos: #{chart.product_types.join(', ')}",
+                                  chart.product_tags.presence && "Tags: #{chart.product_tags.join(', ')}",
+                                  chart.product_ids.presence && "#{chart.product_ids.size} produto(s)"].compact.join(' · ').presence || 'Nenhum produto ligado' %></small></td>
+                  <td class="text-center"><%= @by_chart[[chart.id, 'open']].to_i %> / <%= @by_chart[[chart.id, 'recommend']].to_i %>
+                    <small class="crr-sub">aberturas / recomendações</small></td>
+                  <td class="text-center"><%= link_to 'Editar', edit_size_chart_path(chart), class: 'crm-btn crm-btn--secondary' %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        <% end %>
+      </div>
+
+      <div class="scr-card">
+        <h2 class="scr-card__title"><i class="fa-solid fa-circle-question"></i> Como ligar cada produto à tabela</h2>
+        <ol class="sc-steps">
+          <li><strong>Tipo de produto</strong> (o campo "Tipo" do produto na Shopify): a forma mais simples. Ex.: a tabela
+            "Vestidos, blusas e conjuntos" vale para todo produto do tipo Vestido, Blusa, Conjunto...</li>
+          <li><strong>Tag</strong> do produto na Shopify, para separar modelagens do mesmo tipo (ex.: tag <code>modelagem-ampla</code>).</li>
+          <li><strong>Id do produto</strong>, para uma peça específica. Vale antes do tipo e da tag.</li>
+        </ol>
+        <p class="scr-card__hint" style="margin: 0">Os tamanhos da tabela precisam ter o mesmo nome das variações na Shopify
+          (ex.: <code>P/36</code>, <code>M/38-40</code>). É assim que o provador marca o tamanho certo na página.</p>
+      </div>
+    </div>
+
+    <div class="scr-stack">
+      <div class="scr-card">
+        <h2 class="scr-card__title"><i class="fa-solid fa-sliders"></i> Provador na loja</h2>
+        <%= form_with model: @setting, url: size_chart_settings_path, method: :patch, local: true, data: { turbo: false } do |f| %>
+          <label class="scr-switch">
+            <span class="scr-switch__text"><strong>Provador ligado</strong><span>Mostra o link nos produtos que têm tabela.</span></span>
+            <%= f.check_box :active %><span class="scr-switch__track"></span>
+          </label>
+          <div class="scr-field" style="margin-top: 12px"><%= f.label :link_text, 'Texto do link' %><%= f.text_field :link_text, class: 'crm-input' %></div>
+          <div class="scr-field" style="margin-top: 12px"><%= f.label :accent_color, 'Cor do botão' %><%= f.color_field :accent_color, class: 'crm-input', style: 'height: 40px' %></div>
+          <button type="submit" class="crm-btn crm-btn--primary" style="margin-top: 12px">Salvar</button>
+        <% end %>
+      </div>
+      <div class="scr-card">
+        <h2 class="scr-card__title"><i class="fa-solid fa-code"></i> Instalação</h2>
+        <p class="scr-card__hint" style="margin: 0">Cole uma vez no tema da Shopify (Loja virtual › Temas › Editar código › <code>theme.liquid</code>, antes de <code>&lt;/body&gt;</code>).</p>
+        <pre class="sc-snippet"><code><%= @setting.snippet %></code></pre>
+      </div>
+    </div>
+  </div>
+</div>

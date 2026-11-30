@@ -1,0 +1,9 @@
+// Loja › Tabelas de medidas.
+.sc-table td { vertical-align: top; }
+.sc-steps { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; color: var(--fg); }
+.sc-snippet { margin: 0; padding: 12px; border-radius: 8px; background: var(--hover); font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+.sc-measures { display: flex; gap: 12px; flex-wrap: wrap; }
+.sc-check { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--fg); cursor: pointer; }
+.sc-grid th, .sc-grid td { padding: 6px; }
+.sc-grid .crm-input { min-width: 84px; height: 36px; }
+.sc-grid [hidden] { display: none; }
