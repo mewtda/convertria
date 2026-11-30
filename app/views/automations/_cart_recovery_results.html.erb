@@ -7,8 +7,8 @@
   delta = lambda do |key, invert: false|
     now = summary[key].to_f
     before = previous[key].to_f
-    next content_tag(:small, 'sem dados no período anterior', class: 'crr-delta') if before.zero? && now.zero?
-    next content_tag(:small, 'novo no período', class: 'crr-delta crr-delta--up') if before.zero?
+    # Sem base de comparação: o período anterior quase não tem checkouts (ex.: antes da sincronização começar).
+    next content_tag(:small, 'sem base no período anterior', class: 'crr-delta') if previous[:count].to_i < 20 || before.zero?
 
     change = ((now - before) / before * 100).round
     good = invert ? change.negative? : change.positive?
@@ -121,7 +121,7 @@
       <h2 class="scr-card__title"><i class="fa-solid fa-hourglass-half"></i> Tempo da mensagem até a compra</h2>
       <div id="crr-time-chart"></div>
     </div>
-    <div class="scr-card crr-chart">
+    <div class="scr-card crr-chart crr-chart--span2">
       <h2 class="scr-card__title"><i class="fa-solid fa-clock"></i> Horário do abandono</h2>
       <div id="crr-hour-chart"></div>
     </div>
@@ -129,7 +129,7 @@
       <h2 class="scr-card__title"><i class="fa-solid fa-calendar-week"></i> Dia da semana do abandono</h2>
       <div id="crr-weekday-chart"></div>
     </div>
-    <div class="scr-card crr-chart">
+    <div class="scr-card crr-chart crr-chart--wide">
       <h2 class="scr-card__title"><i class="fa-solid fa-shirt"></i> Produtos mais abandonados</h2>
       <% products = report.top_products %>
       <% if products.any? %>
@@ -381,6 +381,7 @@
         style: { colors: ['#1f2937'] }
       },
       legend: { show: false },
+      yaxis: { labels: { maxWidth: 160 } },
       xaxis: { categories: funnel.map(function (f) { return f[0]; }) }
     }));
 
@@ -410,7 +411,10 @@
       series: [{ name: 'Checkouts', data: <%= raw report.by_hour.to_json %> }],
       colors: [primary],
       plotOptions: { bar: { borderRadius: 2, columnWidth: '70%' } },
-      xaxis: { categories: Array.from({ length: 24 }, function (_, h) { return h + 'h'; }), labels: { hideOverlappingLabels: true } },
+      xaxis: {
+        categories: Array.from({ length: 24 }, function (_, h) { return h + 'h'; }),
+        labels: { rotate: 0, formatter: function (v) { return parseInt(v, 10) % 3 === 0 ? v : ''; } }
+      },
       yaxis: { labels: { formatter: function (v) { return Math.round(v); } } }
     }));
 
