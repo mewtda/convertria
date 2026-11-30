@@ -26,7 +26,7 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     get root_path
 
     assert_response :success
-    assert_match 'Soluções para e-commerce', response.body
+    assert_match 'CRM, trocas e PDV para lojas Shopify', response.body
   end
 
   test 'sends a signed-in user from the root to the panel' do

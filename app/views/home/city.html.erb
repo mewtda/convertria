@@ -1,266 +1,420 @@
-<% title "Mewtda — #{t('home.city.title')}" %>
-
 <%#
-  Home pública "Cidade noturna": hero sobre um vídeo aéreo noturno de
-  Manhattan com balões dos produtos pipocando pela cidade; abaixo, letreiro
-  corrido, os seis canais (acordeão com as telas reais no navegador +
-  celular) e o neon de contato. Layout próprio (layouts/home_city), CSS em
-  stylesheets/home_city.scss.
-%>
+  Home pública da Mewtda, refeita com o taste-skill (layout home_city).
 
+  type: software
+  deal: hero split, nav nav-mega, close close-word, footer footer-statement, rhythm dark-band,
+        buttons pill, mark: o logo da Mewtda no lugar da marca sorteada, ground sand,
+        paleta: as cores da marca (o azul do logo, #0b63ce) no lugar da rose-grey-green sorteada,
+        que brigava com o logo azul; tipo instrument (Instrument Sans + DM Mono)
+  moments: marquee-row (os nomes das lojas clientes, no fim da seção #clientes)
+
+  Telas (1440x900): hero 1 · #painel 1 (app-frame) · #produtos 1 (tabs-tour) ·
+  #automacoes 2 (features-2x2 na faixa escura) · #faq 1 · #clientes 1 · footer.closing 1
+%>
 <%
-  whatsapp = "https://wa.me/5516991997608?text=#{CGI.escape(t('home.city.whatsapp_message'))}"
-  sua_html = safe_join(['Sua ', content_tag(:span, safe_join(%w[Loja Operação Marca].map { |word| content_tag(:span, word) }), class: 'rot')])
-  channels = [
-    { key: 'crm',    name: 'MeuCRM',      host: 'APP.MEWTDA.COM.BR', desk: 'landing/showcase-crm.jpg',    mob: 'landing/showcase-crm-mobile.jpg',
-      login: 'https://www.mewtda.com.br/crm' },
-    { key: 'trocas', name: 'Pode Trocar', host: 'PODETROCAR.COM.BR', desk: 'landing/showcase-trocas.jpg', mob: 'landing/showcase-trocas-mobile.jpg',
-      login: HomeHelper::PODE_TROCAR_URL },
-    { key: 'new',    name: 'Sua Loja',    host: 'LOJA DO CLIENTE',   desk: 'landing/site-desktop.jpg',    mob: 'landing/showcase-new-mobile.jpg', html: sua_html },
-    { key: 'app',    name: 'App',         host: 'APP DA LOJA',       desk: 'landing/showcase-app.jpg',    mob: 'landing/showcase-app-mobile.jpg' },
-    { key: 'ia',     name: t('home.city.ia_name'), host: 'MEWTDA IA', desk: 'landing/showcase-ia.jpg', mob: 'landing/showcase-ia-mobile.jpg' },
-    # prints opcionais: enquanto não existirem, o palco mostra "em breve"
-    { key: 'rainbow', name: 'Rainbow PDV', host: 'APP.RAINBOWPDV.COM.BR',
-      desk: ('landing/showcase-rainbow.jpg' if landing_image?('landing/showcase-rainbow.jpg')),
-      mob:  ('landing/showcase-rainbow-mobile.jpg' if landing_image?('landing/showcase-rainbow-mobile.jpg')),
-      login: 'https://app.rainbowpdv.com.br/' }
+  tx = ->(key, **opts) { t("home.taste.#{key}", **opts) }
+  whatsapp = "https://wa.me/5516991997608?text=#{CGI.escape(tx.('whatsapp_message'))}"
+  rainbow_url = 'https://app.rainbowpdv.com.br/'
+  arrow = '<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg>'.html_safe
+  ext = { target: '_blank', rel: 'noopener' }
+  products = [
+    { key: 'crm',     name: 'MeuCRM',      shot: 'landing/showcase-crm.jpg',     link: meu_crm_path },
+    { key: 'trocas',  name: 'Pode Trocar', shot: 'landing/showcase-trocas.jpg',  link: HomeHelper::PODE_TROCAR_URL, ext: true },
+    { key: 'new',     name: 'Sua Loja',    shot: 'landing/site-desktop.jpg',     link: sua_loja_path },
+    { key: 'rainbow', name: 'Rainbow PDV', shot: 'landing/showcase-rainbow.jpg', link: rainbow_url, ext: true },
+    { key: 'ia',      name: tx.('products.items.ia.name'), shot: 'landing/showcase-ia.jpg' },
+    { key: 'app',     name: 'App',         shot: 'landing/showcase-app.jpg',     link: app_page_path }
   ]
-  open_index = 1
-  pins = [
-    ['landing/meu-crm-logo.png',     64, 34],
-    ['landing/pode-trocar-logo.png', 84, 52],
-    ['landing/sua-loja-logo.png',    72, 70],
-    ['landing/app-logo.png',         90, 28],
-    [nil,                            58, 58],
-    [:rainbow,                       80, 62]
-  ]
+  client_names = ['Fernanda Farah', 'Allie', 'Patogê', 'Vörr', 'Royal Enfield', 'Season Sports', 'Velvy Coffee',
+                  'Kace', 'Lyss', 'Henrri', 'Minimal Club', 'Dunas', 'Domani', 'You Sports']
 %>
 
-<section class="hero" id="topo">
-  <video class="hero-video" autoplay muted loop playsinline preload="auto" poster="<%= image_path('landing/city-poster.jpg') %>" aria-hidden="true">
-    <source src="<%= asset_path('city-night-1080.webm') %>" type="video/webm">
-    <source src="<%= asset_path('city-night-1080.mp4') %>" type="video/mp4">
-  </video>
+<% content_for :page_css do %>
+<style>
+  /* app-frame (sections-library.md, app-frame): a receita inteira */
+  .app.ui { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
+  .app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
+  .app > .app__pane > .ui-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+  .app > .app__pane::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
+  @media (min-width: 1024px) and (max-width: 1279px) { .app.ui { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
+  @media (max-width: 1023px) {
+    .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .app > .app__pane--list { max-height: 252px; }
+    .app > .app__pane--list::after { display: none; }
+    .app .ui-win__side { display: none; }
+    .app .ui-win__body { grid-template-columns: minmax(0, 1fr); }
+    .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
+  }
+  @media (max-width: 639px) {
+    .app.ui { grid-template-rows: minmax(0, 1fr); }
+    .app > .app__pane--list { display: none; }
+    .app > .app__pane + .app__pane { border-top: 0; }
+  }
+  /* o logo da Mewtda no lugar da marca sorteada */
+  .nav__logo img { display: block; height: 32px; width: auto; }
+  /* a tela de cada produto no quadro das abas */
+  #produtos .frame__shot { position: absolute; left: 56px; top: 56px; width: 980px; max-width: none; border-radius: var(--r-md); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(22,23,26,.06), 0 12px 32px -12px rgba(22,23,26,.18); }
+  @media (max-width: 639px) { #produtos .frame__shot { left: 16px; top: 24px; width: 640px; } }
+  #automacoes .panel { --p-h: 300px; }
+  @media (min-width: 1024px) and (max-width: 1279px) { #automacoes .panel { --p-h: 272px; } }
+  #produtos .frame--split { --ratio: 100%; }
+  #produtos .tabs { margin-block: var(--s-6); }
+  @media (max-width: 639px) { .nav__actions > .nav__link { display: none; } }
+  #automacoes .panel > img.frame__img { object-position: 50% 0; }
+  @media (max-width: 639px) { #automacoes .panel { --p-h: 148px; } }
+  #clientes .panel { --p-h: 300px; }
+  #clientes .panel > img.frame__img { object-position: 50% 0; }
+  #clientes [data-moment] { margin-top: var(--s-8); }
+  @media (min-width: 640px) and (max-width: 1023px) { #clientes .panel { --p-h: 380px; } }
+  @media (max-width: 639px) { #clientes .panel { --p-h: 190px; } }
+  .close__word { font: var(--display-weight) clamp(56px, 17vw, 260px)/.9 var(--font-display); letter-spacing: -0.05em; }
+</style>
+<% end %>
 
-  <div class="pins" aria-hidden="true">
-    <% pins.each_with_index do |(logo, x, y), i| %>
-      <span class="pin" style="--x: <%= x %>%; --y: <%= y %>%; --dl: <%= (i * 15.0 / pins.size).round(1) %>s">
-        <span class="bubble">
-          <% if logo == :rainbow %>
-            <%= image_tag 'landing/rainbow-mark.png', alt: '' %><span class="ia">Rainbow <b>PDV</b></span>
-          <% elsif logo %>
-            <%= image_tag logo, alt: '' %>
-          <% else %>
-            <span class="ia">mewtda <b>IA</b></span>
-          <% end %>
-        </span>
-      </span>
-    <% end %>
-  </div>
-
-  <span class="credit"><%= t('home.city.video_credit') %>: <a href="https://commons.wikimedia.org/wiki/File:Aerial_views_of_Downtown_Manhattan,_New_York_City,_USA_at_night_including_Battery_Park,_Freedom_Tower,_Wall_Street,_The_Oculus,_West_Side_Highway_and_Hudson_River.webm" target="_blank" rel="noopener">the Dronalist</a>, CC BY 3.0</span>
-
-  <div class="wrap nav">
-    <a class="logo" href="#topo" aria-label="Mewtda"><%= image_tag 'landing/mewtda-logo-nav.png', alt: 'Mewtda', width: 174, height: 56 %></a>
-    <nav aria-label="<%= t('home.city.nav_label') %>">
-      <a href="#canais"><%= t('home.city.nav_channels') %></a>
-      <a href="#clientes"><%= t('home.city.nav_clients') %></a>
-      <a href="#contato"><%= t('home.city.nav_contact') %></a>
-      <span class="lang">
-        <% { 'pt-BR' => 'PT', 'en' => 'EN', 'es' => 'ES' }.each do |code, label| %>
-          <%= link_to label, url_for(locale: code), class: ('is-active' if I18n.locale.to_s == code), data: { turbo: false } %>
-        <% end %>
-      </span>
-    </nav>
-  </div>
-
-  <div class="wrap">
-    <div class="hero-body">
-      <span class="kicker"><%= t('home.city.kicker') %></span>
-      <h1>
-        <span class="glitch" data-text="<%= t('home.city.headline_prefix') %>"><%= t('home.city.headline_prefix') %></span>
-        <span class="rot"><% t('home.city.hero_words').each do |word| %><span><%= word %></span><% end %></span><br>
-        <span class="stroke"><%= t('home.city.headline_2') %></span> <span class="hot"><%= t('home.city.headline_3') %></span>
-      </h1>
-      <p class="lead"><%= t('home.city.lead') %></p>
-      <div class="actions">
-        <a class="btn btn--solid" href="<%= whatsapp %>" target="_blank" rel="noopener"><%= t('home.city.cta') %></a>
-        <button type="button" class="sound" data-sound-toggle aria-pressed="false"
-                aria-label="<%= t('home.sound.remote_tip') %>" title="<%= t('home.sound.remote_tip') %>">
-          <svg class="off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>
-          <svg class="on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
-        </button>
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top"><%= tx.('skip') %></a>
+    <a class="nav__logo" href="#top" aria-label="Mewtda"><%= image_tag 'landing/mewtda-logo-nav.png', alt: 'Mewtda', width: 99, height: 32 %></a>
+    <nav class="nav__links" aria-label="<%= tx.('nav_label') %>">
+      <div class="nav__item">
+        <a class="nav__link" href="#produtos"><%= tx.('nav.products') %> <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label"><%= tx.('menu_sell') %></p>
+              <a href="<%= meu_crm_path %>">MeuCRM<span><%= tx.('products.items.crm.tab') %></span></a>
+              <a href="<%= sua_loja_path %>">Sua Loja<span><%= tx.('products.items.new.tab') %></span></a>
+              <a href="<%= app_page_path %>">App<span><%= tx.('products.items.app.tab') %></span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label"><%= tx.('menu_serve') %></p>
+              <a href="<%= HomeHelper::PODE_TROCAR_URL %>" target="_blank" rel="noopener">Pode Trocar<span><%= tx.('products.items.trocas.tab') %></span></a>
+              <a href="#produtos"><%= products[4][:name] %><span><%= tx.('products.items.ia.tab') %></span></a>
+            </div>
+            <a class="menu-card span-3 start-10" href="<%= rainbow_url %>" target="_blank" rel="noopener">
+              <div class="panel"><%= image_tag 'landing/showcase-rainbow.jpg', class: 'frame__img', alt: tx.('products.shot_alt', product: 'Rainbow PDV'), loading: 'lazy' %></div>
+              <span class="t-card"><%= tx.('menu_card_title') %></span>
+              <span class="t-small muted"><%= tx.('menu_card_text') %></span>
+            </a>
+          </div>
+        </div>
       </div>
+      <div class="nav__item"><a class="nav__link" href="#painel"><%= tx.('nav.panel') %></a></div>
+      <div class="nav__item"><a class="nav__link" href="#automacoes"><%= tx.('nav.automations') %></a></div>
+      <div class="nav__item"><a class="nav__link" href="#clientes"><%= tx.('nav.clients') %></a></div>
+      <div class="nav__item"><a class="nav__link" href="#faq"><%= tx.('nav.faq') %></a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="nav__link" href="<%= new_user_session_path %>"><%= tx.('nav.sign_in') %></a>
+      <a class="btn btn--primary" href="<%= whatsapp %>" target="_blank" rel="noopener"><%= tx.('cta') %></a>
     </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="<%= tx.('menu') %>">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
   </div>
-</section>
+</header>
 
-<div class="ticker" aria-hidden="true">
-  <div class="ticker-track">
-    <% 2.times do %>
-      <% t('home.city.ticker').each do |item| %><span><%= item %></span><b>◆</b><% end %>
-    <% end %>
-  </div>
-</div>
+<main id="top">
+  <section class="hero hero--split" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="hero__text span-5">
+        <p class="hero__kicker"><span class="dot" aria-hidden="true"></span><%= tx.('hero.notice') %></p>
+        <h1 id="hero-h"><%= tx.('hero.title') %></h1>
+        <p class="hero__lead"><%= tx.('hero.lead') %></p>
+        <div class="btn-row">
+          <a class="btn btn--primary" href="<%= whatsapp %>" target="_blank" rel="noopener"><%= tx.('cta') %><%= arrow %></a>
+          <a class="btn btn--secondary" href="#produtos"><%= tx.('hero.secondary') %></a>
+        </div>
+      </div>
+      <div class="hero__media span-6 start-7">
+        <%= image_tag 'landing/showcase-trocas.jpg', alt: tx.('hero.shot_alt'), style: '--ly-pos: 0% 0%', fetchpriority: 'high', data: { source: 'client', subject: 'Pode Trocar' } %>
+        <div class="ly-float">
+          <div class="ly-float__row"><span class="ly-live"><%= tx.('hero.float_label') %></span><span><%= tx.('hero.float_time') %></span></div>
+          <div class="ly-float__title"><%= tx.('hero.float_title') %></div>
+        </div>
+      </div>
+    </div></div>
+  </section>
 
-<section class="channels" id="canais">
-  <div class="wrap">
-    <div class="ch-head">
-      <h2><%= t('home.city.channels_title_1') %><br><%= t('home.city.channels_title_2') %></h2>
-      <p><%= t('home.city.channels_text') %></p>
-    </div>
-
-    <div class="ch-list" data-channels>
-      <% channels.each_with_index do |c, i| %>
-        <% open = i == open_index %>
-        <% page = product_page_path(c[:key]) %>
-        <div class="ch" data-open="<%= open %>">
-          <button type="button" class="ch-btn" aria-expanded="<%= open %>" aria-controls="ch-stage-<%= i %>">
-            <span class="ch-code">CH.0<%= i + 1 %></span>
-            <span class="ch-name"><%= c[:html] || c[:name] %></span>
-            <span class="ch-tag"><%= t("home.city.channels.#{c[:key]}") %></span>
-            <span class="ch-sign" aria-hidden="true"><%= open ? '−' : '+' %></span>
-          </button>
-          <div class="ch-stage" id="ch-stage-<%= i %>" <%= 'hidden' unless open %>>
-            <span class="ch-live" aria-hidden="true"><%= t('home.city.live') %> · <%= c[:host] %></span>
-            <div class="screen">
-              <div class="screen-desk">
-                <% if c[:desk] %>
-                  <%= image_tag c[:desk], alt: c[:name], loading: 'lazy' %>
-                <% else %>
-                  <div class="placeholder"><%= c[:name].upcase %> · <%= t('home.city.soon') %></div>
-                <% end %>
-              </div>
-              <div class="phone" aria-hidden="true">
-                <div>
-                  <% if c[:mob] %>
-                    <%= image_tag c[:mob], alt: '', loading: 'lazy' %>
-                  <% else %>
-                    <div class="placeholder"><%= t('home.city.soon') %></div>
-                  <% end %>
-                </div>
+  <section class="section" id="painel" aria-labelledby="painel-h">
+    <div class="wrap">
+      <div class="grid">
+        <h2 class="span-5" id="painel-h"><%= tx.('panel.title') %></h2>
+        <div class="span-6 start-7 stack-4">
+          <p><%= tx.('panel.text') %></p>
+          <a class="link" href="<%= meu_crm_path %>"><%= tx.('panel.link') %></a>
+        </div>
+      </div>
+      <div class="ui app fill" role="img" aria-label="<%= tx.('panel.window_label') %>" data-ui-pause-host>
+        <div class="app__pane app__pane--list">
+          <div class="ui ui-panel ui-win" data-ui="window" data-open="Aberta" data-work="Respondendo" data-done="Resolvida">
+            <div class="ui-win__bar">
+              <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="ui-win__crumb">MeuCRM <i>/</i> <b>WhatsApp</b></span>
+              <span class="ui-spacer"></span>
+              <span class="ui-win__search" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span class="ui-win__ph">Buscar</span><span class="ui-kbd">/</span></span>
+            </div>
+            <div class="ui-win__body">
+              <nav class="ui-win__side" aria-hidden="true">
+                <span class="ui-win__nav is-on"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M2.5 9h3l1 1.5h3l1-1.5h3"/><path d="M2.5 9 4 3.5h8L13.5 9v3.5h-11z"/></svg>Abertas<em>18</em></span>
+                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="6" r="2.5"/><path d="M3.5 13.5c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5"/></svg>Minhas<em>5</em></span>
+                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>Aguardando<em>3</em></span>
+                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg>Resolvidas</span>
+                <span class="ui-win__label">Filas</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>Trocas</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>Entrega</span>
+              </nav>
+              <div class="ui-win__main">
+                <div class="ui-win__cols" aria-hidden="true"><span>Cliente</span><span>Assunto</span><span>Status</span><span>Há</span></div>
+                <ul class="ui-win__rows">
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">CM</span><span class="ui-win__who">Carla Mendes</span><span class="ui-win__sub">Pedido #1131 · já saiu?</span><span class="ui-win__st" data-st>Aberta</span><span class="ui-win__age">2 min</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">MS</span><span class="ui-win__who">Maria Souza</span><span class="ui-win__sub">Pedido #1126 · trocar o tamanho</span><span class="ui-win__st" data-st>Aberta</span><span class="ui-win__age">6 min</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">JR</span><span class="ui-win__who">Juliana Rocha</span><span class="ui-win__sub">Cupom de primeira compra</span><span class="ui-win__st" data-st>Aberta</span><span class="ui-win__age">11 min</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">PM</span><span class="ui-win__who">Paula Mattos</span><span class="ui-win__sub">Pedido #1123 · outra cor</span><span class="ui-win__st is-you" data-st>Com você</span><span class="ui-win__age">18 min</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">AL</span><span class="ui-win__who">Ana Paula Lima</span><span class="ui-win__sub">Pedido #1125 · peça com defeito</span><span class="ui-win__st is-done" data-st>Resolvida</span><span class="ui-win__age">24 min</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">GP</span><span class="ui-win__who">Gabriela Pires</span><span class="ui-win__sub">Pedido #1127 · devolução</span><span class="ui-win__st is-done" data-st>Resolvida</span><span class="ui-win__age">31 min</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">MX</span><span class="ui-win__who">Marcela Xavier</span><span class="ui-win__sub">Cashback do pedido #1124</span><span class="ui-win__st is-done" data-st>Resolvida</span><span class="ui-win__age">40 min</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">FA</span><span class="ui-win__who">Fernanda Alves</span><span class="ui-win__sub">Pedido #1120 · prazo de entrega</span><span class="ui-win__st is-done" data-st>Resolvida</span><span class="ui-win__age">52 min</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">AC</span><span class="ui-win__who">Aline Cardoso</span><span class="ui-win__sub">Pedido #1119 · nota fiscal</span><span class="ui-win__st is-done" data-st>Resolvida</span><span class="ui-win__age">1 h</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">BT</span><span class="ui-win__who">Bianca Torres</span><span class="ui-win__sub">Carrinho com frete grátis</span><span class="ui-win__st is-done" data-st>Resolvida</span><span class="ui-win__age">1 h</span></li>
+                </ul>
               </div>
             </div>
-            <% if c[:login] || page %>
-              <div class="ch-actions">
-                <% if c[:login] %>
-                  <a class="btn btn--solid btn--sm" href="<%= c[:login] %>" target="_blank" rel="noopener"><%= t('home.city.login', product: c[:name]) %></a>
-                <% end %>
-                <% if page && page != c[:login] %>
-                  <a class="ch-link" href="<%= page %>"<%= ' target="_blank" rel="noopener"'.html_safe if page.start_with?('http') %>><%= t('home.city.open_page') %> →</a>
-                <% end %>
+          </div>
+        </div>
+        <div class="app__pane app__pane--open" data-ui-loop>
+          <div class="ui ui-panel ui-chat" data-ui="chat">
+            <div class="ui-head">
+              <span class="ui-avatar" data-tone="1" aria-hidden="true">CM</span>
+              <div class="ui-title">Carla Mendes · pedido #1131</div>
+              <span class="ui-chat__online">WhatsApp</span>
+              <span class="ui-spacer"></span>
+            </div>
+            <div class="ui-chat__body">
+              <div class="ui-chat__day">Hoje, 10:42</div>
+              <div class="ui-msg ui-msg--me" data-chat-q><span class="ui-msg__text">Oi! Meu pedido #1131 já saiu?</span></div>
+              <div class="ui-msg ui-msg--bot" data-chat-a>
+                <span class="ui-agent ui-msg__av" aria-hidden="true"></span>
+                <span class="ui-msg__col">
+                  <span class="ui-chat__typing" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="ui-chat__answer">Saiu hoje às 9h. O código de rastreio é <b>BR123456789BR</b>, e o seu cashback de R$ 25,00 já está liberado.</span>
+                  <span class="ui-chat__srcs">
+                    <span class="ui-chat__src"><img class="ui-brand" src="/taste/ui/icons/shopify.svg" alt="" width="14" height="14">Pedido #1131</span>
+                    <span class="ui-chat__src"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></svg>Rastreio</span>
+                  </span>
+                </span>
+              </div>
+            </div>
+            <div class="ui-chat__input">
+              <span class="ui-chat__ph">Escreva uma mensagem</span>
+              <span class="ui-chat__send" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 13V3.5M3.8 7.5 8 3.3l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="produtos" aria-labelledby="produtos-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5">
+          <div class="section-head">
+            <h2 id="produtos-h"><%= tx.('products.title') %> <span class="muted"><%= tx.('products.title_muted') %></span></h2>
+          </div>
+          <div class="tabs" role="tablist" aria-label="<%= tx.('nav.products') %>">
+            <% products.each_with_index do |p, i| %>
+              <button class="tab" type="button" role="tab" id="tab-<%= p[:key] %>" aria-selected="<%= i.zero? %>" aria-controls="tp-<%= p[:key] %> ts-<%= p[:key] %>"><%= tx.("products.items.#{p[:key]}.tab") %></button>
+            <% end %>
+          </div>
+          <% products.each_with_index do |p, i| %>
+            <div class="stack-4" role="tabpanel" id="tp-<%= p[:key] %>" aria-labelledby="tab-<%= p[:key] %>" <%= 'hidden' unless i.zero? %>>
+              <p class="t-card"><%= p[:name] %></p>
+              <p><%= tx.("products.items.#{p[:key]}.text") %></p>
+              <% if p[:link] %>
+                <a class="link" href="<%= p[:link] %>"<%= ' target="_blank" rel="noopener"'.html_safe if p[:ext] %>><%= tx.("products.items.#{p[:key]}.link") %></a>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+        <div class="frame frame--split frame--lit span-6 start-7">
+          <div class="stage stage--fade-br">
+            <% products.each_with_index do |p, i| %>
+              <div id="ts-<%= p[:key] %>" <%= 'hidden' unless i.zero? %>>
+                <%= image_tag p[:shot], class: 'frame__shot', alt: tx.('products.shot_alt', product: p[:name]), loading: 'lazy', data: { source: 'client', subject: p[:name] } %>
               </div>
             <% end %>
           </div>
         </div>
-      <% end %>
-    </div>
-  </div>
-</section>
-
-<% client_logos = client_logo_assets %>
-<% if client_logos.any? %>
-  <%# Clientes: fachada de prédio à noite, cada logo é um letreiro de neon que
-      acende piscando (fora de ordem) quando a seção entra na tela; ao passar
-      o mouse aparece a plaquinha com o endereço da loja. %>
-  <section class="clients" id="clientes">
-    <div class="wrap">
-      <div class="ch-head">
-        <div>
-          <span class="kicker"><span class="rec" aria-hidden="true"></span><%= t('home.city.clients_kicker') %></span>
-          <h2><%= t('home.city.clients_title_1') %><br><span class="hot"><%= t('home.city.clients_title_2_html') %></span></h2>
-        </div>
-        <p><%= t('home.city.clients_text') %></p>
-      </div>
-
-      <div class="facade" data-facade>
-        <% neons = %w[#ff7a1a #00e5ff #ff2bd6 #a78bfa #22c55e #f5b301] %>
-        <% client_logos.each_with_index do |logo, i| %>
-          <% site = client_site(logo) %>
-          <% host = site && URI(site).host.delete_prefix('www.') %>
-          <% style = "--neon: #{neons[i % neons.size]}; --on: #{((i * 7) % client_logos.size) * 0.14}s" %>
-          <% sign = capture do %>
-            <%= image_tag logo, alt: host || t('home.clients.logo_alt'), loading: 'lazy' %>
-            <% if host %><span class="plate"><%= host %></span><% end %>
-          <% end %>
-          <% if site %>
-            <a class="sign" href="<%= site %>" target="_blank" rel="noopener" style="<%= style %>"><%= sign %></a>
-          <% else %>
-            <div class="sign" style="<%= style %>"><%= sign %></div>
-          <% end %>
-        <% end %>
-        <%# vagas pra completar a última fileira: o JS abaixo mostra só as que faltam %>
-        <% 6.times do %>
-          <a class="sign sign-vaga" href="<%= whatsapp %>" target="_blank" rel="noopener" hidden>
-            <span><%= t('home.city.clients_placeholder') %></span>
-          </a>
-        <% end %>
       </div>
     </div>
   </section>
-<% end %>
 
-<section class="contact" id="contato">
-  <div class="wrap">
-    <span class="kicker"><%= t('home.city.contact_kicker') %></span>
-    <h2><%= t('home.city.contact_title_1') %><br><%= t('home.city.contact_title_2') %></h2>
-    <a class="btn btn--line" href="<%= whatsapp %>" target="_blank" rel="noopener">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-13.2 7.9L3 21l1.1-4.6A9 9 0 1 1 21 12z"/></svg>
-      <%= t('home.city.contact_button') %>
-    </a>
-  </div>
-</section>
+  <section class="section g2 ground-inverse" id="automacoes" aria-labelledby="automacoes-h">
+    <div class="wrap">
+      <div class="group">
+        <div class="section-head">
+          <h2 id="automacoes-h"><%= tx.('auto.title') %> <span class="muted"><%= tx.('auto.title_muted') %></span></h2>
+        </div>
+        <div class="grid">
+          <article class="card card--row span-6 m-nolift">
+            <h3><%= tx.('auto.tracking_title') %></h3>
+            <p><%= tx.('auto.tracking_text') %></p>
+            <div class="panel panel--flush">
+              <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:420px;--ax:max(24px, 50% - 210px);--ay:calc(100% - 196px);--ay-sm:calc(100% - 180px)" data-ui-loop>
+                <div class="ui ui-notify" data-ui="notify">
+                  <ul class="ui-notify__list" data-notify-list>
+                    <li class="ui-note"><span class="ui-note__ico"><img src="/taste/ui/icons/whatsapp.svg" alt="" width="16" height="16"></span><span class="ui-note__text"><span class="ui-note__title">Rastreio enviado<time>agora</time></span><span class="ui-note__body">Carla Mendes · pedido #1131</span></span></li>
+                    <li class="ui-note"><span class="ui-note__ico"><img src="/taste/ui/icons/whatsapp.svg" alt="" width="16" height="16"></span><span class="ui-note__text"><span class="ui-note__title">Cashback liberado<time>3 min</time></span><span class="ui-note__body">Marcela Xavier · R$ 25,00</span></span></li>
+                    <li class="ui-note"><span class="ui-note__ico"><img src="/taste/ui/icons/whatsapp.svg" alt="" width="16" height="16"></span><span class="ui-note__text"><span class="ui-note__title">Pedido entregue<time>9 min</time></span><span class="ui-note__body">Fernanda Alves · pedido #1120</span></span></li>
+                  </ul>
+                </div>
+              </div></div>
+            </div>
+          </article>
+          <article class="card card--row span-6 m-nolift">
+            <h3><%= tx.('auto.hub_title') %></h3>
+            <p><%= tx.('auto.hub_text') %></p>
+            <div class="panel panel--flush">
+              <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:400px;--ax:max(24px, 50% - 200px);--ay:40px">
+                <div class="ui ui-panel ui-apps" data-ui="integrations">
+                  <div class="ui-head"><div class="ui-title">Integrações</div><span class="ui-spacer"></span><div class="ui-meta" data-apps-count>4 conectadas</div></div>
+                  <ul class="ui-apps__list">
+                  <li class="ui-app is-on">
+                    <span class="ui-logo ui-logo--sm"><img src="/taste/icons/shopify.svg" alt=""></span>
+                    <span class="ui-app__text"><span class="ui-app__name">Shopify</span><span class="ui-app__sub">Pedidos, clientes e estoque</span></span>
+                    <span class="ui-app__state"><span class="ui-chip ui-app__on">Conectado</span></span>
+                  </li>
+                  <li class="ui-app is-on">
+                    <span class="ui-logo ui-logo--sm"><img src="/taste/icons/meta.svg" alt=""></span>
+                    <span class="ui-app__text"><span class="ui-app__name">Meta Ads</span><span class="ui-app__sub">Gasto e campanhas por dia</span></span>
+                    <span class="ui-app__state"><span class="ui-chip ui-app__on">Conectado</span></span>
+                  </li>
+                  <li class="ui-app is-on">
+                    <span class="ui-logo ui-logo--sm"><img src="/taste/icons/google-ads.svg" alt=""></span>
+                    <span class="ui-app__text"><span class="ui-app__name">Google Ads</span><span class="ui-app__sub">Gasto e conversões por dia</span></span>
+                    <span class="ui-app__state"><span class="ui-chip ui-app__on">Conectado</span></span>
+                  </li>
+                  <li class="ui-app is-on">
+                    <span class="ui-logo ui-logo--sm"><img src="/taste/icons/whatsapp.svg" alt=""></span>
+                    <span class="ui-app__text"><span class="ui-app__name">WhatsApp</span><span class="ui-app__sub">Mensagens da API Oficial</span></span>
+                    <span class="ui-app__state"><span class="ui-chip ui-app__on">Conectado</span></span>
+                  </li>
+                  </ul>
+                </div>
+              </div></div>
+            </div>
+          </article>
+        </div>
+      </div>
+      <div class="grid">
+        <article class="card card--row span-6 m-nolift">
+          <h3><%= tx.('auto.cart_title') %></h3>
+          <p><%= tx.('auto.cart_text') %></p>
+          <div class="panel panel--flush">
+            <div class="stage stage--fade-b"><div class="at-right to-edge" style="--ax:32px;--ay:40px">
+              <div class="ui ui-panel ui-toggles" data-ui="toggles">
+                <div class="ui-head">
+                  <svg class="ui-icon ui-toggles__ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 13 4v3.6c0 3-2.1 5.4-5 6.6-2.9-1.2-5-3.6-5-6.6V4z"/><path d="m5.8 8 1.6 1.6 3-3.2"/></svg>
+                  <div class="ui-title">Mensagens automáticas</div>
+                  <span class="ui-spacer"></span>
+                  <div class="ui-meta" data-tg-count>3 de 4 ligadas</div>
+                </div>
+                <ul class="ui-toggles__list">
+                  <li class="ui-tg"><span class="ui-tg__text"><span class="ui-tg__label">Carrinho abandonado</span><span class="ui-tg__sub">1 hora depois do checkout</span></span><button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="Carrinho abandonado"><i></i></button></li>
+                  <li class="ui-tg"><span class="ui-tg__text"><span class="ui-tg__label">Código de rastreio</span><span class="ui-tg__sub">Quando o pedido é despachado</span></span><button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="Código de rastreio"><i></i></button></li>
+                  <li class="ui-tg"><span class="ui-tg__text"><span class="ui-tg__label">Cashback liberado</span><span class="ui-tg__sub">No dia em que o saldo vale</span></span><button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="Cashback liberado"><i></i></button></li>
+                  <li class="ui-tg"><span class="ui-tg__text"><span class="ui-tg__label">Pedido de avaliação</span><span class="ui-tg__sub">7 dias depois da entrega</span></span><button class="ui-switch" type="button" role="switch" aria-checked="false" aria-label="Pedido de avaliação"><i></i></button></li>
+                </ul>
+              </div>
+            </div></div>
+          </div>
+        </article>
+        <article class="card card--row span-6 m-nolift">
+          <h3><%= tx.('auto.credit_title') %></h3>
+          <p><%= tx.('auto.credit_text') %></p>
+          <div class="panel panel--flush"><%= image_tag 'landing/showcase-trocas-mobile.jpg', class: 'frame__img', alt: tx.('auto.credit_alt'), loading: 'lazy', data: { source: 'client', subject: 'Pode Trocar' } %></div>
+        </article>
+      </div>
+    </div>
+  </section>
 
-<footer class="foot">
+  <section class="section" id="faq" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-4">
+          <h2 id="faq-h"><%= tx.('faq.title') %></h2>
+          <p><%= tx.('faq.lead') %></p>
+          <a class="link" href="<%= whatsapp %>" target="_blank" rel="noopener"><%= tx.('faq.link') %></a>
+        </div>
+        <div class="faq span-6 start-7">
+          <% t('home.taste.faq.items').each do |item| %>
+            <div class="faq__item"><h3><%= item[:q] %></h3><p><%= item[:a] %></p></div>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="section" id="clientes" aria-labelledby="clientes-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="clientes-h"><%= tx.('clients.title') %> <span class="muted"><%= tx.('clients.title_muted') %></span></h2>
+      </div>
+      <div class="grid">
+        <% site_cases.first(2).each do |site| %>
+          <a class="card card--row card--open span-6" href="<%= site[:url] %>" target="_blank" rel="noopener">
+            <p class="t-card"><%= site[:name] %></p>
+            <div class="panel"><%= image_tag site[:desktop], class: 'frame__img', alt: tx.('clients.site_alt', store: site[:name]), loading: 'lazy', data: { source: 'client', subject: site[:name] } %></div>
+          </a>
+        <% end %>
+      </div>
+      <div data-moment="marquee-row" data-moment-opts='{"speed": 36}'>
+        <ul class="mo-mq__track"><% client_names.each do |name| %><li><%= name %></li><% end %></ul>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer closing footer--statement" id="contact" aria-labelledby="close-h">
   <div class="wrap">
-    <span>© <%= Date.current.year %> MEWTDA</span>
-    <span>CH.01 MEUCRM · CH.02 PODE TROCAR · CH.03 SUA LOJA · CH.04 APP · CH.05 IA · CH.06 RAINBOW PDV</span>
+    <div class="closing__cta close--word">
+      <div class="section-head--split">
+        <div><h2 id="close-h"><%= tx.('close.title') %></h2><p class="t-lead"><%= tx.('close.lead') %></p></div>
+        <a class="btn btn--primary" href="<%= whatsapp %>" target="_blank" rel="noopener"><%= tx.('cta') %></a>
+      </div>
+      <p class="close__word" aria-hidden="true">mewtda</p>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <p class="footer__lede"><%= tx.('footer.lede') %></p>
+        </div>
+        <div class="span-2 start-7 footer__col"><h3><%= tx.('footer.products') %></h3><ul>
+          <li><a href="<%= meu_crm_path %>">MeuCRM</a></li>
+          <li><a href="<%= HomeHelper::PODE_TROCAR_URL %>" target="_blank" rel="noopener">Pode Trocar</a></li>
+          <li><a href="<%= sua_loja_path %>">Sua Loja</a></li>
+          <li><a href="<%= rainbow_url %>" target="_blank" rel="noopener">Rainbow PDV</a></li>
+        </ul></div>
+        <div class="span-2 footer__col"><h3><%= tx.('footer.company') %></h3><ul>
+          <li><a href="#clientes"><%= tx.('nav.clients') %></a></li>
+          <li><a href="#faq"><%= tx.('nav.faq') %></a></li>
+          <li><a href="<%= new_user_session_path %>"><%= tx.('nav.sign_in') %></a></li>
+        </ul></div>
+        <div class="span-2 footer__col"><h3><%= tx.('footer.language') %></h3><ul>
+          <% { 'pt-BR' => 'Português', 'en' => 'English', 'es' => 'Español' }.each do |code, label| %>
+            <li><%= link_to label, url_for(locale: code), lang: code, 'aria-current': (I18n.locale.to_s == code ? 'true' : nil), data: { turbo: false } %></li>
+          <% end %>
+        </ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; <%= Date.current.year %> Mewtda &nbsp; <a href="<%= privacy_path %>"><%= tx.('footer.privacy') %></a></span>
+      </div>
+    </div>
   </div>
 </footer>
 
-<script>
-  // canais: acordeão, um aberto por vez
-  (function () {
-    var list = document.querySelector('[data-channels]')
-    if (!list) return
-    list.addEventListener('click', function (e) {
-      var btn = e.target.closest('.ch-btn')
-      if (!btn) return
-      var item = btn.parentElement
-      var open = item.getAttribute('data-open') !== 'true'
-      list.querySelectorAll('.ch').forEach(function (ch) {
-        var me = ch === item && open
-        ch.setAttribute('data-open', me)
-        ch.querySelector('.ch-btn').setAttribute('aria-expanded', me)
-        ch.querySelector('.ch-sign').textContent = me ? '−' : '+'
-        ch.querySelector('.ch-stage').hidden = !me
-      })
-    })
-  })()
-
-  // clientes: os letreiros acendem quando a fachada aparece na tela
-  // (o ; inicial evita que o IIFE acima seja chamado com este como argumento)
-  ;(function () {
-    var facade = document.querySelector('[data-facade]')
-    if (!facade) return
-    // completa a última fileira com "sua marca aqui" (apagadas), conforme quantas colunas cabem
-    var vagas = facade.querySelectorAll('.sign-vaga')
-    var lojas = facade.querySelectorAll('.sign:not(.sign-vaga)').length
-    function fillRow () {
-      var cols = getComputedStyle(facade).gridTemplateColumns.split(' ').length
-      var faltam = (cols - lojas % cols) % cols
-      vagas.forEach(function (v, i) { v.hidden = i >= faltam })
-    }
-    fillRow()
-    window.addEventListener('resize', fillRow)
-    if (!('IntersectionObserver' in window)) return facade.classList.add('is-lit')
-    var io = new IntersectionObserver(function (entries) {
-      if (!entries[0].isIntersecting) return
-      facade.classList.add('is-lit')
-      io.disconnect()
-    }, { threshold: 0.25 })
-    io.observe(facade)
-  })()
-</script>
-
-<%= render 'home/sound_script' %>
+<nav class="actionbar" aria-label="<%= tx.('cta') %>">
+  <a class="btn btn--primary" href="<%= whatsapp %>" target="_blank" rel="noopener"><%= tx.('cta') %></a>
+</nav>
