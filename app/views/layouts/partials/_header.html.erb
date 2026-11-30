@@ -31,7 +31,7 @@
         class="crm-header__search-input"
         placeholder="Buscar telas..."
         autocomplete="off"
-        data-items="<%= searchable_nav_items(current_user).to_json %>"
+        data-items="<%= crm_nav_search_items(current_user).to_json %>"
       >
       <div class="crm-header__search-results" id="crm-nav-search-results"></div>
     </div>
@@ -111,7 +111,7 @@ function changeFontSize(direction) {
   dropdown('crm-user-menu', 'crm-user-toggle', 'crm-dropdown');
   dropdown('crm-ws', 'crm-ws-toggle', 'crm-ws-menu');
 
-  /* NAV SEARCH — filtra telas/menus (ver HeaderHelper#searchable_nav_items) */
+  /* NAV SEARCH — filtra telas/menus pelo nome e pela explicação (ver SidebarHelper#crm_nav_sections) */
   const searchBox    = document.getElementById('crm-nav-search');
   const searchToggle = document.getElementById('crm-nav-search-toggle');
   const searchWrap   = document.getElementById('crm-nav-search-wrap');
@@ -141,7 +141,8 @@ function changeFontSize(direction) {
 
     searchResults.innerHTML = items.map(function (item, i) {
       return '<a href="' + item.url + '" class="crm-header__search-result' + (i === activeIndex ? ' active' : '') + '">' +
-        '<i class="' + item.icon + ' crm-fa"></i>' + item.label +
+        '<i class="' + item.icon + ' crm-fa"></i><span>' + item.label +
+        (item.desc ? '<small class="crm-header__search-desc">' + item.desc + '</small>' : '') + '</span>' +
         '</a>';
     }).join('');
     searchResults.classList.add('open');
@@ -157,7 +158,7 @@ function changeFontSize(direction) {
     }
 
     const matches = navItems.filter(function (item) {
-      return item.label.toLowerCase().includes(query);
+      return (item.label + ' ' + (item.desc || '')).toLowerCase().includes(query);
     });
 
     renderResults(matches);

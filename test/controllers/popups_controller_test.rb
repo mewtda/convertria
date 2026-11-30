@@ -25,7 +25,7 @@ class PopupsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_match %r{href="#{Regexp.escape(edit_popup_path)}"}, response.body
-    assert_match 'Pop Up', response.body
+    assert_match 'Pop-up', response.body
     # "Em breve" só existe hoje no placeholder desabilitado de Campanhas em
     # Marketing (confirmado via grep) — não usar "Campanhas" aqui, porque essa
     # palavra também aparece, sem relação nenhuma, no índice de busca da navbar
