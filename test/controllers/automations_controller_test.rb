@@ -197,7 +197,7 @@ class AutomationsControllerTest < ActionDispatch::IntegrationTest
       checkout_created_at: Time.current
     )
     client.abandoned_checkouts.create!(
-      shopify_checkout_id: SecureRandom.hex(6), phone: nil, email: 'b@example.com',
+      shopify_checkout_id: SecureRandom.hex(6), phone: nil, email: 'sem-telefone@example.com',
       checkout_created_at: Time.current
     )
 
@@ -208,7 +208,7 @@ class AutomationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_match with_phone.email, response.body
-    assert_not_includes response.body, 'b@example.com'
+    assert_not_includes response.body, 'sem-telefone@example.com'
   end
 
   def saved_cart_automation(client, template: nil)

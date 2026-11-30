@@ -29,11 +29,12 @@
 .crr-delta--up { color: var(--success-fg); }
 .crr-delta--down { color: var(--danger-fg); }
 
-.crr-charts { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.crr-charts { display: grid; gap: 16px; align-items: start; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .crr-chart { gap: 8px; }
-.crr-chart--wide { grid-column: span 1; }
-@media (min-width: 1400px) { .crr-charts { grid-template-columns: repeat(3, minmax(0, 1fr)); } .crr-chart--wide { grid-column: span 3; } }
-@media (max-width: 1024px) { .crr-charts { grid-template-columns: minmax(0, 1fr); } .crr-chart--wide { grid-column: auto; } }
+.crr-chart--wide { grid-column: 1 / -1; }
+@media (min-width: 1281px) { .crr-chart--span2 { grid-column: span 2; } }
+@media (max-width: 1280px) { .crr-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1024px) { .crr-charts { grid-template-columns: minmax(0, 1fr); } }
 
 .crr-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .crr-table-scroll { overflow-x: auto; }
@@ -67,3 +68,24 @@
   .crr-kpi strong { font-size: 19px; line-height: 26px; }
 }
 .crr-sub--click { color: var(--primary); }
+
+// Aba Mensagem: configurações à esquerda, celular com a mensagem do modelo à direita.
+.crr-msg { display: grid; gap: 24px; align-items: start; grid-template-columns: minmax(0, 1fr) 340px; }
+.crr-msg__preview { position: sticky; top: 16px; }
+.crr-msg__preview .wa-preview-col { position: static; }
+.crr-msg__help { display: grid; gap: 6px; padding: 12px 14px; border-radius: 10px; background: var(--hover); font-size: 12px; color: var(--fg-alt); }
+.crr-msg__help p { margin: 0; }
+.crr-msg__help code { word-break: break-all; }
+.crr-msg__note { margin: 12px 0 0; font-size: 12px; color: var(--fg-alt); text-align: center; }
+@media (max-width: 1024px) { .crr-msg { grid-template-columns: minmax(0, 1fr); } .crr-msg__preview { position: static; } }
+
+// Mensagem de modelo recebida (lado esquerdo, balão branco, botão de link embaixo).
+.crr-wa { max-width: 88%; display: grid; gap: 2px; }
+.crr-wa[hidden] { display: none; }
+.crr-wa__bubble { position: relative; display: grid; gap: 4px; padding: 6px 8px 18px; border-radius: 0 8px 8px 8px; background: #fff; box-shadow: 0 1px 1px rgba(0, 0, 0, .1); color: #111; }
+.crr-wa__header { font-size: 13.5px; }
+.crr-wa__body { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.35; }
+.crr-wa__footer { font-size: 11.5px; color: #8696a0; }
+.crr-wa__time { position: absolute; right: 8px; bottom: 3px; font-size: 10px; color: rgba(0, 0, 0, .45); }
+.crr-wa__button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px; border-radius: 8px; background: #fff; box-shadow: 0 1px 1px rgba(0, 0, 0, .1); color: #027eb5; font-size: 13px; font-weight: 500; }
+.crr-wa--empty .crr-wa__body { color: #8a8a8a; font-style: italic; }
