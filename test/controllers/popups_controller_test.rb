@@ -26,11 +26,9 @@ class PopupsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match %r{href="#{Regexp.escape(edit_popup_path)}"}, response.body
     assert_match 'Pop-up', response.body
-    # "Em breve" só existe hoje no placeholder desabilitado de Campanhas em
-    # Marketing (confirmado via grep) — não usar "Campanhas" aqui, porque essa
-    # palavra também aparece, sem relação nenhuma, no índice de busca da navbar
-    # (HeaderHelper#searchable_nav_items, item "Campanhas" -> campaigns_path).
-    assert_no_match 'Em breve', response.body
+    # O único "Em breve" do menu é o Chat, sem link para a loja.
+    assert_select '.crm-sidebar__link--soon', text: /Chat/
+    assert_select "a[href='#{chats_path}']", count: 0
   end
 
   test 'edit shows the form for a client with no popup yet' do

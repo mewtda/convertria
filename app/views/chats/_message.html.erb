@@ -1,0 +1,43 @@
+<%# locals: (message:) %>
+<% if message.note? && message.source == 'system' %>
+  <div class="cht-event" data-message-id="<%= message.id %>"><span><%= message.body %> · <%= message.sent_at.strftime('%d/%m %H:%M') %></span></div>
+<% else %>
+  <% side = message.note? ? 'note' : (message.inbound? ? 'in' : 'out') %>
+  <div class="cht-msg cht-msg--<%= side %>" data-message-id="<%= message.id %>">
+    <% if message.note? %>
+      <span class="cht-msg__label"><i class="fa-solid fa-lock"></i> Nota interna · <%= message.user&.name %></span>
+    <% elsif message.source_label.present? %>
+      <span class="cht-msg__label"><i class="fa-solid fa-robot"></i> <%= message.source_label %></span>
+    <% elsif !message.inbound? && message.user %>
+      <span class="cht-msg__label"><%= message.user.name %></span>
+    <% end %>
+    <div class="cht-msg__bubble">
+      <% if message.media? %>
+        <% src = chat_media_path(message.whatsapp_chat_id, message.id) %>
+        <% case message.kind %>
+        <% when 'image', 'sticker' %>
+          <a href="<%= src %>" target="_blank" rel="noopener"><img src="<%= src %>" alt="Imagem" loading="lazy" class="cht-msg__image"></a>
+        <% when 'audio' %>
+          <audio controls preload="none" src="<%= src %>"></audio>
+        <% when 'video' %>
+          <video controls preload="none" src="<%= src %>" class="cht-msg__image"></video>
+        <% else %>
+          <a href="<%= src %>" target="_blank" rel="noopener" class="cht-msg__file"><i class="fa-solid fa-file-lines"></i> <%= message.media_filename.presence || 'Documento' %></a>
+        <% end %>
+      <% end %>
+      <% if message.body.present? %>
+        <span class="cht-msg__text"><%= message.kind == 'reaction' ? "Reagiu com #{message.body}" : message.body %></span>
+      <% elsif !message.media? %>
+        <span class="cht-msg__text cht-msg__text--muted"><%= message.preview %></span>
+      <% end %>
+      <span class="cht-msg__meta">
+        <%= message.sent_at.today? ? message.sent_at.strftime('%H:%M') : message.sent_at.strftime('%d/%m %H:%M') %>
+        <% if side == 'out' %>
+          <span class="cht-tick cht-tick--<%= message.status %>" data-status title="<%= message.error.presence || { 'sent' => 'Enviada', 'delivered' => 'Entregue', 'read' => 'Lida', 'failed' => 'Falhou' }[message.status] %>">
+            <%= message.status == 'failed' ? '!' : (message.status == 'sent' ? '✓' : '✓✓') %>
+          </span>
+        <% end %>
+      </span>
+    </div>
+  </div>
+<% end %>

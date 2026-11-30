@@ -35,6 +35,8 @@ module Campaigns
         params = template.uses_variable? ? [recipient.name.to_s.split.first.presence || 'cliente'] : []
         id = api.send_template(to: recipient.phone, name: template.name, language: template.language, body_params: params)
         recipient.update!(status: 'sent', sent_at: Time.current, provider_message_id: id)
+        ::WhatsappChats::LogOutbound.call(client, phone: recipient.phone, body: template.preview_body(params.first || 'cliente'),
+                                          wamid: id, source: 'campaign', label: "Campanha: #{message.campaign.name}")
         :sent
       rescue ::Whatsapp::Cloud::Api::RateLimited
         [:wait, Time.current + RATE_LIMIT_WAIT]

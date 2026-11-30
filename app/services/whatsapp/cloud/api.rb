@@ -97,7 +97,62 @@ module Whatsapp
         true
       end
 
+      # Chat: texto livre (só dentro da janela de 24h após a última mensagem do cliente).
+      def send_text(to:, body:, reply_to: nil)
+        payload = { type: 'text', text: { body: body.to_s, preview_url: true } }
+        payload[:context] = { message_id: reply_to } if reply_to.present?
+        send_message(to, payload)
+      end
+
+      # Chat: mídia já enviada para a Meta (upload_media). kind: image, audio, video ou document.
+      def send_media(to:, kind:, media_id:, caption: nil, filename: nil)
+        media = { id: media_id }
+        media[:caption] = caption if caption.present? && %w[image video document].include?(kind)
+        media[:filename] = filename if filename.present? && kind == 'document'
+        send_message(to, { type: kind, kind.to_sym => media })
+      end
+
+      # Sobe um arquivo para a Meta e devolve o id da mídia (vale por 30 dias para envio). file: o arquivo
+      # enviado pelo formulário (responde a read, path e original_filename; o HTTParty monta o multipart).
+      def upload_media(file:, mime:)
+        raise NotConfigured, 'A API Oficial do WhatsApp não está configurada para este cliente.' unless configured?
+
+        response = HTTParty.post("#{BASE_URL}/#{phone_id}/media",
+                                 headers: { 'Authorization' => "Bearer #{token}" }, timeout: 60,
+                                 multipart: true,
+                                 body: { messaging_product: 'whatsapp', type: mime, file: })
+        data = parse(response.body)
+        raise_error(data['error'], response.code) if data['error'] || response.code.to_i >= 400
+        data['id']
+      end
+
+      # Baixa uma mídia recebida: a Meta devolve uma URL temporária que também exige o token.
+      # Devolve [conteúdo, mime] ou levanta Error.
+      def download_media(media_id)
+        info = request(:get, "#{BASE_URL}/#{media_id}")
+        response = HTTParty.get(info['url'].to_s, headers: { 'Authorization' => "Bearer #{token}" }, timeout: 30)
+        raise Error, "Erro HTTP #{response.code} ao baixar a mídia" unless response.code.to_i == 200
+
+        [response.body, info['mime_type'].presence || response.headers['content-type']]
+      rescue Net::OpenTimeout, Net::ReadTimeout, SocketError, Errno::ECONNREFUSED => e
+        raise Error, "Sem resposta da Meta (#{e.class.name.demodulize})."
+      end
+
+      # Marca a mensagem recebida como lida (os tiques azuis aparecem para o cliente).
+      def mark_read(message_id)
+        request(:post, "#{BASE_URL}/#{phone_id}/messages",
+                body: { messaging_product: 'whatsapp', status: 'read', message_id: })
+        true
+      end
+
       private
+
+      def send_message(to, payload)
+        number = Whatsapp::Phone.normalize(to)&.delete_prefix('+') || to.to_s.gsub(/\D/, '')
+        data = request(:post, "#{BASE_URL}/#{phone_id}/messages",
+                       body: { messaging_product: 'whatsapp', recipient_type: 'individual', to: number }.merge(payload))
+        data.dig('messages', 0, 'id')
+      end
 
       def phone_id = @client.whatsapp_cloud_phone_number_id
       def waba_id = @client.whatsapp_cloud_business_account_id

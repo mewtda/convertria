@@ -28,6 +28,8 @@ module Whatsapp
           checkout.update_columns(whatsapp_status: name, whatsapp_status_at: at || Time.current, whatsapp_error: error)
         end
 
+        WhatsappChatMessage.find_by(wamid: status['id'])&.apply_status!(name, error:)
+
         recipient = CampaignRecipient.find_by(provider_message_id: status['id'])
         return unless recipient && advance?(recipient.delivery_status, name)
 

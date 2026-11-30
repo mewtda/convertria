@@ -1,0 +1,331 @@
+<% title 'Chat' %>
+<% brl = ->(v) { number_to_currency(v, unit: 'R$', separator: ',', delimiter: '.', format: '%u %n') } %>
+
+<div class="cht" data-chat-root
+     data-poll-url="<%= poll_chats_path %>" data-tab="<%= @tab %>" data-q="<%= params[:q] %>"
+     data-chat-id="<%= @chat&.id %>" data-last-id="<%= @messages&.last&.id %>">
+
+  <%# Coluna 1: caixa de entrada %>
+  <aside class="cht-inbox">
+    <div class="cht-inbox__head">
+      <h1>Atendimento</h1>
+      <div class="cht-inbox__actions">
+        <button type="button" class="cht-icon-btn" data-open-modal="cht-new" title="Nova conversa"><i class="fa-solid fa-plus"></i></button>
+        <button type="button" class="cht-icon-btn" data-open-modal="cht-settings" title="Respostas rápidas"><i class="fa-solid fa-gear"></i></button>
+      </div>
+    </div>
+    <%= form_with url: chats_path, method: :get, class: 'cht-search', local: true, data: { turbo: false } do %>
+      <%= hidden_field_tag :tab, @tab, id: nil %>
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <%= search_field_tag :q, params[:q], id: nil, placeholder: 'Pesquisar nome ou telefone' %>
+    <% end %>
+    <nav class="cht-tabs">
+      <% ChatsController::TABS.each do |key, label| %>
+        <%= link_to chats_path(tab: key, q: params[:q].presence), class: "cht-tab #{'is-active' if @tab == key}" do %>
+          <%= label %><% if key != 'closed' && @counts[key].positive? %> <b><%= @counts[key] %></b><% end %>
+        <% end %>
+      <% end %>
+    </nav>
+    <div class="cht-list" data-chat-list>
+      <%= render 'chats/list', chats: @chats, current: @chat, tab: @tab %>
+    </div>
+  </aside>
+
+  <%# Coluna 2: conversa %>
+  <section class="cht-conv">
+    <% unless @client.whatsapp_ready? %>
+      <div class="cht-alert"><i class="fa-solid fa-triangle-exclamation"></i>
+        A API Oficial do WhatsApp não está configurada nesta loja: o chat não recebe nem envia mensagens.</div>
+    <% end %>
+
+    <% if @chat %>
+      <header class="cht-conv__head">
+        <span class="cht-avatar cht-avatar--lg"><%= @chat.display_name.to_s.delete('+').split.first(2).map { |w| w[0] }.join.upcase %></span>
+        <div class="cht-conv__who">
+          <strong><%= @chat.display_name %></strong>
+          <small><%= phone_link(@chat.phone) %></small>
+        </div>
+        <div class="cht-conv__tools">
+          <%= form_with url: assign_chat_path(@chat), method: :patch, local: true, data: { turbo: false } do %>
+            <%= hidden_field_tag :tab, @tab, id: nil %>
+            <%= select_tag :user_id, options_for_select([['Sem atendente', '']] + @assignable_users.map { |u| [u.name, u.id] }, @chat.assigned_user_id),
+                           class: 'crm-input cht-assign', onchange: 'this.form.requestSubmit()', title: 'Atendente', id: nil %>
+          <% end %>
+          <% if @chat.status == 'open' %>
+            <%= button_to close_chat_path(@chat, tab: @tab), method: :patch, class: 'crm-btn crm-btn--secondary', form: { data: { turbo: false } },
+                          title: 'Concluir conversa' do %><i class="fa-solid fa-check"></i> Concluir<% end %>
+          <% else %>
+            <%= button_to reopen_chat_path(@chat), method: :patch, class: 'crm-btn crm-btn--secondary', form: { data: { turbo: false } } do %>
+              <i class="fa-solid fa-rotate-left"></i> Reabrir
+            <% end %>
+          <% end %>
+        </div>
+      </header>
+
+      <div class="cht-messages" data-messages>
+        <% if @messages.empty? %><p class="cht-list__empty">Nenhuma mensagem ainda.</p><% end %>
+        <% @messages.each do |message| %>
+          <%= render 'chats/message', message: %>
+        <% end %>
+      </div>
+
+      <div class="cht-window <%= 'is-closed' unless @chat.window_open? %>" data-window>
+        <% if @chat.window_open? %>
+          <i class="fa-regular fa-clock"></i> Janela de resposta aberta até <%= @chat.window_ends_at.strftime('%d/%m %H:%M') %>
+        <% else %>
+          <i class="fa-solid fa-lock"></i> Passaram 24 horas da última mensagem do cliente: a Meta só deixa enviar um modelo aprovado.
+        <% end %>
+      </div>
+
+      <%= form_with url: chat_messages_path(@chat), method: :post, class: 'cht-composer', local: true,
+                    data: { composer: true, turbo: false }, multipart: true do %>
+        <div class="cht-composer__modes" role="tablist">
+          <button type="button" class="is-active" data-mode="message">Mensagem</button>
+          <button type="button" data-mode="note"><i class="fa-solid fa-lock"></i> Nota interna</button>
+          <button type="button" data-mode="template"><i class="fa-brands fa-whatsapp"></i> Modelo</button>
+        </div>
+        <div class="cht-quick" data-quick-list hidden>
+          <% @quick_replies.each do |reply| %>
+            <button type="button" data-quick="<%= reply.shortcut %>" data-body="<%= reply.body %>"><b>/<%= reply.shortcut %></b> <span><%= reply.body.truncate(70) %></span></button>
+          <% end %>
+          <% if @quick_replies.empty? %><p>Nenhuma resposta rápida. Crie na engrenagem, ao lado de "Atendimento".</p><% end %>
+        </div>
+        <div class="cht-composer__row" data-row="text">
+          <label class="cht-icon-btn" title="Anexar arquivo (até 16 MB)">
+            <i class="fa-solid fa-paperclip"></i>
+            <input type="file" name="file" hidden data-file accept="image/*,video/*,audio/*,application/pdf,.doc,.docx,.xls,.xlsx">
+          </label>
+          <textarea name="body" rows="1" placeholder='Digite "/" para respostas rápidas ou escreva uma mensagem…' data-body></textarea>
+          <button type="submit" class="cht-send" title="Enviar (Enter)"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+        <div class="cht-composer__row" data-row="template" hidden>
+          <select name="template_id" class="crm-input" data-template-select>
+            <option value="">Escolha um modelo aprovado</option>
+            <% @templates.each do |t| %><option value="<%= t.id %>"><%= t.label %></option><% end %>
+          </select>
+          <button type="submit" class="cht-send" title="Enviar modelo"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+        <small class="cht-composer__file" data-file-name hidden></small>
+        <small class="cht-composer__error" data-error hidden></small>
+      <% end %>
+    <% else %>
+      <div class="cht-empty">
+        <i class="fa-regular fa-comments"></i>
+        <p>Escolha uma conversa à esquerda.</p>
+        <small>As mensagens que os clientes mandam para o WhatsApp da loja aparecem aqui. As automáticas (carrinho, campanhas)
+          ficam no histórico de cada conversa.</small>
+      </div>
+    <% end %>
+  </section>
+
+  <%# Coluna 3: cliente %>
+  <% if @chat %>
+    <aside class="cht-side">
+      <section class="cht-side__card">
+        <h2>Informações</h2>
+        <dl>
+          <div><dt>Nome</dt><dd><%= @chat.customer&.name.presence || @chat.contact_name.presence || '—' %></dd></div>
+          <div><dt>Telefone</dt><dd><%= @chat.phone %></dd></div>
+          <% if @chat.customer&.email.present? %><div><dt>E-mail</dt><dd><%= @chat.customer.email %></dd></div><% end %>
+          <div><dt>Situação</dt><dd><%= @chat.status == 'open' ? 'Em atendimento' : 'Concluída' %></dd></div>
+          <% unless @chat.customer %><div><dt>Cliente da loja</dt><dd>Não achado pelo telefone</dd></div><% end %>
+        </dl>
+      </section>
+
+      <section class="cht-side__card">
+        <h2>Etiquetas</h2>
+        <%= form_with url: tags_chat_path(@chat), method: :patch, local: true, class: 'cht-tags', data: { turbo: false } do %>
+          <%= hidden_field_tag :tab, @tab, id: nil %>
+          <%= text_field_tag :tags, @chat.tags.join(', '), class: 'crm-input', placeholder: 'Ex.: troca, vip, dúvida de tamanho', id: nil %>
+          <button type="submit" class="crm-btn crm-btn--secondary">Salvar</button>
+        <% end %>
+        <small class="cht-side__hint">Separe por vírgula.</small>
+      </section>
+
+      <section class="cht-side__card">
+        <h2>Pedidos</h2>
+        <% if @orders.any? %>
+          <ul class="cht-side__list">
+            <% @orders.each do |order| %>
+              <li><strong>#<%= order.shopify_order_number.to_s.delete_prefix('#') %></strong>
+                <span><%= brl.call(order.total_price) %> · <%= order.shopify_creation_date&.strftime('%d/%m/%Y') %></span>
+                <% if order.cancelled_at %><span class="cht-chip cht-chip--warn">Cancelado</span>
+                <% elsif order.tracking_number.present? %><span class="cht-chip">Enviado</span><% end %>
+              </li>
+            <% end %>
+          </ul>
+        <% else %>
+          <p class="cht-side__hint">Nenhum pedido ligado a este telefone.</p>
+        <% end %>
+      </section>
+
+      <section class="cht-side__card">
+        <h2>Carrinhos abandonados</h2>
+        <% if @carts.any? %>
+          <ul class="cht-side__list">
+            <% @carts.each do |cart| %>
+              <li><strong><%= brl.call(cart.total_price) %></strong>
+                <span><%= cart.checkout_created_at&.strftime('%d/%m %H:%M') %> · <%= Array(cart.line_items).map { |i| i['title'] }.compact.first(2).join(', ') %></span>
+                <% if cart.recovery_url.present? %><a href="<%= cart.recovery_url %>" target="_blank" rel="noopener">abrir carrinho</a><% end %>
+              </li>
+            <% end %>
+          </ul>
+        <% else %>
+          <p class="cht-side__hint">Nenhum carrinho abandonado.</p>
+        <% end %>
+      </section>
+    </aside>
+  <% end %>
+</div>
+
+<%# Nova conversa: só com modelo aprovado %>
+<div class="cht-modal" id="cht-new" hidden>
+  <div class="cht-modal__box">
+    <button type="button" class="cht-modal__close" data-close-modal aria-label="Fechar">×</button>
+    <h2>Nova conversa</h2>
+    <p class="cht-side__hint">A Meta só deixa começar uma conversa com um modelo aprovado.</p>
+    <%= form_with url: start_chats_path, method: :post, local: true, data: { turbo: false } do %>
+      <label>Telefone (com DDD)<%= text_field_tag :phone, nil, class: 'crm-input', placeholder: '16 99999-9999', required: true, id: nil %></label>
+      <label>Modelo
+        <%= select_tag :template_id, options_for_select(@client.whatsapp_templates.sendable.order(:label).map { |t| [t.label, t.id] }),
+                       class: 'crm-input', required: true, id: nil %>
+      </label>
+      <button type="submit" class="crm-btn crm-btn--primary"><i class="fa-solid fa-paper-plane"></i> Enviar e abrir conversa</button>
+    <% end %>
+  </div>
+</div>
+
+<%# Respostas rápidas %>
+<div class="cht-modal" id="cht-settings" <%= 'hidden' unless params[:settings] %>>
+  <div class="cht-modal__box">
+    <button type="button" class="cht-modal__close" data-close-modal aria-label="Fechar">×</button>
+    <h2>Respostas rápidas</h2>
+    <p class="cht-side__hint">Na conversa, digite "/" e o atalho para inserir o texto pronto.</p>
+    <ul class="cht-side__list">
+      <% @client.whatsapp_quick_replies.order(:shortcut).each do |reply| %>
+        <li><strong>/<%= reply.shortcut %></strong><span><%= reply.body.truncate(120) %></span>
+          <%= button_to 'Apagar', whatsapp_quick_reply_path(reply, chat_id: @chat&.id), method: :delete, class: 'cht-link-btn',
+                        form: { data: { turbo: false } } %></li>
+      <% end %>
+    </ul>
+    <%= form_with model: WhatsappQuickReply.new, url: whatsapp_quick_replies_path(chat_id: @chat&.id), local: true, data: { turbo: false } do |f| %>
+      <label>Atalho<%= f.text_field :shortcut, class: 'crm-input', placeholder: 'prazo', required: true %></label>
+      <label>Texto<%= f.text_area :body, class: 'crm-input', rows: 3, required: true, placeholder: 'O prazo de entrega é de…' %></label>
+      <button type="submit" class="crm-btn crm-btn--primary">Criar resposta rápida</button>
+    <% end %>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var root = document.querySelector('[data-chat-root]');
+    if (!root) return;
+    var list = root.querySelector('[data-chat-list]');
+    var box = root.querySelector('[data-messages]');
+    var composer = root.querySelector('[data-composer]');
+    var scrollDown = function () { if (box) box.scrollTop = box.scrollHeight; };
+    scrollDown();
+
+    document.querySelectorAll('[data-open-modal]').forEach(function (btn) {
+      btn.addEventListener('click', function () { document.getElementById(btn.dataset.openModal).hidden = false; });
+    });
+    document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
+      btn.addEventListener('click', function () { btn.closest('.cht-modal').hidden = true; });
+    });
+
+    // Atualização automática: lista e mensagens novas.
+    var polling = false;
+    var poll = function () {
+      if (polling || document.hidden) return;
+      polling = true;
+      var url = root.dataset.pollUrl + '?tab=' + encodeURIComponent(root.dataset.tab) + '&q=' + encodeURIComponent(root.dataset.q || '') +
+                '&id=' + (root.dataset.chatId || '') + '&after=' + (root.dataset.lastId || 0);
+      fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (data) {
+        list.innerHTML = data.list;
+        if (box && data.messages.length) {
+          var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+          data.messages.forEach(function (html) {
+            var tmp = document.createElement('div'); tmp.innerHTML = html.trim();
+            var el = tmp.firstElementChild;
+            if (el && !box.querySelector('[data-message-id="' + el.dataset.messageId + '"]')) box.appendChild(el);
+          });
+          if (data.last_id) root.dataset.lastId = data.last_id;
+          if (atBottom) scrollDown();
+        }
+        Object.keys(data.statuses || {}).forEach(function (id) {
+          var tick = box && box.querySelector('[data-message-id="' + id + '"] [data-status]');
+          if (!tick) return;
+          var s = data.statuses[id];
+          tick.className = 'cht-tick cht-tick--' + s;
+          tick.textContent = s === 'failed' ? '!' : (s === 'sent' ? '✓' : '✓✓');
+        });
+      }).catch(function () {}).finally(function () { polling = false; });
+    };
+    setInterval(poll, 5000);
+
+    if (!composer) return;
+    var mode = 'message';
+    var body = composer.querySelector('[data-body]');
+    var fileInput = composer.querySelector('[data-file]');
+    var fileName = composer.querySelector('[data-file-name]');
+    var error = composer.querySelector('[data-error]');
+    var quick = composer.querySelector('[data-quick-list]');
+    var token = document.querySelector('meta[name="csrf-token"]');
+
+    composer.querySelectorAll('[data-mode]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        mode = btn.dataset.mode;
+        composer.querySelectorAll('[data-mode]').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+        composer.querySelector('[data-row="text"]').hidden = mode === 'template';
+        composer.querySelector('[data-row="template"]').hidden = mode !== 'template';
+        composer.classList.toggle('is-note', mode === 'note');
+        body.placeholder = mode === 'note' ? 'Nota interna: só a equipe vê…' : 'Digite "/" para respostas rápidas ou escreva uma mensagem…';
+      });
+    });
+    if (root.querySelector('[data-window]').classList.contains('is-closed')) {
+      composer.querySelector('[data-mode="template"]').click();
+    }
+
+    fileInput.addEventListener('change', function () {
+      fileName.hidden = !fileInput.files.length;
+      fileName.textContent = fileInput.files.length ? 'Anexo: ' + fileInput.files[0].name + ' (a legenda é o texto)' : '';
+    });
+
+    body.addEventListener('input', function () {
+      body.style.height = 'auto'; body.style.height = Math.min(body.scrollHeight, 160) + 'px';
+      var match = body.value.match(/^\/(\S*)$/);
+      quick.hidden = !match;
+      if (match) {
+        quick.querySelectorAll('[data-quick]').forEach(function (b) { b.hidden = b.dataset.quick.indexOf(match[1]) !== 0; });
+      }
+    });
+    quick.querySelectorAll('[data-quick]').forEach(function (b) {
+      b.addEventListener('click', function () { body.value = b.dataset.body; quick.hidden = true; body.focus(); });
+    });
+    body.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); composer.requestSubmit(); }
+    });
+
+    composer.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var data = new FormData(composer);
+      if (mode === 'note') data.append('note', '1');
+      if (mode !== 'template') data.delete('template_id');
+      if (mode === 'template') { data.delete('body'); data.delete('file'); }
+      error.hidden = true;
+      composer.classList.add('is-sending');
+      fetch(composer.action, { method: 'POST', body: data, headers: { 'X-CSRF-Token': token && token.content, Accept: 'application/json' } })
+        .then(function (r) { return r.json().then(function (json) { return { ok: r.ok, json: json }; }); })
+        .then(function (res) {
+          if (!res.ok) { error.textContent = res.json.error || 'Não foi possível enviar.'; error.hidden = false; return; }
+          var tmp = document.createElement('div'); tmp.innerHTML = res.json.html.trim();
+          box.appendChild(tmp.firstElementChild);
+          root.dataset.lastId = Math.max(parseInt(root.dataset.lastId || 0, 10), res.json.id);
+          body.value = ''; body.style.height = 'auto'; fileInput.value = ''; fileName.hidden = true;
+          scrollDown();
+        })
+        .catch(function () { error.textContent = 'Sem conexão. Tente de novo.'; error.hidden = false; })
+        .finally(function () { composer.classList.remove('is-sending'); });
+    });
+  })();
+</script>

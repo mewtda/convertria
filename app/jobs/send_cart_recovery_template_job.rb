@@ -39,6 +39,8 @@ class SendCartRecoveryTemplateJob < ApplicationJob
                      whatsapp_template_id: template.id,
                      whatsapp_provider: 'cloud', skip_reason: nil, whatsapp_message_id: message_id,
                      whatsapp_status: 'sent', whatsapp_status_at: Time.current, whatsapp_error: nil)
+    WhatsappChats::LogOutbound.call(client, phone: checkout.phone, body: checkout.first_message_sent, wamid: message_id,
+                                    source: 'cart_recovery', label: 'Automação: recuperação de carrinho')
   rescue Whatsapp::Cloud::Api::Blocked => e
     mark_failed(checkout, e)
   rescue Whatsapp::Cloud::Api::RateLimited, Whatsapp::Cloud::Api::Paused, Whatsapp::Cloud::Api::NotConfigured => e
