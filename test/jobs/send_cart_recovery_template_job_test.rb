@@ -46,7 +46,8 @@ class SendCartRecoveryTemplateJobTest < ActiveJob::TestCase
     @checkout.reload
 
     assert_equal [{ to: '+5516992375432', name: 'carrinho_abandonado', language: 'pt_BR', body_params: ['Ana'],
-                    url_button_param: @checkout.slug }], api.calls
+                    url_button_param: @checkout.slug, url_button_index: 0, copy_code: nil, copy_code_index: nil }],
+                 api.calls
     assert @checkout.first_notified_at
     assert_equal 'cloud', @checkout.whatsapp_provider
     assert_equal 'wamid.1', @checkout.whatsapp_message_id
@@ -89,5 +90,28 @@ class SendCartRecoveryTemplateJobTest < ActiveJob::TestCase
 
     assert @checkout.first_notified_at
     assert_match 'Usuário bloqueou', @checkout.skip_reason
+  end
+
+  test 'com o botão Copiar código no modelo, envia o cupom nele e o link no índice do botão de link' do
+    @template.update!(url_button_index: 1, copy_code_button_index: 0)
+
+    api = run_job
+
+    call = api.calls.first
+    assert_equal 1, call[:url_button_index]
+    assert_equal 'FARAH', call[:copy_code]
+    assert_equal 0, call[:copy_code_index]
+    assert_equal @checkout.reload.slug, call[:url_button_param]
+  end
+
+  test 'modelo com Copiar código e automação sem cupom não envia e diz o motivo' do
+    @template.update!(copy_code_button_index: 0)
+    @automation.update_columns(include_coupon: false)
+
+    api = run_job
+
+    assert_empty api.calls
+    assert_match 'Copiar código', @checkout.reload.skip_reason
+    assert @checkout.first_notified_at
   end
 end

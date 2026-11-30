@@ -82,7 +82,7 @@ class ClientsController < ApplicationController
   def client_params
     params.require(:client).permit(
       :name, :email, :active, :shopify_shop_url, :site_url, :shopify_access_token,
-      :shopify_api_key, :shopify_api_secret, :shopify_storefront_token, :slug,
+      :shopify_api_key, :shopify_api_secret, :shopify_storefront_token, :slug, :cart_link_domain,
       :whatsapp_cloud_phone_number_id, :whatsapp_cloud_business_account_id, :whatsapp_cloud_access_token,
       :meta_access_token, :meta_ad_account_id,
       :google_ads_customer_id,

@@ -1,6 +1,7 @@
 # Envia a 1ª mensagem da recuperação de carrinho como modelo aprovado da API Oficial (Cloud API).
 # {{1}} do corpo = primeiro nome (ou "cliente"); a variável do botão de link = slug do checkout, que
-# abre /carrinho/:slug no painel e redireciona para o checkout da loja com o cupom aplicado.
+# abre /carrinho/:slug no painel e redireciona para o checkout da loja com o cupom aplicado. Com o botão
+# "Copiar código" no modelo, o cupom da automação vai nele (a Meta exige o valor; sem cupom, não envia).
 #
 # Falha temporária (Meta fora, limite de envio, conta pausada, modelo fora do ar) deixa o checkout pendente
 # para a próxima rodada; recusa da pessoa (bloqueio, número inválido) marca como enviado com o motivo.
@@ -26,6 +27,10 @@ class SendCartRecoveryTemplateJob < ApplicationJob
     return if Billing::Usage.new(client).limit_reached?('whatsapp')
 
     coupon_code = automation.include_coupon? ? automation.coupon_code.presence : nil
+    if template.copy_code_button_index && coupon_code.nil?
+      return checkout.update!(first_notified_at: Time.current, whatsapp_provider: 'cloud',
+                              skip_reason: 'O modelo tem o botão Copiar código, mas a automação está sem cupom')
+    end
     # O cupom vai antes do envio: o link do botão já pode ser aberto assim que a mensagem chega.
     checkout.update!(first_coupon_code: coupon_code)
     first_name = first_name_for(checkout)
@@ -33,7 +38,9 @@ class SendCartRecoveryTemplateJob < ApplicationJob
     message_id = Whatsapp::Cloud::Api.new(client).send_template(
       to: checkout.phone, name: template.name, language: template.language,
       body_params: template.uses_variable? ? [first_name] : [],
-      url_button_param: (checkout.slug if template.button_url.to_s.include?(WhatsappTemplate::VARIABLE))
+      url_button_param: (checkout.slug if template.button_url.to_s.include?(WhatsappTemplate::VARIABLE)),
+      url_button_index: template.url_button_index || 0,
+      copy_code: (coupon_code if template.copy_code_button_index), copy_code_index: template.copy_code_button_index
     )
     checkout.update!(first_notified_at: Time.current, first_message_sent: template.preview_body(first_name),
                      whatsapp_template_id: template.id,

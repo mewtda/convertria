@@ -6,7 +6,9 @@
 # - o destino vem só do link de recuperação que a Shopify devolveu (nunca de parâmetro do pedido);
 # - o link expira LINK_TTL depois do envio (ou do checkout), e daí vai para o site da loja;
 # - cada IP tem um limite de acessos por minuto, contra quem tenta adivinhar slugs;
-# - slug desconhecido vai para o endereço fixo do painel (não para o Host do pedido).
+# - slug desconhecido vai para o endereço fixo do painel (não para o Host do pedido);
+# - no domínio de links de uma loja (Client#cart_link_domain, ex.: link.fernandafarah.com.br) só valem os
+#   checkouts daquela loja, e o que não vale vai para o site dela (o domínio vem do banco, nunca do pedido).
 class CartRecoveryLinksController < ApplicationController
   LINK_TTL = 15.days
   FALLBACK_URL = ENV.fetch('APP_URL', 'https://www.mewtda.com.br/')
@@ -21,8 +23,9 @@ class CartRecoveryLinksController < ApplicationController
   rate_limit to: 30, within: 1.minute, store: RATE_LIMIT_STORE, with: -> { head :too_many_requests }
 
   def show
-    checkout = AbandonedCheckout.find_by(slug: params[:slug].to_s)
-    return redirect_to(FALLBACK_URL, allow_other_host: true) unless checkout
+    link_client = Client.find_by(cart_link_domain: request.host.to_s.downcase)
+    checkout = (link_client&.abandoned_checkouts || AbandonedCheckout).find_by(slug: params[:slug].to_s)
+    return redirect_to(link_client&.site_url.presence || FALLBACK_URL, allow_other_host: true) unless checkout
 
     site = checkout.client&.site_url.presence || FALLBACK_URL
     return redirect_to(site, allow_other_host: true) if expired?(checkout)

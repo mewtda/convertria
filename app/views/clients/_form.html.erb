@@ -210,6 +210,12 @@
           </div>
 
           <div class="cform-field">
+            <%= form.label :cart_link_domain, 'Domínio de links do WhatsApp', class: 'crm-label' %>
+            <%= form.text_field :cart_link_domain, class: 'crm-input', placeholder: 'link.sualoja.com.br', disabled: read_only %>
+            <span class="cform-field__hint">Opcional. Subdomínio da loja apontado (CNAME) para o painel e adicionado no Heroku. O botão da recuperação de carrinho passa a mostrar esse domínio: no modelo da Meta, use <code><%= client.cart_link_base %>{{1}}</code>.</span>
+          </div>
+
+          <div class="cform-field">
             <%= form.label :shopify_access_token, 'Token de Acesso', class: 'crm-label' %>
             <div class="cform-field__input-wrapper">
               <%= form.password_field :shopify_access_token, class: 'crm-input cform-field__input--password', placeholder: client.shopify_access_token.present? ? '••••••••••••••••' : 'shpat_xxxxxxxxxxxxxxxx', disabled: read_only, value: '' %>

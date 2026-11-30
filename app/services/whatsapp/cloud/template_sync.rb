@@ -39,7 +39,10 @@ module Whatsapp
 
       def update_status(template, data)
         status = normalized_status(data, template.status)
+        # A posição dos botões vem de novo a cada sincronização: modelos importados antes dela não a tinham.
+        buttons = template.imported? ? TemplateComponents.new(data).to_h.slice(:url_button_index, :copy_code_button_index) : {}
         template.update_columns(
+          **buttons,
           status:, meta_id: data['id'].presence || template.meta_id,
           rejection_reason: status == 'rejected' ? data['rejected_reason'].presence : nil,
           synced_at: Time.current, updated_at: Time.current

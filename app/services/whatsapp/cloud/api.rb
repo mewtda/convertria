@@ -36,7 +36,9 @@ module Whatsapp
       end
 
       # url_button_param: final do link do botão de URL com variável (o botão na posição url_button_index).
-      def send_template(to:, name:, language:, body_params: [], url_button_param: nil, url_button_index: 0)
+      # copy_code: o cupom do botão "Copiar código" (a Meta exige o valor no envio quando o modelo tem o botão).
+      def send_template(to:, name:, language:, body_params: [], url_button_param: nil, url_button_index: 0,
+                        copy_code: nil, copy_code_index: nil)
         template = { name:, language: { code: language } }
         components = []
         if body_params.present?
@@ -45,6 +47,10 @@ module Whatsapp
         if url_button_param.present?
           components << { type: 'button', sub_type: 'url', index: url_button_index.to_s,
                           parameters: [{ type: 'text', text: url_button_param.to_s }] }
+        end
+        if copy_code.present? && !copy_code_index.nil?
+          components << { type: 'button', sub_type: 'copy_code', index: copy_code_index.to_s,
+                          parameters: [{ type: 'coupon_code', coupon_code: copy_code.to_s }] }
         end
         template[:components] = components if components.any?
         number = Whatsapp::Phone.normalize(to)&.delete_prefix('+') || to.to_s.gsub(/\D/, '')

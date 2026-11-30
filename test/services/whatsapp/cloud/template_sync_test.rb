@@ -146,4 +146,40 @@ class Whatsapp::Cloud::TemplateSyncTest < ActiveSupport::TestCase
     assert_equal ['disabled', 'Excluído na Meta'], [gone.reload.status, gone.rejection_reason]
     assert_empty client.whatsapp_templates.sendable
   end
+
+  test 'guarda a posição dos botões de link e Copiar código, e tira o Copiar código das campanhas' do
+    client = connected_client
+    api = fake_api([
+      { 'name' => 'carrinho_cupom', 'status' => 'APPROVED', 'id' => '60', 'category' => 'MARKETING', 'language' => 'pt_BR',
+        'components' => [
+          { 'type' => 'BODY', 'text' => 'Oi {{1}}, seu look está te esperando!' },
+          { 'type' => 'BUTTONS', 'buttons' => [
+            { 'type' => 'COPY_CODE', 'example' => ['FF10'] },
+            { 'type' => 'URL', 'text' => 'Finalizar compra', 'url' => 'https://link.loja.com.br/carrinho/{{1}}' }
+          ] }
+        ] }
+    ])
+    Whatsapp::Cloud::Api.stub(:new, api) { Whatsapp::Cloud::TemplateSync.new(client).call }
+
+    template = client.whatsapp_templates.find_by!(name: 'carrinho_cupom')
+    assert_equal 1, template.url_button_index
+    assert_equal 0, template.copy_code_button_index
+    assert_equal 'Finalizar compra', template.button_text
+    assert_not_nil template.unsupported_reason
+    assert_not_includes WhatsappTemplate.sendable, template
+  end
+
+  test 'a sincronização preenche a posição dos botões de um modelo importado antes dela' do
+    client = connected_client
+    template = client.whatsapp_templates.create!(label: 'Carrinho', name: 'carrinho', body: 'Oi', status: 'approved',
+                                                 imported: true)
+    api = fake_api([
+      { 'name' => 'carrinho', 'status' => 'APPROVED', 'id' => '61',
+        'components' => [{ 'type' => 'BODY', 'text' => 'Oi' },
+                         { 'type' => 'BUTTONS', 'buttons' => [{ 'type' => 'COPY_CODE' }, { 'type' => 'URL', 'url' => 'https://x.com/{{1}}' }] }] }
+    ])
+    Whatsapp::Cloud::Api.stub(:new, api) { Whatsapp::Cloud::TemplateSync.new(client).call }
+
+    assert_equal [1, 0], template.reload.values_at(:url_button_index, :copy_code_button_index)
+  end
 end

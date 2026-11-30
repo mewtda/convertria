@@ -71,4 +71,22 @@ class CartRecoveryLinksControllerTest < ActionDispatch::IntegrationTest
   test 'slugs novos são longos' do
     assert_equal 32, @checkout.slug.length
   end
+
+  test 'no domínio de links da loja abre o checkout dela' do
+    @client.update!(cart_link_domain: 'link.loja.com.br')
+
+    get cart_recovery_link_path(slug: @checkout.slug), headers: { 'Host' => 'link.loja.com.br' }
+
+    assert_redirected_to 'https://loja.com.br/123/checkouts/abc/recover?key=k'
+  end
+
+  test 'no domínio de links de uma loja, o checkout de outra loja vai para o site da dona do domínio' do
+    other = Client.create!(name: 'Outra', email: "outra-#{SecureRandom.hex(4)}@example.com",
+                           site_url: 'https://outra.com.br', cart_link_domain: 'link.outra.com.br')
+
+    get cart_recovery_link_path(slug: @checkout.slug), headers: { 'Host' => 'link.outra.com.br' }
+
+    assert_redirected_to other.site_url
+    assert_equal 0, @checkout.reload.link_clicks
+  end
 end
