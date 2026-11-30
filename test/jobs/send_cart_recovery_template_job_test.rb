@@ -53,6 +53,7 @@ class SendCartRecoveryTemplateJobTest < ActiveJob::TestCase
     assert_equal 'sent', @checkout.whatsapp_status
     assert_equal 'FARAH', @checkout.first_coupon_code
     assert_equal 'Ei, Ana! Seu cupom está no link.', @checkout.first_message_sent
+    assert_equal @template, @checkout.whatsapp_template
     assert_nil @checkout.skip_reason
   end
 

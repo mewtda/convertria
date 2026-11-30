@@ -49,6 +49,21 @@ class WhatsappTemplatesControllerTest < ActionDispatch::IntegrationTest
     assert_no_match 'Novo modelo', response.body
   end
 
+  test 'index mostra o que o painel enviou por modelo quando a Meta ainda não contou' do
+    carrinho = template(label: 'Carrinho', name: 'carrinho')
+    base = { whatsapp_provider: 'cloud', whatsapp_template: carrinho, first_notified_at: 1.day.ago,
+             checkout_created_at: 1.day.ago, phone: '+5511999999999' }
+    @client.abandoned_checkouts.create!(base.merge(shopify_checkout_id: 'a', whatsapp_status: 'read'))
+    @client.abandoned_checkouts.create!(base.merge(shopify_checkout_id: 'b', whatsapp_status: 'sent'))
+    @client.abandoned_checkouts.create!(base.merge(shopify_checkout_id: 'c', skip_reason: 'API Oficial: bloqueado'))
+
+    get whatsapp_templates_path
+
+    assert_response :success
+    assert_select 'td[data-label="Enviadas"] small', text: '2 pelo painel'
+    assert_select 'td[data-label="Lidas"] small', text: /1 pelo painel/
+  end
+
   test 'index warns when the official API is not configured' do
     @client.update!(whatsapp_cloud_access_token: nil)
     get whatsapp_templates_path

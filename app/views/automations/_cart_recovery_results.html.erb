@@ -1,0 +1,414 @@
+<%# locals: (report:, summary:, previous:, list:, period:, from_date:, to_date:, filters:, automation:) %>
+<%
+  brl = ->(value) { number_to_currency(value, unit: 'R$', separator: ',', delimiter: '.', format: '%u %n') }
+  pct = ->(value) { "#{number_with_precision(value, precision: 1, separator: ',')}%" }
+  int = ->(value) { number_with_delimiter(value, delimiter: '.') }
+  # Variação contra o período anterior de mesmo tamanho.
+  delta = lambda do |key, invert: false|
+    now = summary[key].to_f
+    before = previous[key].to_f
+    next content_tag(:small, 'sem dados no período anterior', class: 'crr-delta') if before.zero? && now.zero?
+    next content_tag(:small, 'novo no período', class: 'crr-delta crr-delta--up') if before.zero?
+
+    change = ((now - before) / before * 100).round
+    good = invert ? change.negative? : change.positive?
+    css = change.zero? ? '' : (good ? 'crr-delta--up' : 'crr-delta--down')
+    arrow = change.positive? ? 'fa-arrow-up' : (change.negative? ? 'fa-arrow-down' : 'fa-minus')
+    content_tag(:small, class: "crr-delta #{css}", title: 'Comparado ao período anterior de mesmo tamanho') do
+      safe_join([tag.i(class: "fa-solid #{arrow}"), " #{change.abs}% vs período anterior"])
+    end
+  end
+  duration = lambda do |seconds|
+    next '—' if seconds.nil?
+    minutes = (seconds / 60).round
+    next "#{minutes} min" if minutes < 60
+    hours = (minutes / 60.0)
+    hours < 48 ? "#{number_with_precision(hours, precision: 1, separator: ',', strip_insignificant_zeros: true)} h" : "#{(hours / 24).round} dias"
+  end
+  stage_tag = {
+    'converted' => 'success', 'organic' => 'info', 'queued' => 'neutral', 'sent' => 'neutral',
+    'delivered' => 'info', 'read' => 'info', 'failed' => 'danger', 'expired' => 'warning', 'no_phone' => 'neutral'
+  }
+  stage_label = {
+    'converted' => 'Comprou após a mensagem', 'organic' => 'Comprou sem a mensagem', 'queued' => 'Na fila',
+    'sent' => 'Enviada', 'delivered' => 'Entregue', 'read' => 'Lida', 'failed' => 'Falhou',
+    'expired' => 'Expirado', 'no_phone' => 'Sem telefone'
+  }
+  buyers = report.rows.select(&:converted?).sort_by { |r| -r.bought_at.to_i }
+  sent_without_status = summary[:sent].positive? &&
+                        report.rows.none? { |r| %w[delivered read failed].include?(r.checkout.whatsapp_status) }
+  filter_base = filters.slice('period', 'from', 'to')
+  daily = report.daily
+%>
+
+<section class="scr-panel" data-panel="resultados" hidden>
+  <%= render 'automations/cart_recovery_period', period:, from_date:, to_date:, filters:, tab: 'resultados', report: %>
+
+  <% if sent_without_status %>
+    <div class="scr-banner scr-banner--warn">
+      <i class="fa-solid fa-satellite-dish"></i>
+      <div><strong>A Meta não está devolvendo o status das mensagens.</strong>
+        <p><%= int.call(summary[:sent]) %> mensagens saíram, mas nenhuma voltou como entregue ou lida: o webhook da API
+          Oficial não está chegando ao painel. Enquanto isso, entregues, lidas e falhas de entrega ficam zeradas
+          (as enviadas e as compras continuam certas).</p></div>
+    </div>
+  <% end %>
+
+  <div class="crr-kpis crr-kpis--main">
+    <div class="crr-kpi crr-kpi--accent">
+      <span><i class="fa-solid fa-sack-dollar"></i> Receita recuperada</span>
+      <strong><%= brl.call(summary[:recovered_total]) %></strong>
+      <small><%= pct.call(summary[:recovery_rate]) %> do valor abandonado</small>
+      <%= delta.call(:recovered_total) %>
+    </div>
+    <div class="crr-kpi">
+      <span><i class="fa-solid fa-bag-shopping"></i> Compraram após a mensagem</span>
+      <strong><%= int.call(summary[:converted]) %></strong>
+      <small><%= pct.call(summary[:conversion_rate]) %> de quem recebeu</small>
+      <%= delta.call(:converted) %>
+    </div>
+    <div class="crr-kpi">
+      <span><i class="fa-brands fa-whatsapp"></i> Mensagens enviadas</span>
+      <strong><%= int.call(summary[:sent]) %></strong>
+      <small><%= pct.call(summary[:delivery_rate]) %> entregues · <%= pct.call(summary[:read_rate]) %> lidas</small>
+      <%= delta.call(:sent) %>
+    </div>
+    <div class="crr-kpi">
+      <span><i class="fa-solid fa-cart-arrow-down"></i> Valor abandonado</span>
+      <strong><%= brl.call(summary[:total]) %></strong>
+      <small><%= int.call(summary[:count]) %> checkouts · ticket <%= brl.call(summary[:average_ticket]) %></small>
+      <%= delta.call(:total, invert: true) %>
+    </div>
+  </div>
+
+  <div class="crr-kpis crr-kpis--small">
+    <div class="crr-kpi"><span>Com telefone</span><strong><%= int.call(summary[:with_phone]) %></strong>
+      <small><%= pct.call(summary[:count].zero? ? 0 : summary[:with_phone] * 100.0 / summary[:count]) %> dos checkouts</small></div>
+    <div class="crr-kpi"><span>Ticket recuperado</span><strong><%= brl.call(summary[:recovered_ticket]) %></strong></div>
+    <div class="crr-kpi"><span>Tempo até comprar</span>
+      <strong><%= summary[:median_hours_to_buy] ? duration.call(summary[:median_hours_to_buy] * 3600) : '—' %></strong>
+      <small>mediana, a partir da mensagem</small></div>
+    <div class="crr-kpi"><span>Usaram o cupom</span><strong><%= int.call(summary[:coupon_used]) %></strong>
+      <small><%= automation.include_coupon? && automation.coupon_code.present? ? automation.coupon_code : 'sem cupom configurado' %></small></div>
+    <div class="crr-kpi"><span>Compraram sem a mensagem</span><strong><%= int.call(summary[:organic]) %></strong>
+      <small><%= brl.call(summary[:organic_total]) %> — não conta como recuperado</small></div>
+    <div class="crr-kpi"><span>Falhas de envio</span><strong><%= int.call(summary[:failed]) %></strong>
+      <% if summary[:failed].positive? %><small><%= link_to 'ver quais', edit_cart_recovery_automation_path(filter_base.merge(tab: 'checkouts', status: 'failed')) %></small><% end %></div>
+  </div>
+
+  <div class="crr-charts">
+    <div class="scr-card crr-chart crr-chart--wide">
+      <h2 class="scr-card__title"><i class="fa-solid fa-chart-column"></i> Por dia</h2>
+      <p class="scr-card__hint">Checkouts abandonados, mensagens enviadas e compras após a mensagem, pelo dia do checkout.</p>
+      <div id="crr-daily-chart"></div>
+    </div>
+    <div class="scr-card crr-chart crr-chart--wide">
+      <h2 class="scr-card__title"><i class="fa-solid fa-chart-area"></i> Valor abandonado × recuperado</h2>
+      <div id="crr-value-chart"></div>
+    </div>
+    <div class="scr-card crr-chart">
+      <h2 class="scr-card__title"><i class="fa-solid fa-filter"></i> Funil</h2>
+      <div id="crr-funnel-chart"></div>
+    </div>
+    <div class="scr-card crr-chart">
+      <h2 class="scr-card__title"><i class="fa-solid fa-chart-pie"></i> Situação dos checkouts</h2>
+      <div id="crr-stage-chart"></div>
+    </div>
+    <div class="scr-card crr-chart">
+      <h2 class="scr-card__title"><i class="fa-solid fa-hourglass-half"></i> Tempo da mensagem até a compra</h2>
+      <div id="crr-time-chart"></div>
+    </div>
+    <div class="scr-card crr-chart">
+      <h2 class="scr-card__title"><i class="fa-solid fa-clock"></i> Horário do abandono</h2>
+      <div id="crr-hour-chart"></div>
+    </div>
+    <div class="scr-card crr-chart">
+      <h2 class="scr-card__title"><i class="fa-solid fa-calendar-week"></i> Dia da semana do abandono</h2>
+      <div id="crr-weekday-chart"></div>
+    </div>
+    <div class="scr-card crr-chart">
+      <h2 class="scr-card__title"><i class="fa-solid fa-shirt"></i> Produtos mais abandonados</h2>
+      <% products = report.top_products %>
+      <% if products.any? %>
+        <table class="crm-table crr-mini-table">
+          <thead><tr><th>Produto</th><th class="text-center">Carrinhos</th><th class="text-center">Peças</th><th class="text-center">Recuperados</th></tr></thead>
+          <tbody>
+            <% products.each do |title, s| %>
+              <tr><td><%= title %></td><td class="text-center"><%= s[:carts] %></td><td class="text-center"><%= s[:units] %></td>
+                <td class="text-center"><%= s[:recovered] %></td></tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% else %>
+        <p class="crr-empty">Nenhum produto no período.</p>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="scr-card">
+    <div class="crr-card-head">
+      <h2 class="scr-card__title"><i class="fa-solid fa-trophy"></i> Quem comprou após a mensagem <span class="scr-tab__count"><%= buyers.size %></span></h2>
+      <% if buyers.size > 10 %>
+        <%= link_to 'Ver todos', edit_cart_recovery_automation_path(filter_base.merge(tab: 'checkouts', status: 'converted')), class: 'crm-btn crm-btn--secondary' %>
+      <% end %>
+    </div>
+    <% if buyers.any? %>
+      <div class="crr-table-scroll">
+        <table class="crm-table">
+          <thead>
+            <tr><th>Cliente</th><th>Carrinho</th><th>Pedido</th><th>Cupom</th><th>Mensagem → compra</th></tr>
+          </thead>
+          <tbody>
+            <% buyers.first(10).each do |row| %>
+              <%= render 'automations/cart_recovery_customer_cells', row:, brl:, duration: %>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% else %>
+      <p class="crr-empty">Ninguém comprou depois da mensagem neste período ainda.</p>
+    <% end %>
+  </div>
+</section>
+
+<section class="scr-panel" data-panel="checkouts" hidden>
+  <%= render 'automations/cart_recovery_period', period:, from_date:, to_date:, filters:, tab: 'checkouts', report: %>
+
+  <div class="scr-card crr-list">
+    <%= form_with url: edit_cart_recovery_automation_path, method: :get, class: 'crr-filters', local: true, data: { turbo: false } do %>
+      <%= hidden_field_tag :tab, 'checkouts', id: nil %>
+      <% filter_base.each do |key, value| %><%= hidden_field_tag key, value, id: nil %><% end %>
+      <div class="crr-search">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <%= search_field_tag :q, params[:q], id: nil, class: 'crm-input', placeholder: 'Nome, e-mail ou telefone' %>
+      </div>
+      <%= select_tag :status,
+                     options_for_select([['Todas as situações', '']] + CartRecovery::Report::STATUSES.map { |k, v| [v, k] }, params[:status]),
+                     id: nil, class: 'crm-input', onchange: 'this.form.requestSubmit()' %>
+      <%= select_tag :sort,
+                     options_for_select([['Mais recentes', ''], ['Mais antigos', 'oldest'], ['Maior valor', 'value']], params[:sort]),
+                     id: nil, class: 'crm-input', onchange: 'this.form.requestSubmit()' %>
+      <label class="crr-check">
+        <%= check_box_tag :coupon, 'used', params[:coupon] == 'used', id: nil, onchange: 'this.form.requestSubmit()' %> Usou o cupom
+      </label>
+      <button type="submit" class="crm-btn crm-btn--primary"><i class="fa-solid fa-filter"></i> Filtrar</button>
+      <% if filters.slice('status', 'q', 'coupon', 'sort').any? %>
+        <%= link_to 'Limpar', edit_cart_recovery_automation_path(filter_base.merge(tab: 'checkouts')), class: 'crm-btn crm-btn--secondary' %>
+      <% end %>
+    <% end %>
+
+    <div class="crr-stage-chips">
+      <% counts = report.rows.group_by(&:stage).transform_values(&:size) %>
+      <%= link_to edit_cart_recovery_automation_path(filter_base.merge(tab: 'checkouts')),
+                  class: "crr-chip #{'is-on' if params[:status].blank?}" do %>Todos <b><%= report.rows.size %></b><% end %>
+      <% CartRecovery::Report::STATUSES.each do |key, label| %>
+        <% next if counts[key].to_i.zero? %>
+        <%= link_to edit_cart_recovery_automation_path(filter_base.merge(tab: 'checkouts', status: key)),
+                    class: "crr-chip #{'is-on' if params[:status] == key}" do %><%= label %> <b><%= counts[key] %></b><% end %>
+      <% end %>
+    </div>
+
+    <p class="crr-count"><strong><%= int.call(list.total_entries) %></strong> checkouts
+      <% if list.total_entries.positive? %>· <%= brl.call(list.sum { |r| r.checkout.total_price.to_d }) %> nesta página<% end %></p>
+
+    <div class="crr-table-scroll">
+      <table class="crm-table crr-table">
+        <thead>
+          <tr><th>Cliente</th><th>Carrinho</th><th>Mensagem</th><th>Compra</th><th class="text-center">Ações</th></tr>
+        </thead>
+        <tbody>
+          <% list.each do |row| %>
+            <% c = row.checkout %>
+            <tr>
+              <td>
+                <div class="crr-person">
+                  <strong><%= row.name %></strong>
+                  <% if c.email.present? %><small><%= c.email %></small><% end %>
+                  <% if c.phone.present? %><small><%= phone_link(c.phone) %></small><% end %>
+                </div>
+              </td>
+              <td>
+                <strong><%= c.total_price.present? ? brl.call(c.total_price) : '—' %></strong>
+                <small class="crr-sub"><%= c.checkout_created_at&.strftime('%d/%m/%Y %H:%M') %></small>
+                <% items = Array(c.line_items) %>
+                <% if items.any? %>
+                  <small class="crr-sub" title="<%= items.map { |i| "#{i['quantity']}× #{i['title']}" }.join("\n") %>">
+                    <%= items.first['title'] %><%= " +#{items.size - 1}" if items.size > 1 %>
+                  </small>
+                <% end %>
+              </td>
+              <td>
+                <span class="crm-tag crm-tag--<%= stage_tag.fetch(row.stage, 'neutral') %>"
+                      title="<%= c.whatsapp_error.presence || c.skip_reason %>"><%= stage_label[row.stage] %></span>
+                <% if c.first_notified_at %><small class="crr-sub">enviada <%= c.first_notified_at.strftime('%d/%m %H:%M') %></small><% end %>
+                <% if row.bought? && c.whatsapp_status.present? %><small class="crr-sub">mensagem <%= { 'sent' => 'enviada', 'delivered' => 'entregue', 'read' => 'lida', 'failed' => 'falhou' }[c.whatsapp_status] %></small><% end %>
+                <% error = c.whatsapp_error.presence || c.skip_reason.presence %>
+                <% if error %><small class="crr-sub crr-sub--error"><%= error %></small><% end %>
+              </td>
+              <td>
+                <% if row.bought? %>
+                  <strong><%= brl.call(row.revenue) %></strong>
+                  <small class="crr-sub">
+                    <%= row.order ? "Pedido ##{row.order.shopify_order_number.to_s.delete_prefix('#')}" : 'Checkout finalizado' %>
+                    · <%= row.bought_at.strftime('%d/%m %H:%M') %>
+                  </small>
+                  <small class="crr-sub"><%= duration.call(row.time_to_buy) %> depois do checkout</small>
+                  <% if row.coupon_used? %><span class="crm-tag crm-tag--success"><i class="fa-solid fa-ticket"></i> <%= c.first_coupon_code %></span><% end %>
+                <% else %>
+                  <span class="crr-muted">—</span>
+                <% end %>
+              </td>
+              <td class="text-center">
+                <div class="crr-actions">
+                  <% if c.first_notified_at.present? && !row.bought? %>
+                    <%= button_to resend_cart_recovery_automation_path(c, filters), method: :post,
+                          class: 'crm-btn crm-btn--secondary crr-icon-btn', title: 'Reenviar a mensagem agora',
+                          form: { data: { turbo: false } }, data: { confirm: 'Reenviar a mensagem agora?', disable_with: '...' } do %>
+                      <i class="fa-solid fa-paper-plane"></i>
+                    <% end %>
+                  <% end %>
+                  <% if c.recovery_url.present? && !row.bought? %>
+                    <%= link_to c.recovery_url, target: '_blank', rel: 'noopener', class: 'crm-btn crm-btn--secondary crr-icon-btn',
+                                title: 'Abrir o carrinho na loja' do %><i class="fa-solid fa-arrow-up-right-from-square"></i><% end %>
+                  <% end %>
+                </div>
+              </td>
+            </tr>
+          <% end %>
+          <% if list.empty? %>
+            <tr><td colspan="5" class="crr-empty">Nenhum checkout com esses filtros.</td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <%= will_paginate list, list_classes: %w[pagination justify-content-center], inner_window: 1,
+                            params: { tab: 'checkouts' } %>
+  </div>
+</section>
+
+<script>
+  // Os gráficos só desenham com a aba Resultados visível (no painel escondido o ApexCharts fica sem largura).
+  document.addEventListener('DOMContentLoaded', function () {
+    var panel = document.querySelector('.scr-panel[data-panel="resultados"]');
+    if (!panel || typeof ApexCharts === 'undefined') return;
+    if (!panel.hidden) return renderCartRecoveryCharts();
+    var observer = new MutationObserver(function () {
+      if (panel.hidden) return;
+      observer.disconnect();
+      renderCartRecoveryCharts();
+    });
+    observer.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+  });
+
+  function renderCartRecoveryCharts() {
+    var root = document.documentElement;
+    var style = getComputedStyle(root);
+    var css = function (name, fallback) { return style.getPropertyValue(name).trim() || fallback; };
+    var primary = css('--primary', '#6d28d9');
+    var success = css('--success-fg', '#15803d');
+    var muted = css('--fg-alt', '#6b7280');
+    var grid = css('--outline', '#e5e7eb');
+    var theme = root.classList.contains('theme-dark') ? 'dark' : 'light';
+    var brl = function (v) { return 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var base = function (extra) {
+      return Object.assign({
+        chart: { toolbar: { show: false }, fontFamily: 'inherit', foreColor: muted, height: 260, animations: { enabled: false } },
+        grid: { borderColor: grid },
+        tooltip: { theme: theme },
+        dataLabels: { enabled: false },
+        legend: { position: 'top' }
+      }, extra);
+    };
+    var draw = function (id, options) {
+      var el = document.getElementById(id);
+      if (el) new ApexCharts(el, options).render();
+    };
+    var daily = <%= raw daily.to_json %>;
+
+    draw('crr-daily-chart', base({
+      chart: Object.assign(base().chart, { type: 'line', height: 280 }),
+      series: [
+        { name: 'Abandonados', type: 'column', data: daily.abandoned },
+        { name: 'Mensagens enviadas', type: 'column', data: daily.sent },
+        { name: 'Compraram após a mensagem', type: 'line', data: daily.converted }
+      ],
+      colors: ['#c4b5fd', primary, success],
+      stroke: { width: [0, 0, 3], curve: 'smooth' },
+      markers: { size: [0, 0, 4] },
+      plotOptions: { bar: { columnWidth: '60%', borderRadius: 3 } },
+      xaxis: { categories: daily.labels, labels: { rotate: -45, hideOverlappingLabels: true } },
+      yaxis: { labels: { formatter: function (v) { return Math.round(v); } } }
+    }));
+
+    draw('crr-value-chart', base({
+      chart: Object.assign(base().chart, { type: 'area', height: 280 }),
+      series: [
+        { name: 'Valor abandonado', data: daily.abandoned_value },
+        { name: 'Receita recuperada', data: daily.revenue }
+      ],
+      colors: ['#c4b5fd', success],
+      stroke: { width: 2, curve: 'smooth' },
+      fill: { type: 'gradient', gradient: { opacityFrom: 0.35, opacityTo: 0.05 } },
+      xaxis: { categories: daily.labels, labels: { rotate: -45, hideOverlappingLabels: true } },
+      yaxis: { labels: { formatter: function (v) { return brl(v).replace(',00', ''); } } },
+      tooltip: { theme: theme, y: { formatter: brl } }
+    }));
+
+    var funnel = <%= raw report.funnel.to_json %>;
+    draw('crr-funnel-chart', base({
+      chart: Object.assign(base().chart, { type: 'bar' }),
+      series: [{ name: 'Checkouts', data: funnel.map(function (f) { return f[1]; }) }],
+      plotOptions: { bar: { horizontal: true, borderRadius: 4, barHeight: '70%', distributed: true } },
+      colors: ['#ddd6fe', '#c4b5fd', '#a78bfa', '#8b5cf6', '#7c3aed', success],
+      dataLabels: {
+        enabled: true,
+        formatter: function (v, o) {
+          var top = funnel[0][1] || 1;
+          return v + ' (' + Math.round(v * 100 / top) + '%)';
+        },
+        style: { colors: ['#1f2937'] }
+      },
+      legend: { show: false },
+      xaxis: { categories: funnel.map(function (f) { return f[0]; }) }
+    }));
+
+    var stages = <%= raw report.stages.to_json %>;
+    draw('crr-stage-chart', base({
+      chart: Object.assign(base().chart, { type: 'donut' }),
+      series: stages.map(function (s) { return s[1]; }),
+      labels: stages.map(function (s) { return s[0]; }),
+      colors: [success, '#38bdf8', '#9ca3af', '#a78bfa', primary, '#6366f1', '#ef4444', '#f59e0b', '#d1d5db'],
+      legend: { position: 'bottom' },
+      noData: { text: 'Sem checkouts no período' }
+    }));
+
+    var times = <%= raw report.time_to_convert.to_json %>;
+    draw('crr-time-chart', base({
+      chart: Object.assign(base().chart, { type: 'bar' }),
+      series: [{ name: 'Compras', data: times.map(function (t) { return t[1]; }) }],
+      colors: [success],
+      plotOptions: { bar: { borderRadius: 4, columnWidth: '55%' } },
+      dataLabels: { enabled: true },
+      xaxis: { categories: times.map(function (t) { return t[0]; }) },
+      yaxis: { labels: { formatter: function (v) { return Math.round(v); } } }
+    }));
+
+    draw('crr-hour-chart', base({
+      chart: Object.assign(base().chart, { type: 'bar' }),
+      series: [{ name: 'Checkouts', data: <%= raw report.by_hour.to_json %> }],
+      colors: [primary],
+      plotOptions: { bar: { borderRadius: 2, columnWidth: '70%' } },
+      xaxis: { categories: Array.from({ length: 24 }, function (_, h) { return h + 'h'; }), labels: { hideOverlappingLabels: true } },
+      yaxis: { labels: { formatter: function (v) { return Math.round(v); } } }
+    }));
+
+    draw('crr-weekday-chart', base({
+      chart: Object.assign(base().chart, { type: 'bar' }),
+      series: [{ name: 'Checkouts', data: <%= raw report.by_weekday.to_json %> }],
+      colors: [primary],
+      plotOptions: { bar: { borderRadius: 4, columnWidth: '55%' } },
+      xaxis: { categories: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'] },
+      yaxis: { labels: { formatter: function (v) { return Math.round(v); } } }
+    }));
+  }
+</script>

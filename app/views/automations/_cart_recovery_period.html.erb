@@ -1,0 +1,25 @@
+<%# locals: (period:, from_date:, to_date:, filters:, tab:, report:) %>
+<%= form_with url: edit_cart_recovery_automation_path, method: :get, class: 'crr-period', local: true, data: { turbo: false } do %>
+  <%= hidden_field_tag :tab, tab, id: nil, data: { screen_tab_input: true } %>
+  <% filters.slice('status', 'q', 'coupon', 'sort').each do |key, value| %>
+    <%= hidden_field_tag key, value, id: nil %>
+  <% end %>
+  <div class="crr-period__chips" role="group" aria-label="Período">
+    <% CartRecovery::Report::PERIODS.each do |days| %>
+      <button type="submit" name="period" value="<%= days %>" class="crr-chip <%= 'is-on' if period == days %>">
+        <%= days %> dias
+      </button>
+    <% end %>
+  </div>
+  <div class="crr-period__range">
+    <label>De <%= date_field_tag :from, from_date || report.from.to_date, id: nil, class: 'crm-input', max: Date.current %></label>
+    <label>até <%= date_field_tag :to, to_date || report.to.to_date, id: nil, class: 'crm-input', max: Date.current %></label>
+    <button type="submit" class="crm-btn <%= period == 'custom' ? 'crm-btn--primary' : 'crm-btn--secondary' %>">
+      <i class="fa-solid fa-calendar-check"></i> Aplicar datas
+    </button>
+  </div>
+  <span class="crr-period__note">
+    <%= l(report.from.to_date, format: '%d/%m/%Y') %> a <%= l(report.to.to_date, format: '%d/%m/%Y') %>
+    · conversão = compra até <%= CartRecovery::Report::CONVERSION_WINDOW.inspect.sub('days', 'dias') %> depois do checkout
+  </span>
+<% end %>

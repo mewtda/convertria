@@ -187,7 +187,7 @@ class AutomationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, client.automations.count
   end
 
-  test 'cart_recovery_data lists only abandoned checkouts with a phone number' do
+  test 'a lista de checkouts filtra pela situação (o endereço antigo da fila redireciona)' do
     client = Client.create!(name: 'Loja', email: "loja-#{SecureRandom.hex(4)}@example.com")
     user = build_user(client: client)
     sign_in user
@@ -202,9 +202,13 @@ class AutomationsControllerTest < ActionDispatch::IntegrationTest
     )
 
     get cart_recovery_data_automation_path
+    assert_redirected_to edit_cart_recovery_automation_path(tab: 'checkouts')
+
+    get edit_cart_recovery_automation_path(tab: 'checkouts', status: 'queued')
 
     assert_response :success
     assert_match with_phone.email, response.body
+    assert_not_includes response.body, 'b@example.com'
   end
 
   def saved_cart_automation(client, template: nil)
@@ -231,7 +235,7 @@ class AutomationsControllerTest < ActionDispatch::IntegrationTest
     assert_enqueued_with(job: SendCartRecoveryTemplateJob, args: [checkout.id, true]) do
       post resend_cart_recovery_automation_path(checkout)
     end
-    assert_redirected_to cart_recovery_data_automation_path
+    assert_redirected_to edit_cart_recovery_automation_path(tab: 'checkouts')
     assert_equal 'Reenvio agendado com sucesso.', flash[:notice]
   end
 
@@ -244,7 +248,7 @@ class AutomationsControllerTest < ActionDispatch::IntegrationTest
     assert_no_enqueued_jobs only: SendCartRecoveryTemplateJob do
       post resend_cart_recovery_automation_path(checkout)
     end
-    assert_redirected_to cart_recovery_data_automation_path
+    assert_redirected_to edit_cart_recovery_automation_path(tab: 'checkouts')
     assert_match 'modelo aprovado', flash[:alert]
   end
 
@@ -257,40 +261,46 @@ class AutomationsControllerTest < ActionDispatch::IntegrationTest
     get edit_cart_recovery_automation_path
 
     assert_response :success
-    assert_includes response.body, 'Ticket médio'
+    assert_includes response.body, 'Valor abandonado'
     assert_includes response.body, 'R$ 150,00'
     assert_includes response.body, 'API Oficial do WhatsApp não configurada'
     assert_not_includes response.body, 'Evolution'
   end
 
-  test 'cart recovery data page shows metrics and honors period' do
+  test 'resultados respeitam o período e o intervalo de datas' do
     client = Client.create!(name: 'Loja', email: "m-#{SecureRandom.hex(4)}@example.com")
     client.abandoned_checkouts.create!(shopify_checkout_id: 'a', total_price: 100, checkout_created_at: 2.days.ago)
     client.abandoned_checkouts.create!(shopify_checkout_id: 'b', total_price: 300, checkout_created_at: 20.days.ago)
     sign_in build_user(client: client)
 
-    get cart_recovery_data_automation_path(period: 7)
-    assert_includes response.body, 'Ticket médio'
-    assert_includes response.body, 'R$ 100,00'
+    get edit_cart_recovery_automation_path(period: 7)
+    assert_includes response.body, 'ticket R$ 100,00'
 
-    get cart_recovery_data_automation_path(period: 'bogus')
-    assert_includes response.body, 'R$ 200,00'
+    get edit_cart_recovery_automation_path(period: 'bogus')
+    assert_includes response.body, 'ticket R$ 200,00'
+
+    get edit_cart_recovery_automation_path(from: 25.days.ago.to_date.iso8601, to: 15.days.ago.to_date.iso8601)
+    assert_includes response.body, 'ticket R$ 300,00'
   end
 
-  test 'a fila mostra só checkouts a partir do início da automação' do
+  test 'resultados mostram quem comprou depois da mensagem' do
     client = cloud_client
-    saved_cart_automation(client).update_columns(start_date: Date.current)
-    client.abandoned_checkouts.create!(shopify_checkout_id: 'old', phone: '+5511999999998', email: 'antigo@example.com',
-                                       checkout_created_at: 3.days.ago)
-    client.abandoned_checkouts.create!(shopify_checkout_id: 'new', phone: '+5511999999999', email: 'hoje@example.com',
-                                       checkout_created_at: Time.current)
+    saved_cart_automation(client)
+    client.abandoned_checkouts.create!(shopify_checkout_id: 'a', total_price: 100, checkout_created_at: 5.hours.ago,
+                                       phone: '+5511988887777', customer_name: 'Bia Lima',
+                                       first_notified_at: 4.hours.ago, whatsapp_provider: 'cloud')
+    buyer = Customer.create!(name: 'Bia Lima', phone: '11988887777', shopify_customer_id: SecureRandom.hex(4))
+    Order.create!(client:, customer: buyer, shopify_order_id: 'x1', shopify_order_number: '#5001',
+                  shopify_creation_date: 1.hour.ago, total_price: 180)
     sign_in build_user(client: client)
 
-    get cart_recovery_data_automation_path
+    get edit_cart_recovery_automation_path(tab: 'resultados')
 
-    assert_includes response.body, 'hoje@example.com'
-    assert_not_includes response.body, 'antigo@example.com'
-    assert_includes response.body, '1 registros'
+    assert_response :success
+    assert_includes response.body, 'Quem comprou após a mensagem'
+    assert_includes response.body, 'Bia Lima'
+    assert_includes response.body, '#5001'
+    assert_includes response.body, 'R$ 180,00'
   end
 
   test 'a fila mostra o status de entrega e o motivo da falha da Meta' do
@@ -303,10 +313,10 @@ class AutomationsControllerTest < ActionDispatch::IntegrationTest
                                                   whatsapp_error: '131049: limite de marketing'))
     sign_in build_user(client: client)
 
-    get cart_recovery_data_automation_path
+    get edit_cart_recovery_automation_path(tab: 'checkouts')
 
-    assert_select '.campaign-show-table__status', text: 'Entregue'
-    assert_select '.campaign-show-table__status', text: 'Falhou'
+    assert_select '.crr-table .crm-tag', text: 'Entregue'
+    assert_select '.crr-table .crm-tag', text: 'Falhou'
     assert_includes response.body, '131049: limite de marketing'
   end
 
@@ -344,7 +354,7 @@ class AutomationsControllerTest < ActionDispatch::IntegrationTest
     get edit_cart_recovery_automation_path
 
     assert_response :success
-    %w[geral mensagens resultados].each do |tab|
+    %w[resultados checkouts geral mensagens].each do |tab|
       assert_select '.scr-tab[data-tab=?]', tab
       assert_select '.scr-panel[data-panel=?]', tab
     end
