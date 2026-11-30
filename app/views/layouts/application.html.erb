@@ -11,6 +11,9 @@
         if (localStorage.getItem('crm-theme') === 'dark') {
           document.documentElement.classList.add('theme-dark');
         }
+        if (localStorage.getItem('crm-nav-compact') === '1') {
+          document.documentElement.classList.add('crm-nav-compact');
+        }
         var zoom = parseFloat(localStorage.getItem('crm-zoom'));
         if (zoom) document.documentElement.style.setProperty('--crm-zoom', zoom);
       })();

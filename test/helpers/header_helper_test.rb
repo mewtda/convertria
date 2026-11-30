@@ -1,6 +1,7 @@
 require 'test_helper'
 
 class HeaderHelperTest < ActionView::TestCase
+  include SidebarHelper
   def build_user(admin: false, affiliate: false, client: nil)
     profile_id =
       if admin then Profile::ADMIN
@@ -24,30 +25,30 @@ class HeaderHelperTest < ActionView::TestCase
     assert_equal ['Meus Eventos'], items.map { |i| i[:label] }
   end
 
-  test 'common user without a client does not see Dashboard metas' do
+  test 'common user without a client does not see Vendas e metas' do
     user = build_user
 
     labels = searchable_nav_items(user).map { |i| i[:label] }
 
-    refute_includes labels, 'Dashboard metas'
-    assert_includes labels, 'Trackeamento site'
+    refute_includes labels, 'Vendas e metas'
+    assert_includes labels, 'Tráfego do site'
     assert_includes labels, 'Pedidos'
     assert_includes labels, 'Configurações'
   end
 
-  test 'common user with a client sees Dashboard metas' do
+  test 'common user with a client sees Vendas e metas' do
     client = Client.create!(name: 'Loja', email: "loja-#{SecureRandom.hex(4)}@example.com")
     user = build_user(client: client)
 
-    assert_includes searchable_nav_items(user).map { |i| i[:label] }, 'Dashboard metas'
+    assert_includes searchable_nav_items(user).map { |i| i[:label] }, 'Vendas e metas'
   end
 
-  test 'admin sees admin-only items and Dashboard metas even without a client' do
+  test 'admin sees admin-only items and Vendas e metas even without a client' do
     admin = build_user(admin: true)
 
     labels = searchable_nav_items(admin).map { |i| i[:label] }
 
-    assert_includes labels, 'Dashboard metas'
+    assert_includes labels, 'Vendas e metas'
     assert_includes labels, 'Usuários'
     assert_includes labels, 'Perfis'
     assert_includes labels, 'Sidekiq'
@@ -62,6 +63,7 @@ class HeaderHelperTest < ActionView::TestCase
       assert item[:label].present?
       assert item[:url].present?
       assert item[:icon].present?
+      assert item[:desc].present?
     end
   end
 end

@@ -37,240 +37,60 @@
   <% end %>
 
   <nav class="crm-sidebar__nav">
-
-    <% if current_user.profile_id == Profile::AFFILIATE %>
-      <!-- AFILIADO: apenas seus eventos -->
-      <%= link_to events_path(utm_code: current_user.utm_code), class: "crm-sidebar__link #{'active' if request.path.start_with?(events_path)}" do %>
-        <i class="fa-solid fa-chart-line crm-fa"></i>
-        Meus Eventos
-      <% end %>
-    <% else %>
-      <%= link_to crm_path, class: "crm-sidebar__link #{'active' if current_page?(crm_path)}" do %>
-        <i class="fa-solid fa-gauge-high crm-fa"></i>
-        Resumo do site
-      <% end %>
-
-      <%= link_to tracking_dashboard_path, class: "crm-sidebar__link #{'active' if current_page?(tracking_dashboard_path)}" do %>
-        <i class="fa-solid fa-chart-line crm-fa"></i>
-        Trackeamento site
-      <% end %>
-
-      <% if current_user.admin? || current_user.client.present? %>
-        <% vendas_active = current_page?(sales_dashboard_path) || request.path.start_with?(ad_costs_path) || current_page?(edit_goal_path) %>
-        <details class="crm-sidebar__submenu" <%= 'open' if vendas_active %>>
+    <% crm_nav_sections(current_user).each do |entry| %>
+      <% if entry.is_a?(SidebarHelper::Group) %>
+        <details class="crm-sidebar__submenu" <%= 'open' if entry.active? %>>
           <summary class="crm-sidebar__link crm-sidebar__link--parent">
-            <i class="fa-solid fa-sack-dollar crm-fa"></i>
-            Vendas
+            <i class="fa-solid <%= entry.icon %> crm-fa"></i>
+            <span class="crm-sidebar__text">
+              <span class="crm-sidebar__label"><%= entry.label %></span>
+              <span class="crm-sidebar__desc"><%= entry.desc %></span>
+            </span>
             <i class="fa-solid fa-chevron-down crm-sidebar__submenu-chevron"></i>
           </summary>
           <div class="crm-sidebar__submenu-body">
-            <%= link_to sales_dashboard_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if current_page?(sales_dashboard_path)}" do %>
-              <i class="fa-solid fa-chart-pie crm-fa"></i>
-              Dashboard metas
-            <% end %>
-
-            <%= link_to ad_costs_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if current_page?(ad_costs_path)}" do %>
-              <i class="fa-solid fa-list crm-fa"></i>
-              Custos
-            <% end %>
-
-            <%= link_to new_ad_cost_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if current_page?(new_ad_cost_path)}" do %>
-              <i class="fa-solid fa-plus crm-fa"></i>
-              Cadastrar Custo
-            <% end %>
-
-            <%= link_to edit_goal_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if current_page?(edit_goal_path)}" do %>
-              <i class="fa-solid fa-bullseye crm-fa"></i>
-              Metas
+            <% entry.items.each do |item| %>
+              <%= link_to item.url, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if item.active}",
+                                    target: item.target do %>
+                <i class="fa-solid <%= item.icon %> crm-fa"></i>
+                <span class="crm-sidebar__text">
+                  <span class="crm-sidebar__label"><%= item.label %></span>
+                  <span class="crm-sidebar__desc"><%= item.desc %></span>
+                </span>
+              <% end %>
             <% end %>
           </div>
         </details>
-      <% end %>
-
-      <% loja_active = request.path.start_with?(orders_path) || request.path.start_with?(products_path) ||
-                        request.path.start_with?(customers_path) %>
-      <details class="crm-sidebar__submenu" <%= 'open' if loja_active %>>
-        <summary class="crm-sidebar__link crm-sidebar__link--parent">
-          <i class="fa-solid fa-store crm-fa"></i>
-          Loja
-          <i class="fa-solid fa-chevron-down crm-sidebar__submenu-chevron"></i>
-        </summary>
-        <div class="crm-sidebar__submenu-body">
-          <%= link_to orders_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if request.path.start_with?(orders_path)}" do %>
-            <i class="fa-solid fa-box crm-fa"></i>
-            Pedidos
-          <% end %>
-          <%= link_to customers_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if request.path == customers_path}" do %>
-            <i class="fa-solid fa-address-book crm-fa"></i>
-            Clientes
-          <% end %>
-          <%= link_to products_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if request.path.start_with?(products_path)}" do %>
-            <i class="fa-solid fa-bag-shopping crm-fa"></i>
-            Produtos
-          <% end %>
-          <%= link_to rfm_customers_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if request.path.start_with?(rfm_customers_path)}" do %>
-            <i class="fa-solid fa-table-cells-large crm-fa"></i>
-            Matriz RFM
-          <% end %>
-        </div>
-      </details>
-
-      <% modelos_active = request.path.start_with?(email_templates_path) || request.path.start_with?('/crm/email_configuration') ||
-                           request.path.start_with?(email_suppressions_path) %>
-      <% whatsapp_active = request.path.start_with?(whatsapp_templates_path) %>
-      <% comunicacao_active = request.path.start_with?(segments_path) || request.path.start_with?(campaigns_path) || modelos_active || whatsapp_active %>
-      <details class="crm-sidebar__submenu" <%= 'open' if comunicacao_active %>>
-        <summary class="crm-sidebar__link crm-sidebar__link--parent">
-          <i class="fa-solid fa-paper-plane crm-fa"></i>
-          Comunicação
-          <i class="fa-solid fa-chevron-down crm-sidebar__submenu-chevron"></i>
-        </summary>
-        <div class="crm-sidebar__submenu-body">
-          <%= link_to segments_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if request.path.start_with?(segments_path)}" do %>
-            <i class="fa-solid fa-layer-group crm-fa"></i>
-            Segmentos e listas
-          <% end %>
-          <%= link_to email_templates_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if modelos_active}" do %>
-            <i class="fa-solid fa-envelope-open-text crm-fa"></i>
-            E-mail
-          <% end %>
-          <%= link_to whatsapp_templates_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if whatsapp_active}" do %>
-            <i class="fa-brands fa-whatsapp crm-fa"></i>
-            WhatsApp
-          <% end %>
-          <%= link_to campaigns_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if request.path.start_with?(campaigns_path)}" do %>
-            <i class="fa-solid fa-bullhorn crm-fa"></i>
-            Campanhas
-          <% end %>
-        </div>
-      </details>
-
-      <% ferramentas_active = request.path.start_with?(back_in_stock_path) %>
-      <details class="crm-sidebar__submenu" <%= 'open' if ferramentas_active %>>
-        <summary class="crm-sidebar__link crm-sidebar__link--parent">
-          <i class="fa-solid fa-toolbox crm-fa"></i>
-          Ferramentas
-          <i class="fa-solid fa-chevron-down crm-sidebar__submenu-chevron"></i>
-        </summary>
-        <div class="crm-sidebar__submenu-body">
-          <%= link_to back_in_stock_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if request.path.start_with?(back_in_stock_path)}" do %>
-            <i class="fa-solid fa-bell crm-fa"></i>
-            De volta ao estoque
-          <% end %>
-        </div>
-      </details>
-    <% end %>
-
-    <% unless current_user.profile_id == Profile::AFFILIATE %>
-      <% whatsapp_active = request.path.start_with?(automations_path) %>
-      <details class="crm-sidebar__submenu" <%= 'open' if whatsapp_active %>>
-        <summary class="crm-sidebar__link crm-sidebar__link--parent">
-          <i class="fa-brands fa-whatsapp crm-fa"></i>
-          WhatsApp
-          <i class="fa-solid fa-chevron-down crm-sidebar__submenu-chevron"></i>
-        </summary>
-        <div class="crm-sidebar__submenu-body">
-          <%= link_to automations_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if current_page?(automations_path)}" do %>
-            <i class="fa-solid fa-robot crm-fa"></i>
-            Automações
-          <% end %>
-        </div>
-      </details>
-
-      <%= link_to custom_automations_path, class: "crm-sidebar__link #{'active' if request.path.start_with?(custom_automations_path)}" do %>
-        <i class="fa-solid fa-wand-magic-sparkles crm-fa"></i>
-        Automações personalizadas
-      <% end %>
-
-      <% marketing_active = request.path.start_with?(affiliates_path) || request.path.start_with?('/crm/popup') ||
-                             request.path.start_with?(landing_pages_path) %>
-      <details class="crm-sidebar__submenu" <%= 'open' if marketing_active %>>
-        <summary class="crm-sidebar__link crm-sidebar__link--parent">
-          <i class="fa-solid fa-bullseye crm-fa"></i>
-          Marketing
-          <i class="fa-solid fa-chevron-down crm-sidebar__submenu-chevron"></i>
-        </summary>
-        <div class="crm-sidebar__submenu-body">
-          <%= link_to edit_popup_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if request.path.start_with?('/crm/popup')}" do %>
-            <i class="fa-solid fa-window-restore crm-fa"></i>
-            Pop Up
-          <% end %>
-
-          <%= link_to landing_pages_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if request.path.start_with?(landing_pages_path)}" do %>
-            <i class="fa-solid fa-rocket crm-fa"></i>
-            Landing Pages
-          <% end %>
-
-          <%= link_to affiliates_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if request.path.start_with?(affiliates_path)}" do %>
-            <i class="fa-solid fa-user-group crm-fa"></i>
-            Afiliados
-          <% end %>
-        </div>
-      </details>
-    <% end %>
-
-    <% if current_user.profile_id != Profile::AFFILIATE %>
-      <% settings_href = current_user.admin? ? (session[:selected_client_id].presence && edit_client_path(session[:selected_client_id])) : edit_settings_path %>
-      <% if settings_href %>
-        <% conta_active = [settings_href, settings_href.delete_suffix('/edit')].include?(request.path) %>
-        <details class="crm-sidebar__submenu" <%= 'open' if conta_active %>>
-          <summary class="crm-sidebar__link crm-sidebar__link--parent">
-            <i class="fa-solid fa-gear crm-fa"></i>
-            Conta
-            <i class="fa-solid fa-chevron-down crm-sidebar__submenu-chevron"></i>
-          </summary>
-          <div class="crm-sidebar__submenu-body">
-            <%= link_to settings_href, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if conta_active}" do %>
-              <i class="fa-solid fa-sliders crm-fa"></i>
-              Configurações
-            <% end %>
-          </div>
-        </details>
+      <% else %>
+        <%= link_to entry.url, class: "crm-sidebar__link #{'active' if entry.active}" do %>
+          <i class="fa-solid <%= entry.icon %> crm-fa"></i>
+          <span class="crm-sidebar__text">
+            <span class="crm-sidebar__label"><%= entry.label %></span>
+            <span class="crm-sidebar__desc"><%= entry.desc %></span>
+          </span>
+        <% end %>
       <% end %>
     <% end %>
-
-    <% if current_user.admin? %>
-      <% clients_active = request.path.start_with?(clients_path) && !conta_active %>
-      <% admin_active = request.path.start_with?(users_path) || clients_active ||
-                         request.path.start_with?(profiles_path) || request.path.start_with?(try_on_index_path) %>
-      <details class="crm-sidebar__submenu" <%= 'open' if admin_active %>>
-        <summary class="crm-sidebar__link crm-sidebar__link--parent">
-          <i class="fa-solid fa-user-shield crm-fa"></i>
-          Administrador
-          <i class="fa-solid fa-chevron-down crm-sidebar__submenu-chevron"></i>
-        </summary>
-        <div class="crm-sidebar__submenu-body">
-          <%= link_to users_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if request.path.start_with?(users_path)}" do %>
-            <i class="fa-solid fa-user crm-fa"></i>
-            Usuários
-          <% end %>
-
-          <%= link_to clients_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if clients_active}" do %>
-            <i class="fa-solid fa-building crm-fa"></i>
-            Clientes
-          <% end %>
-
-          <%= link_to profiles_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if request.path.start_with?(profiles_path)}" do %>
-            <i class="fa-solid fa-id-badge crm-fa"></i>
-            Perfis
-          <% end %>
-
-          <%= link_to '/crm/sidekiq', class: "crm-sidebar__link crm-sidebar__link--sub", target: '_blank' do %>
-            <i class="fa-solid fa-bolt crm-fa"></i>
-            Sidekiq
-          <% end %>
-
-          <%= link_to try_on_index_path, class: "crm-sidebar__link crm-sidebar__link--sub #{'active' if request.path.start_with?(try_on_index_path)}" do %>
-            <i class="fa-solid fa-wand-magic-sparkles crm-fa"></i>
-            Try-On Virtual
-          <% end %>
-        </div>
-      </details>
-    <% end %>
-
   </nav>
 
   <div class="crm-sidebar__bottom">
+    <%# Modo resumido: esconde a explicação embaixo de cada item do menu (fica salvo no navegador). %>
+    <label class="crm-sidebar__compact" title="Esconde as explicações embaixo de cada item do menu">
+      <span>Modo resumido</span>
+      <input type="checkbox" id="crm-nav-compact-toggle">
+      <span class="crm-sidebar__compact-track"></span>
+    </label>
+    <script>
+      (function () {
+        var box = document.getElementById('crm-nav-compact-toggle');
+        if (!box) return;
+        box.checked = document.documentElement.classList.contains('crm-nav-compact');
+        box.addEventListener('change', function () {
+          document.documentElement.classList.toggle('crm-nav-compact', box.checked);
+          localStorage.setItem('crm-nav-compact', box.checked ? '1' : '0');
+        });
+      })();
+    </script>
     <a class="crm-sidebar__link" href="https://wa.me/5516991997608?text=Olá,%20preciso%20de%20suporte%20no%20CRM." target="_blank" rel="noopener">
       <i class="fa-brands fa-whatsapp crm-fa"></i>
       Falar no suporte
