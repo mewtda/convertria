@@ -70,5 +70,3 @@ yarn-debug.log*
 
 # Ignore node_modules
 /node_modules/
-# pasta de trabalho do taste-skill (histórico dos sorteios, gate, perfis do Chrome)
-/.taste-skill/
