@@ -32,6 +32,9 @@ Rails.application.routes.draw do
   namespace :widget do
     get  'popup/config',      to: 'popup#show_config'
     post 'popup/submissions', to: 'popup#create_submission'
+    get  'size_chart/config',    to: 'size_chart#show_config'
+    post 'size_chart/open',      to: 'size_chart#open'
+    post 'size_chart/recommend', to: 'size_chart#recommend'
     get  'back_in_stock/config', to: 'back_in_stock#show_config'
     post 'back_in_stock/alerts', to: 'back_in_stock#create_alert'
     get  'back_in_stock/descadastrar/:token', to: 'back_in_stock_unsubscribes#show', as: :back_in_stock_unsubscribe
@@ -64,6 +67,9 @@ Rails.application.routes.draw do
     get 'campaigns', to: redirect('/crm/automations'), as: nil
     get 'campaigns/:id', to: redirect('/crm/automations/%{id}/actions'), as: nil
 
+    patch 'tabelas-de-medidas/provador', to: 'size_charts#update_settings', as: :size_chart_settings
+    post  'tabelas-de-medidas/importar', to: 'size_charts#import_defaults', as: :import_size_charts
+    resources :size_charts, path: 'tabelas-de-medidas', except: :show
     get   'chat',                     to: 'chats#index', as: :chats
     get   'chat/poll',                to: 'chats#poll',  as: :poll_chats
     post  'chat/start',               to: 'chats#start', as: :start_chats

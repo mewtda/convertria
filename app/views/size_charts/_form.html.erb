@@ -1,0 +1,109 @@
+<% rows = @chart.rows.presence || [{ 'size' => '', 'values' => {} }] %>
+<div class="scr">
+  <div class="scr-header">
+    <div>
+      <h1><i class="fa-solid fa-ruler-horizontal" style="color: var(--primary)"></i> <%= @chart.persisted? ? @chart.name : 'Nova tabela de medidas' %></h1>
+      <p>Medidas do corpo em centímetros, por tamanho. Use faixa (84-88) ou um número só (86).</p>
+    </div>
+    <div class="scr-header__actions">
+      <%= link_to size_charts_path, class: 'crm-btn crm-btn--secondary' do %><i class="fa-solid fa-arrow-left"></i> Tabelas<% end %>
+    </div>
+  </div>
+
+  <% if @chart.errors.any? %>
+    <div class="scr-banner scr-banner--danger"><i class="fa-solid fa-circle-exclamation"></i>
+      <div><strong>Corrija:</strong><p><%= @chart.errors.full_messages.to_sentence %></p></div></div>
+  <% end %>
+
+  <%= form_with model: @chart, url: @chart.persisted? ? size_chart_path(@chart) : size_charts_path, local: true, data: { turbo: false, size_form: true } do |f| %>
+    <div class="scr-grid">
+      <div class="scr-stack">
+        <div class="scr-card">
+          <h2 class="scr-card__title"><i class="fa-solid fa-table"></i> Tamanhos e medidas</h2>
+          <div class="sc-measures">
+            <% SizeChart::MEASURES.each do |key, label| %>
+              <label class="sc-check"><input type="checkbox" name="size_chart[measures][]" value="<%= key %>" <%= 'checked' if @chart.measures.include?(key) %> data-measure-toggle="<%= key %>"> <%= label %></label>
+            <% end %>
+          </div>
+          <p class="scr-card__hint" style="margin: 0">Busto, cintura e quadril entram no cálculo do tamanho; as outras só aparecem na tabela.</p>
+          <div class="crr-table-scroll">
+            <table class="crm-table sc-grid" data-rows>
+              <thead><tr><th>Tamanho</th>
+                <% SizeChart::MEASURES.each do |key, label| %><th data-measure-col="<%= key %>"><%= label %> (cm)</th><% end %><th></th></tr></thead>
+              <tbody>
+                <% rows.each do |row| %>
+                  <tr>
+                    <td><input type="text" name="rows[][size]" value="<%= row['size'] %>" class="crm-input" placeholder="P/36"></td>
+                    <% SizeChart::MEASURES.each_key do |key| %>
+                      <td data-measure-col="<%= key %>"><input type="text" name="rows[][<%= key %>]" class="crm-input" placeholder="84-88"
+                        value="<%= (range = row.dig('values', key)) ? @chart.range_text(range).delete(' ') : '' %>"></td>
+                    <% end %>
+                    <td><button type="button" class="cht-link-btn" data-remove-row title="Remover tamanho">✕</button></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+          <div><button type="button" class="crm-btn crm-btn--secondary" data-add-row><i class="fa-solid fa-plus"></i> Adicionar tamanho</button></div>
+        </div>
+      </div>
+
+      <div class="scr-stack">
+        <div class="scr-card">
+          <h2 class="scr-card__title"><i class="fa-solid fa-tag"></i> Tabela</h2>
+          <div class="scr-field"><%= f.label :name, 'Nome' %><%= f.text_field :name, class: 'crm-input', required: true, placeholder: 'Ex.: Vestidos' %></div>
+          <div class="scr-field"><%= f.label :gender, 'Público' %><%= f.select :gender, SizeChart::GENDERS.invert, {}, class: 'crm-input' %>
+            <small>Muda a estimativa de medidas pela altura e peso.</small></div>
+          <label class="scr-switch">
+            <span class="scr-switch__text"><strong>Tabela ativa</strong></span>
+            <%= f.check_box :active %><span class="scr-switch__track"></span>
+          </label>
+        </div>
+        <div class="scr-card">
+          <h2 class="scr-card__title"><i class="fa-solid fa-link"></i> Produtos que usam esta tabela</h2>
+          <div class="scr-field"><%= f.label :product_types, 'Tipos de produto da Shopify' %>
+            <%= f.text_field :product_types, value: @chart.product_types.join(', '), class: 'crm-input', placeholder: 'Vestido, Blusa, Conjunto' %>
+            <small>Separe por vírgula. É o campo "Tipo" do produto.</small></div>
+          <div class="scr-field"><%= f.label :product_tags, 'Tags' %>
+            <%= f.text_field :product_tags, value: @chart.product_tags.join(', '), class: 'crm-input', placeholder: 'modelagem-ampla' %></div>
+          <div class="scr-field"><%= f.label :product_ids, 'Ids de produtos específicos' %>
+            <%= f.text_field :product_ids, value: @chart.product_ids.join(', '), class: 'crm-input', placeholder: '8123456789' %>
+            <small>O número no fim do link do produto no admin da Shopify.</small></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="scr-sticky">
+      <%= f.button class: 'crm-btn crm-btn--primary' do %><i class="fa-solid fa-floppy-disk"></i> Salvar tabela<% end %>
+    </div>
+  <% end %>
+  <% if @chart.persisted? %>
+    <%= button_to 'Apagar tabela', size_chart_path(@chart), method: :delete, class: 'crm-btn crm-btn--secondary',
+                  form: { data: { turbo: false, confirm: 'Apagar esta tabela?' } } %>
+  <% end %>
+</div>
+
+<script>
+  (function () {
+    var form = document.querySelector('[data-size-form]');
+    if (!form) return;
+    var tbody = form.querySelector('[data-rows] tbody');
+    var syncCols = function () {
+      form.querySelectorAll('[data-measure-toggle]').forEach(function (box) {
+        form.querySelectorAll('[data-measure-col="' + box.dataset.measureToggle + '"]').forEach(function (cell) { cell.hidden = !box.checked; });
+      });
+    };
+    form.querySelectorAll('[data-measure-toggle]').forEach(function (box) { box.addEventListener('change', syncCols); });
+    syncCols();
+    form.querySelector('[data-add-row]').addEventListener('click', function () {
+      var row = tbody.rows[tbody.rows.length - 1].cloneNode(true);
+      row.querySelectorAll('input').forEach(function (input) { input.value = ''; });
+      tbody.appendChild(row);
+      row.querySelector('input').focus();
+    });
+    tbody.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-remove-row]') || tbody.rows.length === 1) return;
+      e.target.closest('tr').remove();
+    });
+  })();
+</script>

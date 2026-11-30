@@ -61,7 +61,9 @@ module SidebarHelper
                request.path == customers_path),
       nav_item('Produtos', 'Catálogo, estoque e custo de cada item', 'fa-bag-shopping', products_path, path_starts?(products_path)),
       nav_item('Matriz RFM', 'Clientes por frequência, valor e última compra', 'fa-table-cells-large', rfm_customers_path,
-               path_starts?(rfm_customers_path))
+               path_starts?(rfm_customers_path)),
+      nav_item('Tabelas de medidas', 'Provador "Descubra seu tamanho" nos produtos', 'fa-ruler-horizontal', size_charts_path,
+               path_starts?(size_charts_path))
     ])
   end
 

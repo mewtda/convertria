@@ -10,6 +10,9 @@ class Client < ApplicationRecord
   has_many :goals, dependent: :destroy
   has_many :abandoned_checkouts, dependent: :destroy
   has_many :whatsapp_chats, dependent: :destroy
+  has_many :size_charts, dependent: :destroy
+  has_many :size_chart_events, dependent: :delete_all
+  has_one :size_chart_setting, dependent: :destroy
   has_many :whatsapp_quick_replies, dependent: :delete_all
   has_one :popup, dependent: :destroy
   has_one :back_in_stock_setting, dependent: :destroy
