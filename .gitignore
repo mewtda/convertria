@@ -70,3 +70,5 @@ yarn-debug.log*
 
 # Ignore node_modules
 /node_modules/
+# Logs
+/log/*.log
