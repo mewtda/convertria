@@ -111,6 +111,8 @@ class AutomationsControllerTest < ActionDispatch::IntegrationTest
     get edit_cart_recovery_automation_path
 
     assert_response :success
+    assert_includes response.body, 'Com cupom:'
+    assert_includes response.body, 'Sem cupom:'
     assert_equal 0, client.automations.count
   end
 

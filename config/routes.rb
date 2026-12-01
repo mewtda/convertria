@@ -96,6 +96,7 @@ Rails.application.routes.draw do
     resources :custom_automations, path: 'custom-automations', only: [:index, :new, :create, :show] do
       collection do
         post 'rotinas/:kind/rodar', action: :run_routine, as: :run_routine
+        post 'rotinas/:kind/ligar-desligar', action: :toggle_routine, as: :toggle_routine
         get 'rotinas/:kind/configurar', action: :edit_routine, as: :edit_routine
         patch 'rotinas/:kind', action: :update_routine, as: :update_routine
         get 'rotinas/:kind/previa', action: :preview_routine, as: :preview_routine

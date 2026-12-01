@@ -42,6 +42,21 @@ module CustomAutomations
         service: 'CustomAutomations::WeeklySalesReport',
         configurable: true,
         client_keys: %w[fernandafarah]
+      },
+      'tiny_stock_sync' => {
+        title: 'Estoque da Shopify → Tiny',
+        tab_label: 'Estoque no Tiny',
+        description: 'Lê o estoque de todas as variantes da Shopify, acha no Tiny o produto com o mesmo SKU e ' \
+                     'faz um balanço no depósito Fullfillment Log+ do Tiny do e-commerce, deixando os dois iguais.',
+        icon: 'fa-solid fa-boxes-stacked',
+        frequency: 'A cada 10 minutos',
+        service: 'CustomAutomations::TinyStockSync',
+        # Liga/desliga na tela; nasce desligada (o Tiny vai virar a fonte da verdade do estoque).
+        toggleable: true,
+        enabled_by_default: false,
+        options: { token_env: 'FERNANDA_FARAH_TINY_ECOMMERCE_TOKEN', deposit: 'Fullfillment Log+' },
+        status_partial: 'custom_automations/routines/tiny_stock_sync_status',
+        client_keys: %w[fernandafarah]
       }
     }.freeze
 

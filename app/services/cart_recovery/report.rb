@@ -87,6 +87,9 @@ module CartRecovery
         converted = rows.select(&:converted?)
         organic = rows.select(&:organic?)
         recovered = converted.sum(&:revenue)
+        with_coupon, without_coupon = converted.partition(&:coupon_used?)
+        coupon_total = with_coupon.sum(&:revenue)
+        no_coupon_total = without_coupon.sum(&:revenue)
         total = rows.sum { |r| r.checkout.total_price.to_d }
 
         {
@@ -97,7 +100,9 @@ module CartRecovery
           converted: converted.size, recovered_total: recovered,
           recovered_ticket: converted.empty? ? 0.to_d : (recovered / converted.size).round(2),
           organic: organic.size, organic_total: organic.sum(&:revenue),
-          coupon_used: converted.count(&:coupon_used?),
+          # Recuperado separado: com o cupom da automação no pedido × sem ele (só a mensagem).
+          coupon_used: with_coupon.size, coupon_total:, coupon_recovery_rate: percent(coupon_total, total),
+          no_coupon: without_coupon.size, no_coupon_total:, no_coupon_recovery_rate: percent(no_coupon_total, total),
           conversion_rate: percent(converted.size, sent.size),
           delivery_rate: percent(delivered, sent.size),
           read_rate: percent(read, delivered),

@@ -1,0 +1,51 @@
+<% setting = CustomAutomationSetting.find_by(client: @client, kind: kind) %>
+<% result = setting&.settings&.dig('last_result') %>
+<div class="crm-card custom-automations-history">
+  <h2 class="custom-automations-history__title">Última sincronização</h2>
+
+  <% if result.blank? %>
+    <p class="custom-automations-history__empty">Ainda não rodou.</p>
+  <% else %>
+    <div class="custom-automations-table-wrap">
+      <table class="crm-table">
+        <tbody>
+          <tr><td>Quando</td><td><%= l(Time.zone.parse(result['at']), format: '%d/%m/%Y %H:%M') %></td></tr>
+          <tr><td>SKUs com estoque na Shopify</td><td><%= result['shopify_skus'] %></td></tr>
+          <tr><td>Encontrados no Tiny</td><td><%= result['matched'] %></td></tr>
+          <tr><td>Estoques atualizados nesta rodada</td><td><%= Array(result['updated']).size %></td></tr>
+          <tr>
+            <td>Ainda para atualizar</td>
+            <td><%= result['remaining'] %><%= ' (vão nas próximas rodadas)' if result['remaining'].to_i.positive? %></td>
+          </tr>
+          <tr><td>Não encontrados no Tiny</td><td><%= result['missing_in_tiny_count'] %></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <% if Array(result['failed']).any? %>
+      <h3 class="custom-automations-history__title">Erros do Tiny</h3>
+      <ul>
+        <% result['failed'].each do |failure| %>
+          <li><strong><%= failure['sku'] %></strong>: <%= failure['error'] %></li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <% if Array(result['missing_in_tiny']).any? %>
+      <h3 class="custom-automations-history__title">SKUs da Shopify sem produto no Tiny</h3>
+      <p class="custom-automations-history__empty"><%= result['missing_in_tiny'].join(', ') %></p>
+    <% end %>
+
+    <% if Array(result['duplicated_skus']).any? %>
+      <h3 class="custom-automations-history__title">SKUs repetidos no Tiny (ignorados)</h3>
+      <p class="custom-automations-history__empty"><%= result['duplicated_skus'].join(', ') %></p>
+    <% end %>
+  <% end %>
+
+  <% if setting&.settings&.dig('last_error').present? %>
+    <p class="custom-automations-history__empty">
+      Último erro (<%= l(Time.zone.parse(setting.settings['last_error_at']), format: '%d/%m/%Y %H:%M') %>):
+      <%= setting.settings['last_error'] %>
+    </p>
+  <% end %>
+</div>

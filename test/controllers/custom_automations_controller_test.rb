@@ -71,6 +71,50 @@ class CustomAutomationsControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, 'Histórico'
   end
 
+  test 'shows the Tiny stock sync tab with the last run summary' do
+    client = sign_in_client_user('Fernanda Farah')
+    get custom_automations_path(tab: 'tiny_stock_sync')
+    assert_includes response.body, 'Estoque da Shopify → Tiny'
+    assert_includes response.body, 'Ainda não rodou'
+
+    CustomAutomationSetting.create!(client:, kind: 'tiny_stock_sync', settings: {
+                                      'last_result' => { 'at' => Time.current.iso8601, 'shopify_skus' => 10,
+                                                         'matched' => 8, 'updated' => [{ 'sku' => 'A1' }],
+                                                         'remaining' => 3, 'missing_in_tiny_count' => 2,
+                                                         'missing_in_tiny' => %w[ZZ-1 ZZ-2], 'failed' => [] }
+                                    })
+    get custom_automations_path(tab: 'tiny_stock_sync')
+    assert_includes response.body, 'ZZ-1, ZZ-2'
+    assert_includes response.body, 'vão nas próximas rodadas'
+  end
+
+  test 'Tiny stock sync starts off, can be switched on and off, and runs by hand even when off' do
+    client = sign_in_client_user('Fernanda Farah')
+    get custom_automations_path(tab: 'tiny_stock_sync')
+    assert_includes response.body, 'Desligada'
+    assert_includes response.body, 'Ligar'
+
+    post toggle_routine_custom_automations_path(kind: 'tiny_stock_sync')
+    assert_redirected_to custom_automations_path(tab: 'tiny_stock_sync')
+    assert CustomAutomationSetting.find_by(client:, kind: 'tiny_stock_sync').enabled?(default: false)
+    get custom_automations_path(tab: 'tiny_stock_sync')
+    assert_includes response.body, 'Desligar'
+
+    post toggle_routine_custom_automations_path(kind: 'tiny_stock_sync')
+    assert_not CustomAutomationSetting.find_by(client:, kind: 'tiny_stock_sync').enabled?(default: false)
+
+    assert_enqueued_with(job: CustomAutomations::RoutineJob, args: ['tiny_stock_sync', client.id, true]) do
+      post run_routine_custom_automations_path(kind: 'tiny_stock_sync')
+    end
+  end
+
+  test 'routines without a switch cannot be toggled' do
+    sign_in_client_user('OneWay')
+    post toggle_routine_custom_automations_path(kind: 'oneway_address_number_fix')
+    assert_redirected_to custom_automations_path
+    assert_nil CustomAutomationSetting.find_by(kind: 'oneway_address_number_fix')
+  end
+
   test 'does not run a routine for a client it is not registered for' do
     sign_in_client_user('Fernanda Farah')
 

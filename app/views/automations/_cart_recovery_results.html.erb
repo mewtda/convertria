@@ -59,6 +59,10 @@
       <span><i class="fa-solid fa-sack-dollar"></i> Receita recuperada</span>
       <strong><%= brl.call(summary[:recovered_total]) %></strong>
       <small><%= pct.call(summary[:recovery_rate]) %> do valor abandonado</small>
+      <small><i class="fa-solid fa-ticket"></i> Com cupom: <%= brl.call(summary[:coupon_total]) %>
+        (<%= pct.call(summary[:coupon_recovery_rate]) %>, <%= int.call(summary[:coupon_used]) %> compras)</small>
+      <small><i class="fa-brands fa-whatsapp"></i> Sem cupom: <%= brl.call(summary[:no_coupon_total]) %>
+        (<%= pct.call(summary[:no_coupon_recovery_rate]) %>, <%= int.call(summary[:no_coupon]) %> compras)</small>
       <%= delta.call(:recovered_total) %>
     </div>
     <div class="crr-kpi">
@@ -92,7 +96,8 @@
       <strong><%= summary[:median_hours_to_buy] ? duration.call(summary[:median_hours_to_buy] * 3600) : '—' %></strong>
       <small>mediana, a partir da mensagem</small></div>
     <div class="crr-kpi"><span>Usaram o cupom</span><strong><%= int.call(summary[:coupon_used]) %></strong>
-      <small><%= automation.include_coupon? && automation.coupon_code.present? ? automation.coupon_code : 'sem cupom configurado' %></small></div>
+      <small><%= automation.include_coupon? && automation.coupon_code.present? ? automation.coupon_code : 'sem cupom configurado' %></small>
+      <% if summary[:coupon_used].positive? %><small><%= link_to 'ver quem', edit_cart_recovery_automation_path(filter_base.merge(tab: 'checkouts', coupon: 'used')) %></small><% end %></div>
     <div class="crr-kpi"><span>Compraram sem a mensagem</span><strong><%= int.call(summary[:organic]) %></strong>
       <small><%= brl.call(summary[:organic_total]) %> — não conta como recuperado</small></div>
     <div class="crr-kpi"><span>Falhas de envio</span><strong><%= int.call(summary[:failed]) %></strong>
