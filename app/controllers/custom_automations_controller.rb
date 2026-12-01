@@ -26,10 +26,25 @@ class CustomAutomationsController < ApplicationController
     if CustomAutomations::Registry.routine(kind)[:configurable]
       CustomAutomations::RoutineJob.perform_later(kind, @client.id, true)
       redirect_to edit_routine_custom_automations_path(kind:), notice: 'Enviando agora para a lista de destinatários.'
+    elsif CustomAutomations::Registry.routine(kind)[:toggleable]
+      CustomAutomations::RoutineJob.perform_later(kind, @client.id, true)
+      redirect_to custom_automations_path(tab: kind), notice: 'Rotina enfileirada — roda em instantes.'
     else
       CustomAutomations::RoutineJob.perform_later(kind, @client.id)
       redirect_to custom_automations_path(tab: kind), notice: 'Rotina enfileirada — roda em instantes.'
     end
+  end
+
+  # Liga/desliga as rotinas com chave (toggleable) no Registry.
+  def toggle_routine
+    kind = params[:kind].to_s
+    routine = CustomAutomations::Registry.routines_for(@client)[kind]
+    return redirect_to(custom_automations_path, alert: 'Rotina indisponível para este cliente.') unless routine&.dig(:toggleable)
+
+    setting = CustomAutomationSetting.for(@client, kind)
+    setting.enabled = !setting.enabled?(default: routine.fetch(:enabled_by_default, true))
+    setting.save!
+    redirect_to custom_automations_path(tab: kind), notice: setting.enabled? ? 'Rotina ligada.' : 'Rotina desligada.'
   end
 
   def edit_routine

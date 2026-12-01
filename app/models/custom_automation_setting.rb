@@ -31,7 +31,8 @@ class CustomAutomationSetting < ApplicationRecord
     self.settings = settings.merge('low_stock_limit' => value.to_i)
   end
 
-  def enabled? = settings.fetch('enabled', true)
+  # Sem escolha salva vale o padrão da rotina (a maioria nasce ligada; a do Tiny nasce desligada).
+  def enabled?(default: true) = settings.fetch('enabled', default)
 
   def enabled=(value)
     self.settings = settings.merge('enabled' => ActiveModel::Type::Boolean.new.cast(value))

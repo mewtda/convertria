@@ -26,19 +26,31 @@
         <div class="automations-card__body">
           <div class="automations-card__title"><%= routine[:title] %></div>
           <p class="automations-card__description"><%= routine[:description] %></p>
-          <span class="crm-tag crm-tag--success">Ativa · <%= routine[:frequency] %></span>
+          <% if routine[:toggleable] %>
+            <% routine_on = CustomAutomationSetting.for(@client, @current_tab).enabled?(default: routine.fetch(:enabled_by_default, true)) %>
+            <span class="crm-tag <%= routine_on ? 'crm-tag--success' : 'crm-tag--neutral' %>">
+              <%= routine_on ? "Ligada · #{routine[:frequency]}" : 'Desligada — só roda quando você clicar em Rodar agora' %>
+            </span>
+          <% else %>
+            <span class="crm-tag crm-tag--success">Ativa · <%= routine[:frequency] %></span>
+          <% end %>
         </div>
         <div class="automations-card__cta-row">
           <% if routine[:configurable] %>
             <%= link_to 'Configurar', edit_routine_custom_automations_path(kind: @current_tab),
                         class: 'crm-btn crm-btn--primary automations-card__cta' %>
           <% else %>
+            <% if routine[:toggleable] %>
+              <%= button_to routine_on ? 'Desligar' : 'Ligar', toggle_routine_custom_automations_path(kind: @current_tab),
+                            class: "crm-btn #{routine_on ? 'crm-btn--secondary' : 'crm-btn--primary'} automations-card__cta" %>
+            <% end %>
             <%= button_to 'Rodar agora', run_routine_custom_automations_path(kind: @current_tab),
                           class: 'crm-btn crm-btn--secondary automations-card__cta' %>
           <% end %>
         </div>
       </div>
     </div>
+    <%= render routine[:status_partial], kind: @current_tab if routine[:status_partial] %>
   <% else %>
     <% automation = @automations[@current_tab] %>
     <div class="automations-grid">

@@ -33,7 +33,7 @@ module CustomAutomations
       return unless Registry.routines_for(client).key?(kind.to_s)
 
       options = config.fetch(:options, {})
-      options = options.merge(force: true) if force && config[:configurable]
+      options = options.merge(force: true) if force && (config[:configurable] || config[:toggleable])
       config[:service].constantize.new(client, **options).call
     end
   end

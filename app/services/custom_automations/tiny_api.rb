@@ -55,6 +55,32 @@ module CustomAutomations
       call('nota.fiscal.emitir.php', id: id, enviarEmail: 'N')
     end
 
+    # Uma página (100 itens) do cadastro inteiro: pais (P), variações (V) e simples (N).
+    # Retorna [produtos, numero_paginas].
+    def products_page(page)
+      result = call('produtos.pesquisa.php', pesquisa: '', pagina: page, allow_empty: true)
+      [Array(result['produtos']).map { |p| p['produto'] }, result['numero_paginas'].to_i]
+    end
+
+    # Produtos com estoque alterado desde `since` (o Tiny só guarda ~30 dias), com o saldo
+    # de cada depósito. Retorna [produtos, numero_paginas].
+    def stock_changes_page(since, page)
+      result = call('lista.atualizacoes.estoque.php', allow_empty: true, pagina: page,
+                                                      dataAlteracao: since.strftime('%d/%m/%Y %H:%M:%S'))
+      [Array(result['produtos']).map { |p| p['produto'] }, result['numero_paginas'].to_i]
+    end
+
+    # Balanço: deixa o depósito com exatamente `quantity` (não soma nem subtrai).
+    def set_stock(id, quantity, deposit:, note: nil)
+      payload = { estoque: { idProduto: id.to_s, tipo: 'B', quantidade: quantity.to_s, deposito: deposit,
+                             observacoes: note }.compact }
+      result = call('produto.atualizar.estoque.php', estoque: payload.to_json)
+      registro = records(result).first || {}
+      raise Error, format_errors(registro['erros']) if registro['status'] && registro['status'] != 'OK'
+
+      registro
+    end
+
     private
 
     def call(endpoint, allow_empty: false, timeout: 60, **params)

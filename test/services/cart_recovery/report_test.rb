@@ -36,6 +36,27 @@ class CartRecovery::ReportTest < ActiveSupport::TestCase
     assert_equal 7.0, summary[:median_hours_to_buy]
   end
 
+  test 'receita recuperada separada entre quem usou o cupom e quem não usou' do
+    with = checkout(phone: '11 98888-0001', first_notified_at: 47.hours.ago, whatsapp_provider: 'cloud',
+                    first_coupon_code: 'VOLTA10', total_price: 200)
+    without = checkout(phone: '11 98888-0002', first_notified_at: 47.hours.ago, whatsapp_provider: 'cloud',
+                       first_coupon_code: 'VOLTA10', total_price: 300)
+    order(at: 40.hours.ago, customer: customer(phone: '11 98888-0001'), total: 150, discount_code: 'VOLTA10')
+    order(at: 40.hours.ago, customer: customer(phone: '11 98888-0002'), total: 100)
+
+    summary = report.summary
+
+    assert_equal [with, without].map(&:id).sort, report.rows.select(&:converted?).map { |r| r.checkout.id }.sort
+    assert_equal BigDecimal('250'), summary[:recovered_total]
+    assert_equal 1, summary[:coupon_used]
+    assert_equal BigDecimal('150'), summary[:coupon_total]
+    assert_equal 30.0, summary[:coupon_recovery_rate]
+    assert_equal 1, summary[:no_coupon]
+    assert_equal BigDecimal('100'), summary[:no_coupon_total]
+    assert_equal 20.0, summary[:no_coupon_recovery_rate]
+    assert_equal 50.0, summary[:recovery_rate]
+  end
+
   test 'compra antes da mensagem, sem mensagem ou fora da janela não conta como recuperada' do
     before = checkout(email: 'a@example.com', first_notified_at: 1.day.ago, whatsapp_provider: 'cloud')
     order(at: 47.hours.ago, customer: customer(email: 'A@example.com'))
