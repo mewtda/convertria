@@ -64,6 +64,7 @@ class ProductsSyncJob < ApplicationJob
       process_products(response.body['products'])
     end
 
+    @client.update_column(:inventory_synced_at, Time.current)
     Rails.logger.info "[ProductsSyncJob] Sincronização finalizada para client: #{@client.name}"
   end
 
@@ -88,7 +89,10 @@ class ProductsSyncJob < ApplicationJob
           option2: variant['option2'],
           option3: variant['option3'],
           tags: shopify_product['tags'],
-          image_url: shopify_product.dig('image', 'src')
+          image_url: shopify_product.dig('image', 'src'),
+          inventory_quantity: variant['inventory_quantity'],
+          inventory_tracked: variant['inventory_management'].present?,
+          product_status: shopify_product['status']
         )
 
         product.save!

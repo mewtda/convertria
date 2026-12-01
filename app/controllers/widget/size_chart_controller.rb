@@ -6,10 +6,10 @@ module Widget
     skip_before_action :authenticate_user!, :redirect_affiliate_to_events!
     protect_from_forgery with: :null_session
 
-    rate_limit to: 30, within: 1.minute, only: %i[open recommend], with: -> { head :too_many_requests }
+    rate_limit to: 30, within: 1.minute, only: %i[open recommend pick], with: -> { head :too_many_requests }
 
     before_action :set_setting
-    before_action :require_allowed_origin!, only: %i[open recommend]
+    before_action :require_allowed_origin!, only: %i[open recommend pick]
 
     def show_config
       expires_in 5.minutes, public: true
@@ -27,7 +27,19 @@ module Widget
 
     def open
       chart = @setting.client.size_charts.find_by(id: params[:chart_id])
-      @setting.client.size_chart_events.create!(kind: 'open', size_chart: chart, product_handle: handle, created_at: Time.current)
+      @setting.client.size_chart_events.create!(kind: 'open', size_chart: chart, product_handle: handle, shopify_product_id: product_id,
+                                                created_at: Time.current)
+      head :no_content
+    end
+
+    # A cliente clicou em "Selecionar tamanho" depois da recomendação.
+    def pick
+      chart = @setting.client.size_charts.find_by(id: params[:chart_id])
+      size = params[:size].to_s.strip.first(40).presence
+      return head(:unprocessable_entity) unless size
+
+      @setting.client.size_chart_events.create!(kind: 'select', size_chart: chart, product_handle: handle, shopify_product_id: product_id,
+                                                size:, created_at: Time.current)
       head :no_content
     end
 
@@ -42,9 +54,10 @@ module Widget
       return render(json: { error: 'Confira altura e peso.' }, status: :unprocessable_entity) unless result
 
       @setting.client.size_chart_events.create!(
-        kind: 'recommend', size_chart: chart, product_handle: handle, size: result.size, created_at: Time.current,
+        kind: 'recommend', size_chart: chart, product_handle: handle, shopify_product_id: product_id, size: result.size,
+        created_at: Time.current,
         inputs: { height: params[:height].to_i, weight: params[:weight].to_i, age: params[:age].to_i, fit: params[:fit].to_i,
-                  known: known_measures.present? }
+                  known: known_measures.present?, edge: result.edge }
       )
       render json: { size: result.size, fit: result.fit, edge: result.edge }
     end
@@ -61,6 +74,7 @@ module Widget
     end
 
     def handle = params[:product_handle].to_s.first(200).presence
+    def product_id = params[:product_id].to_s[/\A\d{1,20}\z/]
 
     def known_measures
       raw = params[:known].respond_to?(:permit) ? params[:known].permit(:busto, :cintura, :quadril).to_h : {}

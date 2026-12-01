@@ -258,7 +258,17 @@ class Shopify::Orders
         next
       end
 
+      track_size_finder_purchase(client, order, shopify_order, note_attributes)
       order
+    end
+
+    # Compra de produto que passou pelo provador de tamanho (atributo _size_finder do carrinho).
+    def track_size_finder_purchase(client, order, shopify_order, note_attributes)
+      return unless note_attributes.key?(SizeChartEvent::CART_ATTRIBUTE)
+
+      SizeCharts::PurchaseTracker.new(client:, order:, line_items: shopify_order['line_items'], note_attributes:).call
+    rescue StandardError => e
+      Rails.logger.error "[Shopify::Orders] Provador de tamanho no pedido #{order.shopify_order_number}: #{e.message}"
     end
 
     def extract_note_attributes_from_hash(note_attributes_array)

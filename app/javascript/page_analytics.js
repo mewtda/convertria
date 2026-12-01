@@ -86,6 +86,88 @@
     });
   };
 
+  // Relatório do provador de tamanho (Tabelas de medidas).
+  const sizeChart = (d) => {
+    const int = (v) => Math.round(v || 0).toLocaleString("pt-BR");
+    draw("sc-daily-chart", {
+      chart: { type: "line", height: 280 },
+      series: [
+        { name: "Aberturas", type: "area", data: d.daily.opens },
+        { name: "Receberam tamanho", type: "line", data: d.daily.recommendations },
+        { name: "Pedidos", type: "column", data: d.daily.purchases },
+      ],
+      labels: d.daily.labels,
+      colors: ["#7c3aed", "#0ea5e9", "#16a34a"],
+      stroke: { width: [3, 2, 0], curve: "smooth" },
+      fill: { type: ["gradient", "solid", "solid"], gradient: { opacityFrom: 0.3, opacityTo: 0.02 } },
+      plotOptions: { bar: { borderRadius: 3, columnWidth: "50%" } },
+      xaxis: { tickAmount: Math.min(d.daily.labels.length - 1, 10), labels: { rotate: 0, hideOverlappingLabels: true } },
+      yaxis: { min: 0, forceNiceScale: true, labels: { formatter: int } },
+      tooltip: { shared: true, y: { formatter: int } },
+      legend: { position: "top", horizontalAlign: "left" },
+    });
+    draw("sc-sizes-chart", {
+      chart: { type: "bar", height: 280 },
+      series: [{ name: "Recomendado", data: d.sizes.recommended }, { name: "Comprado (peças)", data: d.sizes.bought }],
+      xaxis: { categories: d.sizes.labels },
+      colors: ["#7c3aed", "#16a34a"],
+      plotOptions: { bar: { borderRadius: 3, columnWidth: "60%" } },
+      yaxis: { labels: { formatter: int } },
+      legend: { position: "top", horizontalAlign: "left" },
+    });
+    const accuracy = d.accuracy.values.map((v, i) => [d.accuracy.labels[i], v]).filter(([, v]) => v > 0);
+    if (accuracy.length) draw("sc-accuracy-chart", {
+      chart: { type: "donut", height: 220 },
+      series: accuracy.map(([, v]) => v),
+      labels: accuracy.map(([l]) => l),
+      colors: accuracy.map(([l]) => ({ Recomendado: "#16a34a", Maior: "#f59e0b", Menor: "#0ea5e9", Outro: "#94a3b8" })[l]),
+      legend: { position: "bottom" },
+      dataLabels: { enabled: true, formatter: (v) => Math.round(v) + "%" },
+      tooltip: { y: { formatter: (v) => int(v) + " peças" } },
+    });
+    draw("sc-fit-chart", {
+      chart: { type: "bar", height: 220 },
+      series: [{ name: "Pessoas", data: d.fit.values }],
+      xaxis: { categories: d.fit.labels },
+      colors: ["#7c3aed"],
+      plotOptions: { bar: { borderRadius: 3, columnWidth: "55%" } },
+      yaxis: { labels: { formatter: int } },
+    });
+    draw("sc-age-chart", {
+      chart: { type: "bar", height: 220 },
+      series: [{ name: "Pessoas", data: d.ages.values }],
+      xaxis: { categories: d.ages.labels },
+      colors: ["#0ea5e9"],
+      plotOptions: { bar: { borderRadius: 3, columnWidth: "55%" } },
+      yaxis: { labels: { formatter: int } },
+    });
+  };
+
+  // Previsão de estoque (Produtos).
+  const STATUS_COLORS = ["#dc2626", "#f97316", "#f59e0b", "#16a34a", "#0ea5e9", "#94a3b8"];
+  const stockForecast = (d) => {
+    const units = (v) => (v == null ? "—" : Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " peças");
+    draw("sf-weekly-chart", {
+      chart: { type: "line", height: 300 },
+      series: [{ name: "Vendido", data: d.actual }, { name: "Previsto", data: d.forecast }],
+      labels: d.labels,
+      colors: ["#7c3aed", "#f97316"],
+      stroke: { width: [3, 3], curve: "smooth", dashArray: [0, 6] },
+      xaxis: { tickAmount: 10, labels: { rotate: 0, hideOverlappingLabels: true } },
+      yaxis: { min: 0, forceNiceScale: true, labels: { formatter: (v) => Math.round(v) } },
+      tooltip: { shared: true, y: { formatter: units } },
+      legend: { position: "top", horizontalAlign: "left" },
+    });
+    draw("sf-status-chart", {
+      chart: { type: "donut", height: 220 },
+      series: d.status_counts,
+      labels: d.statuses,
+      colors: STATUS_COLORS,
+      legend: { show: false },
+      tooltip: { y: { formatter: (v) => v + " variações" } },
+    });
+  };
+
   const start = (attempt = 0) => {
     if (!window.ApexCharts) {
       if (attempt < 20) setTimeout(() => start(attempt + 1), 150);
@@ -95,6 +177,10 @@
     if (p) products(JSON.parse(p.textContent));
     const o = document.getElementById("po-chart-data");
     if (o) orders(JSON.parse(o.textContent));
+    const sc = document.getElementById("sc-chart-data");
+    if (sc) sizeChart(JSON.parse(sc.textContent));
+    const sf = document.getElementById("sf-chart-data");
+    if (sf) stockForecast(JSON.parse(sf.textContent));
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => start());

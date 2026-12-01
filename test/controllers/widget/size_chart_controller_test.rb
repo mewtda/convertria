@@ -42,4 +42,12 @@ class Widget::SizeChartControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[open recommend], @client.size_chart_events.order(:id).pluck(:kind)
     assert_equal 'P/36', @client.size_chart_events.last.size
   end
+
+  test 'selecionar o tamanho registra o produto da Shopify' do
+    post '/widget/size_chart/select', params: { token: @setting.public_token, chart_id: @chart.id, product_id: '123', size: 'P/36',
+                                                product_handle: 'vestido-x' }, as: :json, headers: { 'Origin' => 'https://loja.com.br' }
+    assert_response :no_content
+    event = @client.size_chart_events.sole
+    assert_equal ['select', '123', 'P/36', 'vestido-x'], [event.kind, event.shopify_product_id, event.size, event.product_handle]
+  end
 end

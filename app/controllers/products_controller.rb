@@ -1,13 +1,15 @@
 class ProductsController < ApplicationController
   before_action :set_client_scope
   before_action :load_form_references, only: [:index], if: -> { params[:aba] == 'produtos' }
-  before_action :set_filter_scope, only: [:index, :export_xlsx]
+  before_action :set_filter_scope, only: [:index, :export_xlsx], unless: -> { params[:aba] == 'previsao' }
 
-  TABS = %w[dashboard produtos].freeze
+  TABS = %w[dashboard produtos previsao].freeze
   CURVE_FILTERS = { 'A' => 'Curva A', 'B' => 'Curva B', 'C' => 'Curva C', 'sem_venda' => 'Sem venda no período' }.freeze
 
   def index
     @tab = params[:aba].presence_in(TABS) || 'dashboard'
+    return @forecast = forecast if @tab == 'previsao'
+
     @abc = abc
     return if @tab == 'dashboard'
 
@@ -52,7 +54,47 @@ class ProductsController < ApplicationController
               disposition: 'attachment'
   end
 
+  # Lista de compra da Previsão de estoque: só as variações com sugestão de compra.
+  def forecast_xlsx
+    return redirect_to(products_path(aba: 'previsao'), alert: 'Selecione uma loja.') unless @client
+
+    result = forecast
+    workbook = RubyXL::Workbook.new
+    sheet = workbook[0]
+    sheet.sheet_name = 'Lista de compra'
+    headers = ['Produto', 'Variação', 'SKU', 'Curva', 'Situação', 'Estoque', 'Vendas 4 sem.', 'Vendas 12 sem.',
+               'Ritmo (peças/sem.)', "Demanda #{result.horizon} dias", 'Estoque de segurança', 'Comprar', 'Custo un. (R$)', 'Investimento (R$)']
+    headers.each_with_index { |h, i| sheet.add_cell(0, i, h) }
+    rows = result.groups.flat_map { |g| g.variants.select { |v| v.suggest.positive? }.map { |v| [g, v] } }
+    rows.each_with_index do |(group, v), index|
+      [group.name, v.name, v.product.sku.to_s, v.curve.to_s, Inventory::StockForecast::STATUSES[v.status][:label], v.stock.to_i,
+       v.sold_4w, v.sold_12w, v.weekly.round(1), v.demand, v.safety, v.suggest, v.cost&.round(2), v.investment.round(2)]
+        .each_with_index { |value, col| sheet.add_cell(index + 1, col, value) }
+    end
+
+    file_path = Rails.root.join('tmp', "previsao_#{SecureRandom.hex(4)}.xlsx")
+    workbook.write(file_path.to_s)
+    send_file file_path, filename: "lista_de_compra_#{Time.current.strftime('%Y%m%d')}.xlsx",
+                         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', disposition: 'attachment'
+  end
+
+  # Busca produtos e estoque na Shopify agora (o sync diário roda de madrugada).
+  def sync_inventory
+    if @client&.shopify_configured?
+      ProductsSyncJob.perform_later(action: 'sync_all_products', client_id: @client.id)
+      redirect_to products_path(aba: 'previsao'), notice: 'Atualizando produtos e estoque da Shopify. Recarregue a página em alguns minutos.'
+    else
+      redirect_to products_path(aba: 'previsao'), alert: 'A loja não está conectada à Shopify.'
+    end
+  end
+
   private
+
+  def forecast
+    return unless @client
+
+    Inventory::StockForecast.new(client: @client, cover: params[:cobertura], lead: params[:reposicao])
+  end
 
   def current_client_id
     if current_user.admin?

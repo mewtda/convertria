@@ -18,14 +18,13 @@
     </div>
   </div>
 
-  <div class="crr-kpis crr-kpis--small">
-    <div class="crr-kpi"><span>Aberturas (30 dias)</span><strong><%= int.call(@opens) %></strong></div>
-    <div class="crr-kpi"><span>Recomendações (30 dias)</span><strong><%= int.call(@recommendations) %></strong>
-      <small><%= @opens.zero? ? '—' : "#{(@recommendations * 100.0 / @opens).round}% de quem abriu" %></small></div>
-    <div class="crr-kpi"><span>Tamanhos mais recomendados</span>
-      <strong style="font-size: 15px"><%= @top_sizes.any? ? @top_sizes.first(4).map { |size, n| "#{size} (#{n})" }.join(' · ') : '—' %></strong></div>
-  </div>
+  <%= render 'shared/page_tabs', current: @tab,
+             tabs: [['relatorio', 'Relatório', 'fa-chart-column'], ['tabelas', 'Tabelas e provador', 'fa-table']],
+             path: ->(key) { size_charts_path(aba: key) } %>
 
+  <% if @tab == 'relatorio' %>
+    <%= render 'report', report: @report %>
+  <% else %>
   <div class="scr-grid">
     <div class="scr-stack">
       <div class="scr-card">
@@ -88,4 +87,5 @@
       </div>
     </div>
   </div>
+  <% end %>
 </div>

@@ -3,6 +3,12 @@ daily_ad_cost_sync:
   class: "DailyAdCostSyncJob"
   queue: default
 
+# Produtos e estoque de cada variação (Previsão de estoque em Produtos).
+daily_products_sync:
+  cron: "30 5 * * * America/Sao_Paulo"
+  class: "DailyProductsSyncJob"
+  queue: default
+
 landing_pages_products_sync:
   cron: "0 5 * * * America/Sao_Paulo"
   class: "LandingPagesProductsSyncJob"
