@@ -7,15 +7,17 @@ class SizeChartsController < ApplicationController
   before_action :require_client!
   before_action :set_chart, only: %i[edit update destroy]
 
+  TABS = %w[relatorio tabelas].freeze
+
   def index
     @setting = setting
+    @tab = params[:aba].presence_in(TABS) || (@client.size_charts.exists? ? 'relatorio' : 'tabelas')
     @charts = @client.size_charts.order(:name)
-    since = 30.days.ago
-    events = @client.size_chart_events.where(created_at: since..)
-    @opens = events.where(kind: 'open').count
-    @recommendations = events.where(kind: 'recommend').count
-    @top_sizes = events.where(kind: 'recommend').group(:size).count.sort_by { |_, n| -n }.first(8)
-    @by_chart = events.group(:size_chart_id, :kind).count
+    if @tab == 'relatorio'
+      @report = SizeCharts::Report.new(client: @client, preset: params[:p], from: params[:de], to: params[:ate])
+    else
+      @by_chart = @client.size_chart_events.where(created_at: 30.days.ago..).group(:size_chart_id, :kind).count
+    end
   end
 
   def new
@@ -25,7 +27,7 @@ class SizeChartsController < ApplicationController
   def create
     @chart = @client.size_charts.new(chart_params)
     if @chart.save
-      redirect_to size_charts_path, notice: "Tabela \"#{@chart.name}\" criada."
+      redirect_to size_charts_path(aba: 'tabelas'), notice: "Tabela \"#{@chart.name}\" criada."
     else
       render :new, status: :unprocessable_entity
     end
@@ -35,7 +37,7 @@ class SizeChartsController < ApplicationController
 
   def update
     if @chart.update(chart_params)
-      redirect_to size_charts_path, notice: "Tabela \"#{@chart.name}\" salva."
+      redirect_to size_charts_path(aba: 'tabelas'), notice: "Tabela \"#{@chart.name}\" salva."
     else
       render :edit, status: :unprocessable_entity
     end
@@ -43,14 +45,14 @@ class SizeChartsController < ApplicationController
 
   def destroy
     @chart.destroy
-    redirect_to size_charts_path, notice: "Tabela \"#{@chart.name}\" apagada."
+    redirect_to size_charts_path(aba: 'tabelas'), notice: "Tabela \"#{@chart.name}\" apagada."
   end
 
   def update_settings
     if setting.update(params.require(:size_chart_setting).permit(:active, :link_text, :accent_color))
-      redirect_to size_charts_path, notice: 'Provador salvo.'
+      redirect_to size_charts_path(aba: 'tabelas'), notice: 'Provador salvo.'
     else
-      redirect_to size_charts_path, alert: setting.errors.full_messages.to_sentence
+      redirect_to size_charts_path(aba: 'tabelas'), alert: setting.errors.full_messages.to_sentence
     end
   end
 
@@ -58,7 +60,7 @@ class SizeChartsController < ApplicationController
   def import_defaults
     created = SizeCharts::DefaultTables.new(@client).call
     notice = created.any? ? "#{created.size} tabela(s) criada(s): #{created.map(&:name).join(', ')}. Confira as medidas." : 'As tabelas padrão já existem.'
-    redirect_to size_charts_path, notice:
+    redirect_to size_charts_path(aba: 'tabelas'), notice:
   end
 
   private

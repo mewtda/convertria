@@ -1,0 +1,188 @@
+<%
+  count = ->(v) { number_with_delimiter(v.to_i, delimiter: '.') }
+  pct = ->(v) { v.nil? ? '—' : "#{number_with_precision(v, precision: 0)}%" }
+  ratio = ->(a, b) { b.to_i.positive? ? a.to_f * 100 / b : nil }
+  accuracy = report.accuracy
+  off = accuracy[:bigger] + accuracy[:smaller]
+  edges = report.edges
+  products = report.products
+  profile = report.profile
+  funnel = report.funnel
+  refunds = report.refunds
+%>
+
+<%= render 'shared/period_presets', presets: SizeCharts::Report::PRESETS, period: report, base_params: { aba: 'relatorio' },
+           path: ->(params) { size_charts_path(params) } %>
+
+<% unless report.any? %>
+  <div class="crm-card ss-empty">
+    Ninguém usou o provador neste período. Confira se ele está ligado e o script instalado na aba
+    <%= link_to 'Tabelas e provador', size_charts_path(aba: 'tabelas') %>, ou escolha um período maior.
+  </div>
+<% else %>
+  <div class="ss-kpis">
+    <div class="ss-kpi ss-kpi--main">
+      <div class="ss-kpi__label">Abriram a tabela</div>
+      <div class="ss-kpi__value"><%= count.call(report.opens) %></div>
+      <span class="ss-kpi__change ss-kpi__change--neutral"><%= count.call(products.count { |p| p.opens.positive? }) %> produtos</span>
+    </div>
+    <div class="ss-kpi">
+      <div class="ss-kpi__label">Receberam um tamanho</div>
+      <div class="ss-kpi__value"><%= count.call(report.recommendations) %></div>
+      <span class="ss-kpi__change ss-kpi__change--neutral"><%= pct.call(ratio.call(report.recommendations, report.opens)) %> das aberturas</span>
+    </div>
+    <div class="ss-kpi">
+      <div class="ss-kpi__label">Selecionaram o tamanho</div>
+      <div class="ss-kpi__value"><%= count.call(report.selects) %></div>
+      <span class="ss-kpi__change ss-kpi__change--neutral"><%= pct.call(ratio.call(report.selects, report.recommendations)) %> das recomendações</span>
+    </div>
+    <div class="ss-kpi">
+      <div class="ss-kpi__label">Pedidos depois do provador</div>
+      <div class="ss-kpi__value"><%= count.call(report.purchase_orders) %></div>
+      <span class="ss-kpi__change ss-kpi__change--neutral"><%= count.call(report.units) %> peças · <%= pct.call(ratio.call(report.purchase_orders, report.opens)) %> das aberturas</span>
+    </div>
+    <div class="ss-kpi">
+      <div class="ss-kpi__label">Compraram o tamanho recomendado</div>
+      <div class="ss-kpi__value"><%= pct.call(report.match_rate) %></div>
+      <span class="ss-kpi__change ss-kpi__change--<%= report.match_rate.to_f >= 70 ? 'up' : 'neutral' %>"><%= count.call(report.matched_units) %> de <%= count.call(report.units) %> peças</span>
+    </div>
+    <div class="ss-kpi">
+      <div class="ss-kpi__label">Passaram do maior tamanho</div>
+      <div class="ss-kpi__value"><%= count.call(edges['above']) %></div>
+      <span class="ss-kpi__change ss-kpi__change--<%= edges['above'].to_i.positive? ? 'down' : 'neutral' %>"><%= pct.call(ratio.call(edges['above'], report.recommendations)) %> das recomendações</span>
+    </div>
+  </div>
+
+  <div class="ss-grid">
+    <div class="crm-card ss-card">
+      <div class="ss-card__title">Uso por dia</div>
+      <p class="ss-card__hint">Quantas vezes abriram a tabela, receberam um tamanho e quantos pedidos vieram de quem usou o provador.</p>
+      <div id="sc-daily-chart"></div>
+    </div>
+    <div class="crm-card ss-card">
+      <div class="ss-card__title">Funil do provador</div>
+      <p class="ss-card__hint">Cada etapa em relação a quem abriu a tabela.</p>
+      <dl class="ss-result">
+        <% funnel.each do |label, value| %>
+          <div class="sc-funnel-row">
+            <dt><%= label %><div class="po-bar"><span style="width: <%= [ratio.call(value, report.opens).to_f, 100].min.round(1) %>%"></span></div></dt>
+            <dd><%= count.call(value) %> <small class="crr-sub"><%= pct.call(ratio.call(value, report.opens)) %></small></dd>
+          </div>
+        <% end %>
+      </dl>
+    </div>
+  </div>
+
+  <div class="ss-grid ss-grid--even">
+    <div class="crm-card ss-card">
+      <div class="ss-card__title">Deu certo com o tamanho?</div>
+      <p class="ss-card__hint">Peças compradas depois da recomendação: no tamanho que o provador indicou, um maior ou um menor.</p>
+      <% if report.units.zero? %>
+        <p class="ss-empty" style="padding: 12px 0">Ainda sem compras de quem usou o provador neste período. Elas aparecem aqui quando o pedido chega
+          (o script marca o carrinho com o tamanho recomendado).</p>
+      <% else %>
+        <div id="sc-accuracy-chart"></div>
+        <dl class="ss-result">
+          <% [[:matched, 'Recomendado'], [:bigger, 'Um tamanho maior'], [:smaller, 'Um tamanho menor'], [:other, 'Outro (fora da tabela)']].each do |key, label| %>
+            <% next if key == :other && accuracy[:other].zero? %>
+            <div><dt><%= label %></dt><dd><%= count.call(accuracy[key]) %> peças · <%= pct.call(ratio.call(accuracy[key], report.units)) %></dd></div>
+          <% end %>
+          <% if refunds.any? %>
+            <div><dt>Reembolso / troca — comprou o recomendado</dt>
+              <dd><%= refunds.dig(:matched, :orders).to_i.zero? ? '—' : "#{refunds[:matched][:refunded]} de #{refunds[:matched][:orders]} pedidos" %></dd></div>
+            <div><dt>Reembolso / troca — comprou outro tamanho</dt>
+              <dd><%= refunds.dig(:other, :orders).to_i.zero? ? '—' : "#{refunds[:other][:refunded]} de #{refunds[:other][:orders]} pedidos" %></dd></div>
+          <% end %>
+        </dl>
+        <% if off >= 5 && (accuracy[:bigger] >= accuracy[:smaller] * 2 || accuracy[:smaller] >= accuracy[:bigger] * 2) %>
+          <p class="sc-insight"><i class="fa-solid fa-lightbulb"></i>
+            <% if accuracy[:bigger] > accuracy[:smaller] %>
+              Quem não segue a recomendação compra <strong>um tamanho maior</strong>: a peça pode vestir menor do que a tabela diz.
+              Vale diminuir um pouco as medidas da tabela (ou avisar "veste pequeno").
+            <% else %>
+              Quem não segue a recomendação compra <strong>um tamanho menor</strong>: a peça pode vestir maior do que a tabela diz.
+              Vale aumentar um pouco as medidas da tabela (ou avisar "veste grande").
+            <% end %>
+          </p>
+        <% end %>
+      <% end %>
+    </div>
+    <div class="crm-card ss-card">
+      <div class="ss-card__title">Tamanhos recomendados x comprados</div>
+      <p class="ss-card__hint">Quantas vezes cada tamanho foi recomendado e quantas peças foram compradas nele por quem usou o provador.</p>
+      <div id="sc-sizes-chart"></div>
+    </div>
+  </div>
+
+  <div class="crm-card ss-card pa-table-card">
+    <div class="ss-card__title">Produtos em que mais abrem a tabela</div>
+    <p class="ss-card__hint">Muita abertura e pouca compra pode ser dúvida de tamanho ou de modelagem: revise fotos, medidas da modelo e a tabela.
+      "Passou do maior" = recomendações em que a pessoa precisaria de um tamanho acima do maior da peça.</p>
+    <div class="ss-table-wrap">
+      <table class="crm-table pa-table">
+        <thead>
+          <tr>
+            <th>Produto</th><th class="text-right">Aberturas</th><th class="text-right">Receberam tamanho</th>
+            <th class="text-right">Selecionaram</th><th class="text-center">Mais recomendado</th><th class="text-right">Pedidos</th>
+            <th class="text-right">Peças</th><th class="text-right">No tamanho recomendado</th><th class="text-right">Pedidos / aberturas</th>
+            <th class="text-right">Passou do maior</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% products.first(100).each do |row| %>
+            <tr>
+              <td><div class="pa-table__name">
+                <% if row.image_url.present? %><img src="<%= row.image_url %>" alt="" class="sc-thumb" loading="lazy"><% end %>
+                <span><%= row.name %><% if row.handle %><small class="crr-sub"><%= row.handle %></small><% end %></span>
+              </div></td>
+              <td class="text-right"><strong><%= count.call(row.opens) %></strong></td>
+              <td class="text-right"><%= count.call(row.recommendations) %></td>
+              <td class="text-right"><%= count.call(row.selects) %></td>
+              <td class="text-center"><%= row.top_size || '—' %></td>
+              <td class="text-right"><%= count.call(row.orders) %></td>
+              <td class="text-right"><%= count.call(row.units) %></td>
+              <td class="text-right"><%= pct.call(row.match_rate) %></td>
+              <td class="text-right"><%= pct.call(row.conversion) %></td>
+              <td class="text-right <%= 'sc-warn' if row.above.positive? %>"><%= count.call(row.above) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <% if profile[:total].positive? %>
+    <div class="po-grid-3">
+      <div class="crm-card ss-card">
+        <div class="ss-card__title">Como gostam de usar a roupa</div>
+        <p class="ss-card__hint">Resposta "Como você gosta de usar a roupa?" no provador.</p>
+        <div id="sc-fit-chart"></div>
+      </div>
+      <div class="crm-card ss-card">
+        <div class="ss-card__title">Idade de quem usa</div>
+        <p class="ss-card__hint">Faixas de idade informadas no provador.</p>
+        <div id="sc-age-chart"></div>
+      </div>
+      <div class="crm-card ss-card">
+        <div class="ss-card__title">Perfil médio</div>
+        <p class="ss-card__hint">Das <%= count.call(profile[:total]) %> recomendações do período.</p>
+        <dl class="ss-result">
+          <div><dt>Altura média</dt><dd><%= profile[:height] ? "#{profile[:height]} cm" : '—' %></dd></div>
+          <div><dt>Peso médio</dt><dd><%= profile[:weight] ? "#{profile[:weight]} kg" : '—' %></dd></div>
+          <div><dt>Informaram as próprias medidas</dt><dd><%= pct.call(ratio.call(profile[:known], profile[:total])) %></dd></div>
+          <div><dt>Ficaram abaixo do menor tamanho</dt><dd><%= count.call(edges['below']) %></dd></div>
+          <div><dt>Passaram do maior tamanho</dt><dd><%= count.call(edges['above']) %></dd></div>
+        </dl>
+      </div>
+    </div>
+  <% end %>
+
+  <script type="application/json" id="sc-chart-data"><%= raw({
+    daily: report.daily,
+    sizes: report.sizes,
+    accuracy: { labels: ['Recomendado', 'Maior', 'Menor', 'Outro'], values: [accuracy[:matched], accuracy[:bigger], accuracy[:smaller], accuracy[:other]] },
+    fit: { labels: profile[:fit].keys, values: profile[:fit].values },
+    ages: { labels: profile[:ages].keys, values: profile[:ages].values }
+  }.to_json.gsub('</', '<\\/')) %></script>
+  <%= javascript_include_tag 'page_analytics', defer: true %>
+<% end %>

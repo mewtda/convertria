@@ -11,6 +11,8 @@
 
   const API = new URL(script.src).origin;
   const PROFILE_KEY = "mewtda-size-profile";
+  const CART_KEY = "_size_finder";
+  let productId = null;
   const SIZE_OPTION = /tamanho|size|tam\b|talla/i;
 
   const STYLE = `
@@ -65,8 +67,25 @@
   const loadProfile = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY)) || null; } catch (_) { return null; } };
   const saveProfile = (profile) => { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (_) {} };
   const post = (path, body) => fetch(`${API}/widget/size_chart/${path}`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, product_handle: handle, ...body }),
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, product_handle: handle, product_id: productId, ...body }),
   });
+
+  // Guarda no carrinho o tamanho recomendado de cada produto ({ "id do produto": [tamanho, tabela, handle] }).
+  // Vai para o pedido como atributo e o painel compara com o tamanho comprado.
+  const rememberInCart = async (size, chartId) => {
+    try {
+      const cart = await fetch("/cart.js", { headers: { Accept: "application/json" } }).then((r) => r.json());
+      let saved = {};
+      try { saved = JSON.parse(cart.attributes?.[CART_KEY] || "{}") || {}; } catch (_) {}
+      delete saved[productId];
+      saved[productId] = [size, chartId, handle];
+      const entries = Object.entries(saved).slice(-15);
+      await fetch("/cart/update.js", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ attributes: { [CART_KEY]: JSON.stringify(Object.fromEntries(entries)) } }),
+      });
+    } catch (_) {}
+  };
 
   const sizeOption = (product) => {
     const index = product.options.findIndex((option) => SIZE_OPTION.test(typeof option === "string" ? option : option.name));
@@ -213,7 +232,12 @@
               <button type="button" class="mwsz-btn mwsz-btn--ghost" data-restart>Refazer</button>
             </div>`;
           overlay.querySelectorAll("tr[data-size]").forEach((tr) => tr.classList.toggle("is-rec", tr.dataset.size === json.size));
-          $("[data-select]").addEventListener("click", () => { selectSize(product, option, json.size); close(); });
+          rememberInCart(json.size, chart.id);
+          $("[data-select]").addEventListener("click", () => {
+            post("select", { chart_id: chart.id, size: json.size }).catch(() => {});
+            selectSize(product, option, json.size);
+            close();
+          });
           $("[data-restart]").addEventListener("click", () => { overlay.querySelectorAll("tr.is-rec").forEach((tr) => tr.classList.remove("is-rec")); show(step1); });
         })
         .catch((error) => {
@@ -250,6 +274,7 @@
   const init = async () => {
     const product = await fetch(`/products/${handle}.js`, { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     if (!product) return;
+    productId = String(product.id);
     const option = sizeOption(product);
     if (!option) return;
     const params = new URLSearchParams({ token, product_id: product.id, type: product.type || "" });

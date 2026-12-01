@@ -10,10 +10,10 @@ class SizeChartsControllerTest < ActionDispatch::IntegrationTest
 
   test 'importa as tabelas padrão e mostra o código de instalação' do
     post import_size_charts_path
-    assert_redirected_to size_charts_path
+    assert_redirected_to size_charts_path(aba: 'tabelas')
     assert_equal 3, @client.size_charts.count
 
-    get size_charts_path
+    get size_charts_path(aba: 'tabelas')
     assert_response :success
     assert_includes response.body, 'Vestidos, blusas e conjuntos'
     assert_includes response.body, @client.reload.size_chart_setting.public_token
@@ -35,5 +35,28 @@ class SizeChartsControllerTest < ActionDispatch::IntegrationTest
 
     patch size_chart_settings_path, params: { size_chart_setting: { active: '1', link_text: 'Qual meu tamanho?', accent_color: '#222222' } }
     assert @client.size_chart_setting.reload.active?
+  end
+
+  test 'relatório: funil, produtos mais abertos e acerto do tamanho' do
+    chart = @client.size_charts.create!(name: 'Vestidos', measures: %w[busto], rows: [
+      { 'size' => 'P', 'values' => { 'busto' => [84, 88] } }, { 'size' => 'M', 'values' => { 'busto' => [88, 96] } }
+    ])
+    Product.create!(client: @client, shopify_product_id: '111', shopify_variant_id: 'v1', shopify_product_name: 'Vestido Poá', sku: 'V1')
+    order = Order.create!(client: @client, shopify_order_id: '9', shopify_creation_date: 1.day.ago)
+    events = @client.size_chart_events
+    3.times { events.create!(kind: 'open', size_chart: chart, shopify_product_id: '111', product_handle: 'vestido-poa', created_at: 2.days.ago) }
+    events.create!(kind: 'recommend', size_chart: chart, shopify_product_id: '111', size: 'M', created_at: 2.days.ago,
+                   inputs: { height: 165, weight: 60, age: 30, fit: 3, known: false, edge: 'above' })
+    events.create!(kind: 'select', size_chart: chart, shopify_product_id: '111', size: 'M', created_at: 2.days.ago)
+    events.create!(kind: 'purchase', size_chart: chart, order:, shopify_product_id: '111', size: 'M', recommended_size: 'M', quantity: 1,
+                   created_at: 1.day.ago)
+
+    get size_charts_path
+    assert_response :success
+    assert_includes response.body, 'Funil do provador'
+    assert_includes response.body, 'Vestido Poá'
+    assert_includes response.body, 'Deu certo com o tamanho?'
+    assert_includes response.body, 'sc-chart-data'
+    assert_select '.ss-kpi__value', text: '100%'
   end
 end

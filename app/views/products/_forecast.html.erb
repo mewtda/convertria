@@ -1,0 +1,175 @@
+<% if forecast.nil? %>
+  <div class="crm-card ss-empty">Selecione uma loja para ver a previsão de estoque.</div>
+<% else %>
+  <%
+    statuses = Inventory::StockForecast::STATUSES
+    brl = ->(v) { number_to_currency(v || 0, unit: 'R$', separator: ',', delimiter: '.', precision: 2) }
+    brl_short = ->(v) { v.to_f.abs >= 1000 ? "R$ #{number_with_precision(v / 1000.0, precision: 1, separator: ',')} mil" : brl.call(v) }
+    count = ->(v) { number_with_delimiter(v.to_i, delimiter: '.') }
+    dec = ->(v) { number_with_precision(v, precision: 1, separator: ',', strip_insignificant_zeros: true) }
+    days = lambda do |v|
+      next '—' if v.nil?
+      next 'sem venda' unless v.finite?
+      v >= 365 ? '+1 ano' : "#{v.floor} dias"
+    end
+    status_filter = params[:situacao].presence_in(statuses.keys)
+    term = params[:q].to_s.strip.downcase
+    groups = forecast.groups
+    groups = groups.select { |g| g.variants.any? { |v| v.status == status_filter } } if status_filter
+    groups = groups.select { |g| g.name.to_s.downcase.include?(term) || g.variants.any? { |v| v.product.sku.to_s.downcase.include?(term) } } if term.present?
+    base = { aba: 'previsao', cobertura: forecast.cover, reposicao: forecast.lead }
+    summary = forecast.summary
+  %>
+
+  <div class="crm-card ss-card sf-settings">
+    <%= form_with url: products_path, method: :get, class: 'sf-form', data: { turbo: false } do %>
+      <%= hidden_field_tag :aba, 'previsao' %>
+      <label class="sf-field"><span>Prazo de reposição</span>
+        <span class="sf-input"><%= number_field_tag :reposicao, forecast.lead, min: 0, max: 180, class: 'crm-input' %> dias</span></label>
+      <label class="sf-field"><span>Comprar estoque para</span>
+        <%= select_tag :cobertura, options_for_select(Inventory::StockForecast::COVER_OPTIONS.map { |d| ["#{d} dias", d] }, forecast.cover), class: 'crm-input' %></label>
+      <label class="sf-field"><span>Buscar</span><%= search_field_tag :q, params[:q], placeholder: 'Produto ou SKU', class: 'crm-input' %></label>
+      <%= hidden_field_tag :situacao, status_filter if status_filter %>
+      <button type="submit" class="crm-btn crm-btn--primary">Calcular</button>
+    <% end %>
+    <div class="sf-sync">
+      <span><i class="fa-solid fa-warehouse"></i> Estoque da Shopify
+        <%= forecast.synced_at ? "atualizado #{l(forecast.synced_at.in_time_zone('America/Sao_Paulo'), format: '%d/%m às %H:%M')}" : 'ainda não sincronizado' %></span>
+      <%= button_to sync_inventory_products_path, method: :post, class: 'crm-btn crm-btn--secondary', form: { data: { turbo: false } } do %>
+        <i class="fa-solid fa-rotate"></i> Atualizar estoque
+      <% end %>
+      <%= link_to forecast_xlsx_products_path(cobertura: forecast.cover, reposicao: forecast.lead), class: 'crm-btn crm-btn--secondary' do %>
+        <i class="fa-solid fa-file-excel"></i> Lista de compra
+      <% end %>
+    </div>
+  </div>
+
+  <% unless forecast.stock_known? %>
+    <div class="crm-card ss-empty">
+      O estoque das variações ainda não veio da Shopify. Clique em <strong>Atualizar estoque</strong> e recarregue a página em alguns minutos;
+      depois ele é atualizado todo dia de madrugada.
+    </div>
+  <% else %>
+    <div class="ss-kpis">
+      <div class="ss-kpi ss-kpi--main">
+        <div class="ss-kpi__label">Peças a comprar</div>
+        <div class="ss-kpi__value"><%= count.call(forecast.units_to_buy) %></div>
+        <span class="ss-kpi__change ss-kpi__change--neutral">para <%= forecast.lead %> dias de reposição + <%= forecast.cover %> de venda</span>
+      </div>
+      <div class="ss-kpi">
+        <div class="ss-kpi__label">Investimento estimado</div>
+        <div class="ss-kpi__value"><%= brl_short.call(forecast.investment) %></div>
+        <span class="ss-kpi__change ss-kpi__change--neutral">pelo custo cadastrado na Shopify</span>
+      </div>
+      <div class="ss-kpi">
+        <div class="ss-kpi__label">Venda prevista</div>
+        <div class="ss-kpi__value"><%= count.call(forecast.demand) %> <small class="pa-kpi-unit">peças</small></div>
+        <span class="ss-kpi__change ss-kpi__change--<%= forecast.season > 1.05 ? 'up' : forecast.season < 0.95 ? 'down' : 'neutral' %>">
+          em <%= forecast.horizon %> dias · sazonalidade ×<%= dec.call(forecast.season) %></span>
+      </div>
+      <% %w[ruptura comprar atencao parado].each do |status| %>
+        <%= link_to products_path(base.merge(situacao: status_filter == status ? nil : status)), class: "ss-kpi pa-kpi-link #{'is-selected' if status_filter == status}" do %>
+          <div class="ss-kpi__label"><span class="sf-dot sf-dot--<%= status %>"></span> <%= statuses[status][:label] %></div>
+          <div class="ss-kpi__value"><%= count.call(summary[status]) %> <small class="pa-kpi-unit">variações</small></div>
+          <span class="ss-kpi__change ss-kpi__change--neutral">
+            <%= status == 'parado' ? "#{brl_short.call(forecast.idle_value)} parados (com excesso)" : statuses[status][:hint].downcase %></span>
+        <% end %>
+      <% end %>
+    </div>
+
+    <div class="ss-grid">
+      <div class="crm-card ss-card">
+        <div class="ss-card__title">Vendas por semana e previsão</div>
+        <p class="ss-card__hint">Peças vendidas nas últimas 26 semanas (linha cheia) e o ritmo previsto para as próximas (tracejada), já com a sazonalidade.</p>
+        <div id="sf-weekly-chart"></div>
+      </div>
+      <div class="crm-card ss-card">
+        <div class="ss-card__title">Situação do estoque</div>
+        <div id="sf-status-chart"></div>
+        <dl class="ss-result">
+          <% statuses.each do |key, info| %>
+            <%= link_to products_path(base.merge(situacao: key)), class: 'pa-curve-row' do %>
+              <dt><span class="sf-dot sf-dot--<%= key %>"></span> <%= info[:label] %> <small class="crr-sub"><%= info[:hint] %></small></dt>
+              <dd><%= count.call(summary[key]) %> <i class="fa-solid fa-chevron-right"></i></dd>
+            <% end %>
+          <% end %>
+        </dl>
+      </div>
+    </div>
+
+    <div class="crm-card ss-card pa-table-card">
+      <div class="sf-table-head">
+        <div>
+          <div class="ss-card__title">Produtos <%= "· #{statuses[status_filter][:label]}" if status_filter %></div>
+          <p class="ss-card__hint">Os mais urgentes primeiro. Clique no produto para ver cada cor/tamanho.
+            <% if status_filter %><%= link_to 'Ver todos', products_path(base) %><% end %></p>
+        </div>
+      </div>
+      <% if groups.empty? %>
+        <p class="ss-empty">Nenhum produto nessa situação.</p>
+      <% else %>
+        <div class="sf-table">
+          <div class="sf-row sf-row--head">
+            <span>Produto</span><span class="text-right">Estoque</span><span class="text-right">Vendas 12 sem.</span>
+            <span class="text-right">Ritmo / sem.</span><span class="text-right">Dura</span><span class="text-right">Comprar</span>
+            <span class="text-right">Investimento</span><span>Situação</span>
+          </div>
+          <% groups.first(200).each do |group| %>
+            <details class="sf-group">
+              <summary class="sf-row">
+                <span class="pa-table__name">
+                  <% if group.image_url.present? %><img src="<%= group.image_url %>" alt="" class="sf-thumb" loading="lazy"><% end %>
+                  <span><%= group.name %>
+                    <small class="crr-sub"><% if group.curve %><span class="pa-curve pa-curve--<%= group.curve.downcase %>"><%= group.curve %></span><% end %>
+                      <%= pluralize(group.variants.size, 'variação', plural: 'variações') %></small></span>
+                </span>
+                <span class="text-right"><%= count.call(group.stock) %></span>
+                <span class="text-right"><%= count.call(group.sold_12w) %></span>
+                <span class="text-right"><%= dec.call(group.weekly) %></span>
+                <span class="text-right"><%= days.call(group.cover_days) %></span>
+                <span class="text-right"><strong><%= group.suggest.positive? ? count.call(group.suggest) : '—' %></strong></span>
+                <span class="text-right"><%= group.suggest.positive? ? (group.missing_cost? ? "#{brl_short.call(group.investment)}*" : brl_short.call(group.investment)) : '—' %></span>
+                <span><span class="sf-badge sf-badge--<%= group.status %>"><%= statuses[group.status][:label] %></span></span>
+              </summary>
+              <% group.variants.each do |v| %>
+                <div class="sf-row sf-row--variant">
+                  <span><%= v.name %> <small class="crr-sub"><%= v.product.sku %>
+                    <% if v.trend && v.sold_12w >= 3 %> · <%= v.trend.positive? ? '↑' : '↓' %> <%= v.trend.abs.round %>% no último mês<% end %></small></span>
+                  <span class="text-right <%= 'sc-warn' if v.stock.to_i <= 0 %>"><%= count.call(v.stock) %></span>
+                  <span class="text-right"><%= count.call(v.sold_12w) %></span>
+                  <span class="text-right"><%= dec.call(v.weekly) %></span>
+                  <span class="text-right"><%= days.call(v.cover_days) %><% if (date = v.runs_out_on) && v.cover_days < 365 %><small class="crr-sub">até <%= l(date, format: '%d/%m') %></small><% end %></span>
+                  <span class="text-right"><strong><%= v.suggest.positive? ? count.call(v.suggest) : '—' %></strong>
+                    <% if v.suggest.positive? %><small class="crr-sub" title="Venda prevista + estoque de segurança − estoque atual"><%= dec.call(v.demand) %> + <%= dec.call(v.safety) %> − <%= [v.stock.to_i, 0].max %></small><% end %></span>
+                  <span class="text-right"><%= v.suggest.positive? ? (v.cost ? brl.call(v.investment) : 'sem custo') : '—' %></span>
+                  <span><span class="sf-badge sf-badge--<%= v.status %>"><%= statuses[v.status][:label] %></span></span>
+                </div>
+              <% end %>
+            </details>
+          <% end %>
+        </div>
+        <% if groups.size > 200 %><p class="ss-card__hint">Mostrando 200 de <%= count.call(groups.size) %> produtos. Use a busca ou o filtro de situação.</p><% end %>
+      <% end %>
+    </div>
+
+    <details class="crm-card ss-card sf-method">
+      <summary class="ss-card__title">Como a previsão é calculada</summary>
+      <ol>
+        <li><strong>Ritmo de venda</strong> de cada cor/tamanho: média ponderada das vendas das últimas 26 semanas (as recentes pesam mais),
+          das últimas 4 e das últimas 12. Produto com menos de 8 semanas usa a média desde a primeira venda.</li>
+        <li><strong>Sazonalidade</strong>: no ano passado, quanto a loja vendeu nas semanas equivalentes às próximas
+          <%= forecast.horizon %> em relação às 12 semanas antes delas (agora: ×<%= dec.call(forecast.season) %>; precisa de 60+ semanas de histórico).</li>
+        <li><strong>Venda prevista</strong> = ritmo × sazonalidade × (<%= forecast.lead %> dias de reposição + <%= forecast.cover %> dias de cobertura).</li>
+        <li><strong>Estoque de segurança</strong> pela variação das vendas semanais e pela curva ABC: produto A tem 95% de chance de não faltar,
+          B 90% e C 80%.</li>
+        <li><strong>Comprar</strong> = venda prevista + segurança − estoque atual. Produto sem estoque por muito tempo vende menos no histórico,
+          então a previsão dele pode ficar baixa: confira os produtos em ruptura.</li>
+      </ol>
+      <p class="ss-card__hint">* Algumas variações não têm custo na Shopify e ficam fora do investimento. Produtos arquivados, em rascunho ou sem
+        controle de estoque na Shopify não entram.</p>
+    </details>
+
+    <script type="application/json" id="sf-chart-data"><%= raw(forecast.chart.to_json.gsub('</', '<\\/')) %></script>
+    <%= javascript_include_tag 'page_analytics', defer: true %>
+  <% end %>
+<% end %>

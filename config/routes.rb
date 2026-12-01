@@ -35,6 +35,7 @@ Rails.application.routes.draw do
     get  'size_chart/config',    to: 'size_chart#show_config'
     post 'size_chart/open',      to: 'size_chart#open'
     post 'size_chart/recommend', to: 'size_chart#recommend'
+    post 'size_chart/select',    to: 'size_chart#pick'
     get  'back_in_stock/config', to: 'back_in_stock#show_config'
     post 'back_in_stock/alerts', to: 'back_in_stock#create_alert'
     get  'back_in_stock/descadastrar/:token', to: 'back_in_stock_unsubscribes#show', as: :back_in_stock_unsubscribe
@@ -210,6 +211,8 @@ Rails.application.routes.draw do
     resources :products, only: [:index] do
       collection do
         get :export_xlsx
+        get :forecast_xlsx, path: 'previsao-de-estoque.xlsx'
+        post :sync_inventory, path: 'atualizar-estoque'
       end
     end
 

@@ -56,4 +56,24 @@ class ProductsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, 'Nenhum produto vendido no período'
   end
+
+  test 'previsão de estoque: pede para sincronizar e depois mostra o que comprar' do
+    get products_path(aba: 'previsao')
+    assert_response :success
+    assert_includes response.body, 'ainda não veio da Shopify'
+
+    @product.update!(inventory_quantity: 0, inventory_tracked: true, product_status: 'active', option1: 'P', cost: 80)
+    get products_path(aba: 'previsao', cobertura: 60, reposicao: 10)
+    assert_response :success
+    assert_includes response.body, 'Vestido Poá'
+    assert_includes response.body, 'sf-badge--ruptura'
+    assert_includes response.body, 'sf-chart-data'
+
+    get products_path(aba: 'previsao', situacao: 'parado')
+    assert_includes response.body, 'Nenhum produto nessa situação'
+
+    get forecast_xlsx_products_path(cobertura: 60, reposicao: 10)
+    assert_response :success
+    assert_equal 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', response.media_type
+  end
 end

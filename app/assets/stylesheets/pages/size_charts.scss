@@ -7,3 +7,13 @@
 .sc-grid th, .sc-grid td { padding: 6px; }
 .sc-grid .crm-input { min-width: 84px; height: 36px; }
 .sc-grid [hidden] { display: none; }
+
+// Relatório do provador.
+.sc-funnel-row dt { flex: 1; min-width: 0; }
+.sc-funnel-row dd { white-space: nowrap; }
+.sc-thumb { width: 36px; height: 36px; border-radius: 6px; object-fit: cover; flex: none; background: var(--hover); }
+.sc-warn { color: #b45309; font-weight: 600; }
+.sc-insight { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--primary-tint); font-size: 13px; color: var(--fg); line-height: 1.5; }
+.sc-insight i { color: var(--primary); margin-right: 4px; }
+.scr .pa-tabs { margin-bottom: 4px; }
+.scr .ss-kpis, .scr .ss-grid, .scr .po-grid-3, .scr .pa-table-card { margin-bottom: 16px; }

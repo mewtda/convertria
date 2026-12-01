@@ -9,11 +9,13 @@
   </div>
 
   <%= render 'shared/page_tabs', current: @tab,
-             tabs: [['dashboard', 'Dashboard', 'fa-chart-pie'], ['produtos', 'Produtos', 'fa-box']],
+             tabs: [['dashboard', 'Dashboard', 'fa-chart-pie'], ['produtos', 'Produtos', 'fa-box'], ['previsao', 'Previsão de estoque', 'fa-boxes-stacked']],
              path: ->(key) { products_path(aba: key) } %>
 
   <% if @tab == 'dashboard' %>
     <%= render 'dashboard', abc: @abc %>
+  <% elsif @tab == 'previsao' %>
+    <%= render 'forecast', forecast: @forecast %>
   <% else %>
     <%= render 'list' %>
   <% end %>
