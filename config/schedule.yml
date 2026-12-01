@@ -43,3 +43,10 @@ whatsapp_template_sync:
   cron: "*/10 * * * *"
   class: "Whatsapp::TemplateSyncJob"
   queue: default
+
+# Cobrança da Fatura no Asaas do mês que fechou. Roda todo dia: é idempotente (uma por cliente e mês),
+# pega quem ganhou CPF/CNPJ depois e tenta de novo as que falharam.
+billing_monthly_charges:
+  cron: "0 9 * * * America/Sao_Paulo"
+  class: "Billing::MonthlyChargesJob"
+  queue: default
