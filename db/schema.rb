@@ -10,8 +10,11 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_11_27_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_11_30_200100) do
+  create_schema "_heroku"
+
   # These are extensions that must be enabled in order to support this database
+  enable_extension "pg_stat_statements"
   enable_extension "plpgsql"
 
   create_table "abandoned_checkouts", force: :cascade do |t|
@@ -39,14 +42,21 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_27_120000) do
     t.string "slug"
     t.string "whatsapp_provider"
     t.string "skip_reason"
-    t.bigint "whatsapp_connection_id"
-    t.bigint "whatsapp_conversation_id"
+    t.string "whatsapp_message_id"
+    t.string "whatsapp_status"
+    t.datetime "whatsapp_status_at"
+    t.string "whatsapp_error"
+    t.string "customer_name"
+    t.bigint "whatsapp_template_id"
+    t.integer "link_clicks", default: 0, null: false
+    t.datetime "link_first_clicked_at"
+    t.datetime "link_last_clicked_at"
     t.index ["client_id", "shopify_checkout_id"], name: "index_abandoned_checkouts_on_client_and_shopify_id", unique: true
     t.index ["client_id"], name: "index_abandoned_checkouts_on_client_id"
     t.index ["customer_id"], name: "index_abandoned_checkouts_on_customer_id"
     t.index ["slug"], name: "index_abandoned_checkouts_on_slug", unique: true
-    t.index ["whatsapp_connection_id"], name: "index_abandoned_checkouts_on_whatsapp_connection_id"
-    t.index ["whatsapp_conversation_id"], name: "index_abandoned_checkouts_on_whatsapp_conversation_id"
+    t.index ["whatsapp_message_id"], name: "index_abandoned_checkouts_on_whatsapp_message_id"
+    t.index ["whatsapp_template_id"], name: "index_abandoned_checkouts_on_whatsapp_template_id"
   end
 
   create_table "active_storage_attachments", force: :cascade do |t|
@@ -167,7 +177,6 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_27_120000) do
     t.string "coupon_code"
     t.string "resend_coupon_code"
     t.string "slug"
-    t.datetime "evolution_started_at"
     t.string "test_phone"
     t.bigint "whatsapp_template_id"
     t.index ["client_id", "kind"], name: "index_automations_on_client_id_and_kind"
@@ -234,6 +243,122 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_27_120000) do
     t.index ["client_id"], name: "index_billing_charges_on_client_id"
   end
 
+  create_table "busca_frete_clients", force: :cascade do |t|
+    t.string "shop_domain", null: false
+    t.text "access_token"
+    t.string "scopes"
+    t.string "shop_name"
+    t.string "shop_email"
+    t.boolean "dev_store", default: false, null: false
+    t.string "status", default: "pending_plan", null: false
+    t.string "plan_key"
+    t.integer "quota_limit", default: 0, null: false
+    t.integer "quotes_used", default: 0, null: false
+    t.datetime "cycle_started_at"
+    t.datetime "cycle_ends_at"
+    t.string "subscription_gid"
+    t.string "pending_plan_key"
+    t.datetime "alert_80_sent_at"
+    t.datetime "alert_100_sent_at"
+    t.datetime "installed_at"
+    t.datetime "uninstalled_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.text "refresh_token"
+    t.datetime "access_token_expires_at"
+    t.datetime "refresh_token_expires_at"
+    t.index ["shop_domain"], name: "index_busca_frete_clients_on_shop_domain", unique: true
+    t.index ["status"], name: "index_busca_frete_clients_on_status"
+  end
+
+  create_table "busca_frete_custom_plans", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.integer "quota_limit", null: false
+    t.decimal "price_usd", precision: 10, scale: 2, null: false
+    t.bigint "created_by_user_id"
+    t.string "status", default: "offered", null: false
+    t.text "confirmation_url"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id"], name: "index_busca_frete_custom_plans_on_client_id"
+  end
+
+  create_table "busca_frete_provider_credentials", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.string "provider", null: false
+    t.boolean "enabled", default: false, null: false
+    t.string "environment", default: "production", null: false
+    t.text "credentials"
+    t.jsonb "known_services", default: [], null: false
+    t.datetime "last_test_at"
+    t.boolean "last_test_ok"
+    t.string "last_test_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id", "provider"], name: "idx_on_client_id_provider_d0292cf686", unique: true
+    t.index ["client_id"], name: "index_busca_frete_provider_credentials_on_client_id"
+  end
+
+  create_table "busca_frete_quote_attempt_providers", force: :cascade do |t|
+    t.bigint "quote_attempt_id", null: false
+    t.string "provider", null: false
+    t.boolean "ok", default: false, null: false
+    t.integer "http_status"
+    t.integer "duration_ms"
+    t.integer "services_count", default: 0, null: false
+    t.jsonb "raw_services", default: [], null: false
+    t.text "error_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["quote_attempt_id"], name: "index_busca_frete_quote_attempt_providers_on_quote_attempt_id"
+  end
+
+  create_table "busca_frete_quote_attempts", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.string "origin", null: false
+    t.string "destination_cep"
+    t.jsonb "items", default: [], null: false
+    t.decimal "invoice_value", precision: 12, scale: 2
+    t.string "outcome", null: false
+    t.boolean "counted", default: false, null: false
+    t.jsonb "options_returned", default: [], null: false
+    t.integer "options_count", default: 0, null: false
+    t.integer "duration_ms"
+    t.string "visitor_hash"
+    t.text "error_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id", "created_at"], name: "index_busca_frete_quote_attempts_on_client_id_and_created_at"
+    t.index ["client_id", "outcome"], name: "index_busca_frete_quote_attempts_on_client_id_and_outcome"
+  end
+
+  create_table "busca_frete_settings", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.string "origin_cep"
+    t.integer "extra_days", default: 0, null: false
+    t.decimal "extra_price_fixed", precision: 10, scale: 2, default: "0.0", null: false
+    t.decimal "extra_price_percent", precision: 6, scale: 2, default: "0.0", null: false
+    t.jsonb "hidden_services", default: [], null: false
+    t.jsonb "service_renames", default: {}, null: false
+    t.string "display_mode", default: "all", null: false
+    t.decimal "free_shipping_threshold", precision: 10, scale: 2
+    t.string "free_shipping_label", default: "Frete grátis", null: false
+    t.string "delivery_format", default: "days", null: false
+    t.boolean "include_cart_on_product", default: false, null: false
+    t.decimal "default_weight_kg", precision: 8, scale: 3, default: "0.3", null: false
+    t.decimal "default_length_cm", precision: 8, scale: 1, default: "16.0", null: false
+    t.decimal "default_width_cm", precision: 8, scale: 1, default: "11.0", null: false
+    t.decimal "default_height_cm", precision: 8, scale: 1, default: "2.0", null: false
+    t.string "drawer_title", default: "Calcular frete", null: false
+    t.string "drawer_button_text", default: "Calcular", null: false
+    t.string "drawer_primary_color", default: "#1A7FE0", null: false
+    t.string "drawer_text_color", default: "#FFFFFF", null: false
+    t.integer "drawer_border_radius", default: 8, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id"], name: "index_busca_frete_settings_on_client_id", unique: true
+  end
+
   create_table "campaign_messages", force: :cascade do |t|
     t.bigint "campaign_id", null: false
     t.string "channel", default: "email", null: false
@@ -274,6 +399,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_27_120000) do
     t.string "channel", default: "email", null: false
     t.string "phone"
     t.string "provider_message_id"
+    t.string "delivery_status"
+    t.datetime "delivery_status_at"
+    t.string "delivery_error"
     t.index ["campaign_id", "status"], name: "index_campaign_recipients_on_campaign_id_and_status"
     t.index ["campaign_id"], name: "index_campaign_recipients_on_campaign_id"
     t.index ["campaign_message_id", "email"], name: "index_campaign_recipients_unique_email", unique: true, where: "((channel)::text = 'email'::text)"
@@ -281,6 +409,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_27_120000) do
     t.index ["campaign_message_id", "status"], name: "index_campaign_recipients_on_campaign_message_id_and_status"
     t.index ["campaign_message_id"], name: "index_campaign_recipients_on_campaign_message_id"
     t.index ["customer_id"], name: "index_campaign_recipients_on_customer_id"
+    t.index ["provider_message_id"], name: "index_campaign_recipients_on_provider_message_id"
   end
 
   create_table "campaign_segments", force: :cascade do |t|
@@ -360,11 +489,6 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_27_120000) do
     t.string "whatsapp_cloud_phone_number_id"
     t.string "whatsapp_cloud_business_account_id"
     t.text "whatsapp_cloud_access_token"
-    t.string "whatsapp_provider", default: "evolution", null: false
-    t.boolean "auto_reply_enabled", default: false, null: false
-    t.text "openai_api_key"
-    t.string "openai_model"
-    t.text "auto_reply_instructions"
     t.string "plan_name"
     t.decimal "plan_price", precision: 10, scale: 2
     t.integer "daily_whatsapp_limit"
@@ -376,6 +500,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_27_120000) do
     t.datetime "customers_synced_at"
     t.string "billing_email"
     t.string "billing_phone"
+    t.string "cart_link_domain"
+    t.datetime "inventory_synced_at"
+    t.index ["cart_link_domain"], name: "index_clients_on_cart_link_domain", unique: true
     t.index ["shopify_shop_url"], name: "index_clients_on_shopify_shop_url", unique: true
     t.index ["slug"], name: "index_clients_on_slug", unique: true
   end
@@ -741,6 +868,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_27_120000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.bigint "client_id"
+    t.integer "inventory_quantity"
+    t.boolean "inventory_tracked", default: true, null: false
+    t.string "product_status"
     t.index ["client_id", "shopify_variant_id"], name: "index_products_on_client_and_variant", unique: true
     t.index ["client_id"], name: "index_products_on_client_id"
     t.index ["shopify_inventory_item_id"], name: "index_products_on_shopify_inventory_item_id"
@@ -824,6 +954,51 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_27_120000) do
     t.index ["shopify_event_id"], name: "index_shopify_events_on_shopify_event_id"
   end
 
+  create_table "size_chart_events", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.bigint "size_chart_id"
+    t.string "kind", null: false
+    t.string "product_handle"
+    t.string "size"
+    t.jsonb "inputs", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.string "shopify_product_id"
+    t.string "recommended_size"
+    t.integer "quantity"
+    t.bigint "order_id"
+    t.index ["client_id", "kind", "created_at"], name: "index_size_chart_events_on_client_id_and_kind_and_created_at"
+    t.index ["client_id"], name: "index_size_chart_events_on_client_id"
+    t.index ["order_id", "shopify_product_id", "size"], name: "index_size_chart_events_on_order_product_size", unique: true, where: "(order_id IS NOT NULL)"
+    t.index ["size_chart_id"], name: "index_size_chart_events_on_size_chart_id"
+  end
+
+  create_table "size_chart_settings", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.string "public_token", null: false
+    t.boolean "active", default: false, null: false
+    t.string "link_text", default: "Descubra seu tamanho", null: false
+    t.string "accent_color", default: "#111111", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id"], name: "index_size_chart_settings_on_client_id", unique: true
+    t.index ["public_token"], name: "index_size_chart_settings_on_public_token", unique: true
+  end
+
+  create_table "size_charts", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.string "name", null: false
+    t.string "gender", default: "feminino", null: false
+    t.jsonb "measures", default: [], null: false
+    t.jsonb "rows", default: [], null: false
+    t.jsonb "product_types", default: [], null: false
+    t.jsonb "product_tags", default: [], null: false
+    t.jsonb "product_ids", default: [], null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id"], name: "index_size_charts_on_client_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "name"
     t.string "phone"
@@ -858,169 +1033,60 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_27_120000) do
     t.index ["utm_code"], name: "index_users_on_utm_code", unique: true
   end
 
-  create_table "whatsapp_automation_connections", force: :cascade do |t|
-    t.bigint "automation_id", null: false
-    t.bigint "connection_id", null: false
-    t.datetime "last_assigned_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["automation_id", "connection_id"], name: "idx_wa_automation_connection_unique", unique: true
-    t.index ["automation_id"], name: "index_whatsapp_automation_connections_on_automation_id"
-    t.index ["connection_id"], name: "index_whatsapp_automation_connections_on_connection_id"
-  end
-
-  create_table "whatsapp_connections", force: :cascade do |t|
-    t.bigint "client_id", null: false
-    t.string "name", null: false
-    t.string "provider", default: "evolution", null: false
-    t.string "instance_key", null: false
-    t.text "webhook_token", null: false
-    t.string "phone"
-    t.string "state", default: "disconnected", null: false
-    t.boolean "enabled", default: true, null: false
-    t.text "qr_data"
-    t.datetime "qr_expires_at"
-    t.datetime "provider_updated_at"
-    t.datetime "last_event_at"
-    t.datetime "last_synced_at"
-    t.datetime "sync_requested_at"
-    t.string "control_action"
-    t.integer "control_version", default: 0, null: false
-    t.string "error_code"
-    t.datetime "next_send_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["client_id"], name: "index_whatsapp_connections_on_client_id"
-    t.index ["instance_key"], name: "index_whatsapp_connections_on_instance_key", unique: true
-  end
-
-  create_table "whatsapp_contact_aliases", force: :cascade do |t|
-    t.bigint "connection_id", null: false
-    t.bigint "contact_id", null: false
-    t.string "jid", limit: 191, null: false
-    t.index ["connection_id", "jid"], name: "idx_wa_alias_unique", unique: true
-    t.index ["connection_id"], name: "index_whatsapp_contact_aliases_on_connection_id"
-    t.index ["contact_id"], name: "index_whatsapp_contact_aliases_on_contact_id"
-  end
-
-  create_table "whatsapp_contacts", force: :cascade do |t|
-    t.bigint "connection_id", null: false
-    t.bigint "customer_id"
-    t.string "provider_jid", limit: 191, null: false
-    t.string "phone"
-    t.string "name"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["connection_id", "provider_jid"], name: "idx_wa_contact_unique", unique: true
-    t.index ["connection_id"], name: "index_whatsapp_contacts_on_connection_id"
-    t.index ["customer_id"], name: "index_whatsapp_contacts_on_customer_id"
-    t.index ["phone"], name: "index_whatsapp_contacts_on_phone"
-  end
-
-  create_table "whatsapp_conversations", force: :cascade do |t|
-    t.bigint "connection_id", null: false
-    t.bigint "contact_id", null: false
-    t.string "state", default: "open", null: false
-    t.datetime "last_message_at"
-    t.string "last_message_preview"
-    t.boolean "auto_reply_paused", default: false, null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["connection_id", "contact_id"], name: "idx_wa_conversation_unique", unique: true
-    t.index ["connection_id", "last_message_at"], name: "idx_wa_inbox"
-    t.index ["connection_id"], name: "index_whatsapp_conversations_on_connection_id"
-    t.index ["contact_id"], name: "index_whatsapp_conversations_on_contact_id"
-  end
-
-  create_table "whatsapp_events", force: :cascade do |t|
-    t.bigint "connection_id", null: false
-    t.string "digest", limit: 64, null: false
-    t.string "kind", null: false
-    t.text "payload", null: false
-    t.datetime "occurred_at", null: false
-    t.datetime "processed_at"
-    t.integer "attempts", default: 0, null: false
-    t.string "error_code"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["connection_id", "digest"], name: "idx_wa_event_unique", unique: true
-    t.index ["connection_id"], name: "index_whatsapp_events_on_connection_id"
-    t.index ["processed_at", "attempts"], name: "idx_wa_pending_events"
-  end
-
-  create_table "whatsapp_media", force: :cascade do |t|
-    t.bigint "message_id", null: false
-    t.string "storage_key", null: false
-    t.string "service_name", null: false
-    t.string "filename", null: false
-    t.string "content_type", null: false
-    t.bigint "byte_size", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["message_id"], name: "index_whatsapp_media_on_message_id", unique: true
-    t.index ["storage_key"], name: "index_whatsapp_media_on_storage_key", unique: true
-  end
-
-  create_table "whatsapp_memberships", force: :cascade do |t|
-    t.bigint "connection_id", null: false
-    t.bigint "user_id", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["connection_id", "user_id"], name: "idx_wa_membership_unique", unique: true
-    t.index ["connection_id"], name: "index_whatsapp_memberships_on_connection_id"
-    t.index ["user_id"], name: "index_whatsapp_memberships_on_user_id"
-  end
-
-  create_table "whatsapp_messages", force: :cascade do |t|
-    t.bigint "connection_id", null: false
-    t.bigint "conversation_id", null: false
+  create_table "whatsapp_chat_messages", force: :cascade do |t|
+    t.bigint "whatsapp_chat_id", null: false
     t.bigint "user_id"
-    t.string "provider_id", limit: 191
-    t.string "client_nonce", limit: 64
     t.string "direction", null: false
     t.string "kind", default: "text", null: false
     t.text "body"
-    t.string "state", null: false
-    t.integer "receipt_rank", default: 0, null: false
-    t.boolean "historical", default: false, null: false
+    t.boolean "note", default: false, null: false
+    t.string "source"
+    t.string "source_label"
+    t.string "media_id"
+    t.string "media_mime"
+    t.string "media_filename"
+    t.string "wamid"
+    t.string "reply_to_wamid"
+    t.string "status"
+    t.string "error"
     t.datetime "sent_at", null: false
-    t.datetime "attempted_at"
-    t.string "error_code"
-    t.string "media_state"
-    t.integer "media_attempts", default: 0, null: false
-    t.datetime "media_retry_at"
-    t.jsonb "provider_key"
-    t.string "origin", default: "team", null: false
-    t.datetime "send_after"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["connection_id", "client_nonce"], name: "idx_wa_client_message", unique: true
-    t.index ["connection_id", "provider_id"], name: "idx_wa_provider_message", unique: true
-    t.index ["connection_id"], name: "index_whatsapp_messages_on_connection_id"
-    t.index ["conversation_id", "sent_at", "id"], name: "idx_wa_history"
-    t.index ["conversation_id"], name: "index_whatsapp_messages_on_conversation_id"
-    t.index ["media_state", "media_retry_at"], name: "idx_wa_pending_media"
-    t.index ["state", "attempted_at"], name: "idx_wa_pending_sends"
-    t.index ["user_id"], name: "index_whatsapp_messages_on_user_id"
+    t.index ["user_id"], name: "index_whatsapp_chat_messages_on_user_id"
+    t.index ["wamid"], name: "index_whatsapp_chat_messages_on_wamid", unique: true
+    t.index ["whatsapp_chat_id", "sent_at"], name: "index_whatsapp_chat_messages_on_whatsapp_chat_id_and_sent_at"
+    t.index ["whatsapp_chat_id"], name: "index_whatsapp_chat_messages_on_whatsapp_chat_id"
   end
 
-  create_table "whatsapp_reads", force: :cascade do |t|
-    t.bigint "conversation_id", null: false
-    t.bigint "user_id", null: false
-    t.bigint "last_message_id", default: 0, null: false
-    t.index ["conversation_id", "user_id"], name: "idx_wa_read_unique", unique: true
-    t.index ["conversation_id"], name: "index_whatsapp_reads_on_conversation_id"
-    t.index ["user_id"], name: "index_whatsapp_reads_on_user_id"
-  end
-
-  create_table "whatsapp_receipts", force: :cascade do |t|
-    t.bigint "connection_id", null: false
-    t.string "provider_id", limit: 191, null: false
-    t.integer "rank", default: 0, null: false
+  create_table "whatsapp_chats", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.bigint "customer_id"
+    t.bigint "assigned_user_id"
+    t.string "phone", null: false
+    t.string "contact_name"
+    t.string "status", default: "open", null: false
+    t.jsonb "tags", default: [], null: false
+    t.integer "unread_count", default: 0, null: false
+    t.string "last_message_preview"
+    t.datetime "last_message_at"
+    t.datetime "last_inbound_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["connection_id", "provider_id"], name: "idx_wa_receipt_unique", unique: true
-    t.index ["connection_id"], name: "index_whatsapp_receipts_on_connection_id"
+    t.index ["assigned_user_id"], name: "index_whatsapp_chats_on_assigned_user_id"
+    t.index ["client_id", "phone"], name: "index_whatsapp_chats_on_client_id_and_phone", unique: true
+    t.index ["client_id", "status", "last_message_at"], name: "idx_on_client_id_status_last_message_at_d9d875c4e2"
+    t.index ["client_id"], name: "index_whatsapp_chats_on_client_id"
+    t.index ["customer_id"], name: "index_whatsapp_chats_on_customer_id"
+  end
+
+  create_table "whatsapp_quick_replies", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.string "shortcut", null: false
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id", "shortcut"], name: "index_whatsapp_quick_replies_on_client_id_and_shortcut", unique: true
+    t.index ["client_id"], name: "index_whatsapp_quick_replies_on_client_id"
   end
 
   create_table "whatsapp_templates", force: :cascade do |t|
@@ -1048,6 +1114,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_27_120000) do
     t.integer "stats_read", default: 0, null: false
     t.integer "stats_clicked", default: 0, null: false
     t.datetime "stats_synced_at"
+    t.integer "url_button_index"
+    t.integer "copy_code_button_index"
     t.index ["client_id", "name"], name: "index_whatsapp_templates_on_client_id_and_name", unique: true
     t.index ["client_id", "status"], name: "index_whatsapp_templates_on_client_id_and_status"
     t.index ["client_id"], name: "index_whatsapp_templates_on_client_id"
@@ -1055,8 +1123,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_27_120000) do
 
   add_foreign_key "abandoned_checkouts", "clients"
   add_foreign_key "abandoned_checkouts", "customers"
-  add_foreign_key "abandoned_checkouts", "whatsapp_connections", on_delete: :nullify
-  add_foreign_key "abandoned_checkouts", "whatsapp_conversations", on_delete: :nullify
+  add_foreign_key "abandoned_checkouts", "whatsapp_templates", on_delete: :nullify
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "ad_cost_snapshots", "clients"
@@ -1070,6 +1137,11 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_27_120000) do
   add_foreign_key "back_in_stock_settings", "clients"
   add_foreign_key "back_in_stock_settings", "email_templates", on_delete: :nullify
   add_foreign_key "billing_charges", "clients"
+  add_foreign_key "busca_frete_custom_plans", "busca_frete_clients", column: "client_id", on_delete: :cascade
+  add_foreign_key "busca_frete_provider_credentials", "busca_frete_clients", column: "client_id", on_delete: :cascade
+  add_foreign_key "busca_frete_quote_attempt_providers", "busca_frete_quote_attempts", column: "quote_attempt_id", on_delete: :cascade
+  add_foreign_key "busca_frete_quote_attempts", "busca_frete_clients", column: "client_id", on_delete: :cascade
+  add_foreign_key "busca_frete_settings", "busca_frete_clients", column: "client_id", on_delete: :cascade
   add_foreign_key "campaign_messages", "campaigns", on_delete: :cascade
   add_foreign_key "campaign_messages", "email_templates", on_delete: :nullify
   add_foreign_key "campaign_messages", "whatsapp_templates", on_delete: :nullify
@@ -1119,25 +1191,18 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_27_120000) do
   add_foreign_key "segments", "clients"
   add_foreign_key "shopify_events", "clients"
   add_foreign_key "shopify_events", "integration_users"
+  add_foreign_key "size_chart_events", "clients"
+  add_foreign_key "size_chart_events", "orders", on_delete: :cascade
+  add_foreign_key "size_chart_events", "size_charts", on_delete: :nullify
+  add_foreign_key "size_chart_settings", "clients"
+  add_foreign_key "size_charts", "clients"
   add_foreign_key "users", "clients"
   add_foreign_key "users", "profiles"
-  add_foreign_key "whatsapp_automation_connections", "automations"
-  add_foreign_key "whatsapp_automation_connections", "whatsapp_connections", column: "connection_id"
-  add_foreign_key "whatsapp_connections", "clients"
-  add_foreign_key "whatsapp_contact_aliases", "whatsapp_connections", column: "connection_id"
-  add_foreign_key "whatsapp_contact_aliases", "whatsapp_contacts", column: "contact_id"
-  add_foreign_key "whatsapp_contacts", "whatsapp_connections", column: "connection_id"
-  add_foreign_key "whatsapp_conversations", "whatsapp_connections", column: "connection_id"
-  add_foreign_key "whatsapp_conversations", "whatsapp_contacts", column: "contact_id"
-  add_foreign_key "whatsapp_events", "whatsapp_connections", column: "connection_id"
-  add_foreign_key "whatsapp_media", "whatsapp_messages", column: "message_id"
-  add_foreign_key "whatsapp_memberships", "users"
-  add_foreign_key "whatsapp_memberships", "whatsapp_connections", column: "connection_id"
-  add_foreign_key "whatsapp_messages", "users"
-  add_foreign_key "whatsapp_messages", "whatsapp_connections", column: "connection_id"
-  add_foreign_key "whatsapp_messages", "whatsapp_conversations", column: "conversation_id"
-  add_foreign_key "whatsapp_reads", "users"
-  add_foreign_key "whatsapp_reads", "whatsapp_conversations", column: "conversation_id"
-  add_foreign_key "whatsapp_receipts", "whatsapp_connections", column: "connection_id"
+  add_foreign_key "whatsapp_chat_messages", "users", on_delete: :nullify
+  add_foreign_key "whatsapp_chat_messages", "whatsapp_chats", on_delete: :cascade
+  add_foreign_key "whatsapp_chats", "clients"
+  add_foreign_key "whatsapp_chats", "customers", on_delete: :nullify
+  add_foreign_key "whatsapp_chats", "users", column: "assigned_user_id", on_delete: :nullify
+  add_foreign_key "whatsapp_quick_replies", "clients"
   add_foreign_key "whatsapp_templates", "clients"
 end
