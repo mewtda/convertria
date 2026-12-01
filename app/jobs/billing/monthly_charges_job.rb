@@ -1,5 +1,5 @@
 module Billing
-  # Roda todo dia pelo Heroku Scheduler: para o mês que acabou de fechar, cria
+  # Roda todo dia às 9h (config/schedule.yml): para o mês que acabou de fechar, cria
   # no Asaas a cobrança da Fatura de cada cliente ativo que ainda não tem uma.
   # Cliente sem CPF/CNPJ ou com fatura zerada fica de fora.
   class MonthlyChargesJob < ApplicationJob

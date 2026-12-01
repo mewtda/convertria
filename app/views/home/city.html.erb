@@ -10,13 +10,12 @@
 
 <%
   whatsapp = "https://wa.me/5516991997608?text=#{CGI.escape(t('home.city.whatsapp_message'))}"
-  sua_html = safe_join(['Sua ', content_tag(:span, safe_join(%w[Loja Operação Marca].map { |word| content_tag(:span, word) }), class: 'rot')])
   channels = [
     { key: 'crm',    name: 'MeuCRM',      host: 'APP.MEWTDA.COM.BR', desk: 'landing/showcase-crm.jpg',    mob: 'landing/showcase-crm-mobile.jpg',
       login: 'https://www.mewtda.com.br/crm' },
     { key: 'trocas', name: 'Pode Trocar', host: 'PODETROCAR.COM.BR', desk: 'landing/showcase-trocas.jpg', mob: 'landing/showcase-trocas-mobile.jpg',
       login: HomeHelper::PODE_TROCAR_URL },
-    { key: 'new',    name: 'Sua Loja',    host: 'LOJA DO CLIENTE',   desk: 'landing/site-desktop.jpg',    mob: 'landing/showcase-new-mobile.jpg', html: sua_html },
+    { key: 'new',    name: 'Sua Loja',    host: 'LOJA DO CLIENTE',   desk: 'landing/site-desktop.jpg',    mob: 'landing/showcase-new-mobile.jpg' },
     { key: 'app',    name: 'App',         host: 'APP DA LOJA',       desk: 'landing/showcase-app.jpg',    mob: 'landing/showcase-app-mobile.jpg' },
     { key: 'ia',     name: t('home.city.ia_name'), host: 'MEWTDA IA', desk: 'landing/showcase-ia.jpg', mob: 'landing/showcase-ia-mobile.jpg' },
     # prints opcionais: enquanto não existirem, o palco mostra "em breve"
@@ -27,12 +26,12 @@
   ]
   open_index = 1
   pins = [
-    ['landing/meu-crm-logo.png',     64, 34],
-    ['landing/pode-trocar-logo.png', 84, 52],
-    ['landing/sua-loja-logo.png',    72, 70],
-    ['landing/app-logo.png',         90, 28],
-    [nil,                            58, 58],
-    [:rainbow,                       80, 62]
+    ['landing/meu-crm-logo.png',     72, 30],
+    ['landing/pode-trocar-logo.png', 86, 50],
+    ['landing/sua-loja-logo.png',    74, 72],
+    ['landing/app-logo.png',         90, 24],
+    [nil,                            64, 60],
+    [:rainbow,                       84, 68]
   ]
 %>
 
@@ -76,15 +75,11 @@
 
   <div class="wrap">
     <div class="hero-body">
-      <span class="kicker"><%= t('home.city.kicker') %></span>
-      <h1>
-        <span class="glitch" data-text="<%= t('home.city.headline_prefix') %>"><%= t('home.city.headline_prefix') %></span>
-        <span class="rot"><% t('home.city.hero_words').each do |word| %><span><%= word %></span><% end %></span><br>
-        <span class="stroke"><%= t('home.city.headline_2') %></span> <span class="hot"><%= t('home.city.headline_3') %></span>
-      </h1>
+      <h1><%= t('home.city.hero_title') %> <span class="hot"><%= t('home.city.hero_title_hot') %></span></h1>
       <p class="lead"><%= t('home.city.lead') %></p>
       <div class="actions">
         <a class="btn btn--solid" href="<%= whatsapp %>" target="_blank" rel="noopener"><%= t('home.city.cta') %></a>
+        <a class="btn btn--line" href="#canais"><%= t('home.city.secondary') %></a>
         <button type="button" class="sound" data-sound-toggle aria-pressed="false"
                 aria-label="<%= t('home.sound.remote_tip') %>" title="<%= t('home.sound.remote_tip') %>">
           <svg class="off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>
@@ -167,7 +162,7 @@
     <div class="wrap">
       <div class="ch-head">
         <div>
-          <span class="kicker"><span class="rec" aria-hidden="true"></span><%= t('home.city.clients_kicker') %></span>
+          <span class="kicker"><span class="dot" aria-hidden="true"></span><%= t('home.city.clients_kicker') %></span>
           <h2><%= t('home.city.clients_title_1') %><br><span class="hot"><%= t('home.city.clients_title_2_html') %></span></h2>
         </div>
         <p><%= t('home.city.clients_text') %></p>
