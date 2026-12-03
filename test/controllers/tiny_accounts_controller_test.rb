@@ -62,6 +62,26 @@ class TinyAccountsControllerTest < ActionDispatch::IntegrationTest
     assert_match 'Troque a empresa', flash[:alert]
   end
 
+  def connect_with(get)
+    post connect_client_tiny_account_path(@client, @account)
+    state = Rack::Utils.parse_query(URI(response.location).query)['state']
+    HTTParty.stub(:post, tokens) { HTTParty.stub(:get, get) { get tiny_callback_path(code: 'c', state:) } }
+    @account.reload
+  end
+
+  test 'acesso que demora a valer é tentado de novo' do
+    replies = [Response.new(401, nil), Response.new(200, { 'cpfCnpj' => '11222333000144' })]
+    connect_with(->(*) { replies.shift })
+    assert @account.connected?
+  end
+
+  test '401 persistente mostra o motivo e o que o Tiny libera, sem conectar' do
+    connect_with(->(url, **) { url.include?('/info') ? Response.new(401, { 'mensagem' => 'sem acesso' }) : Response.new(200, {}) })
+    assert_nil @account.refresh_token
+    assert_match 'HTTP 401: sem acesso', flash[:alert]
+    assert_match 'Ordens de compra: HTTP 200', flash[:alert]
+  end
+
   test 'callback com state inválido ou de outro usuário não conecta' do
     get tiny_callback_path(code: 'c', state: 'x')
     assert_redirected_to clients_path

@@ -3,7 +3,11 @@ module Tiny
   class Oauth
     BASE = 'https://accounts.tiny.com.br/realms/tiny/protocol/openid-connect'.freeze
     INFO_URL = 'https://api.tiny.com.br/public-api/v3/info'.freeze
+    ORDERS_URL = 'https://api.tiny.com.br/public-api/v3/ordem-compra?limit=1'.freeze
     EXPIRY_MARGIN = 5.minutes
+    # O acesso recém-emitido pode levar uns segundos para valer.
+    UNAUTHORIZED_RETRIES = 3
+    RETRY_WAIT = Rails.env.test? ? 0 : 2
 
     class Error < StandardError; end
     # O Tiny recusou a autorização: só reconectando pela tela.
@@ -65,12 +69,28 @@ module Tiny
     end
 
     def company_cnpj(token)
-      response = HTTParty.get(INFO_URL, timeout: 30, headers: { 'Authorization' => "Bearer #{token}" })
-      raise Error, "Não deu para conferir o CNPJ no Tiny (HTTP #{response.code})" unless response.success?
+      response = api_get(INFO_URL, token)
+      UNAUTHORIZED_RETRIES.times do
+        break unless response.code == 401
+
+        sleep RETRY_WAIT
+        response = api_get(INFO_URL, token)
+      end
+      raise Error, info_error(response, token) unless response.success?
 
       response.parsed_response['cpfCnpj'].to_s.gsub(/\D/, '')
     rescue SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError, HTTParty::Error, JSON::ParserError
       raise Error, 'O Tiny não respondeu à conferência do CNPJ'
+    end
+
+    def api_get(url, token) = HTTParty.get(url, timeout: 10, headers: { 'Authorization' => "Bearer #{token}", 'Accept' => 'application/json' })
+
+    # Diz se o Tiny recusa só os dados da empresa ou também as ordens de compra. Nunca leva o token.
+    def info_error(response, token)
+      data = response.parsed_response
+      reason = data.is_a?(Hash) ? data['mensagem'].to_s.truncate(150).presence : nil
+      orders = api_get(ORDERS_URL, token).code
+      "Não deu para conferir o CNPJ no Tiny (HTTP #{response.code}#{": #{reason}" if reason}). Ordens de compra: HTTP #{orders}."
     end
   end
 end
