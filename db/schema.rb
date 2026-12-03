@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_11_30_200100) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -179,6 +179,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_30_200100) do
     t.string "slug"
     t.string "test_phone"
     t.bigint "whatsapp_template_id"
+    t.string "test_email"
+    t.datetime "activated_at"
+    t.datetime "orders_checked_at"
     t.index ["client_id", "kind"], name: "index_automations_on_client_id_and_kind"
     t.index ["client_id"], name: "index_automations_on_client_id"
     t.index ["filters"], name: "index_automations_on_filters", using: :gin
@@ -636,6 +639,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_30_200100) do
     t.string "ses_message_id", null: false
     t.datetime "occurred_at", null: false
     t.datetime "created_at", null: false
+    t.bigint "order_confirmation_delivery_id"
     t.index "ses_message_id, event_type, occurred_at, COALESCE(link, ''::text)", name: "index_email_events_uniqueness", unique: true
     t.index ["back_in_stock_alert_id"], name: "index_email_events_on_back_in_stock_alert_id"
     t.index ["campaign_id", "event_type"], name: "index_email_events_on_campaign_id_and_event_type"
@@ -643,6 +647,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_30_200100) do
     t.index ["campaign_recipient_id"], name: "index_email_events_on_campaign_recipient_id"
     t.index ["client_id", "source", "event_type", "occurred_at"], name: "idx_on_client_id_source_event_type_occurred_at_7ae9f738a7"
     t.index ["client_id"], name: "index_email_events_on_client_id"
+    t.index ["order_confirmation_delivery_id"], name: "idx_email_events_order_confirmation"
   end
 
   create_table "email_suppressions", force: :cascade do |t|
@@ -768,6 +773,49 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_30_200100) do
     t.datetime "updated_at", null: false
     t.index ["client_id", "channel", "day"], name: "index_message_usages_on_client_id_and_channel_and_day", unique: true
     t.index ["client_id"], name: "index_message_usages_on_client_id"
+  end
+
+  create_table "order_confirmation_deliveries", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.bigint "order_confirmation_message_id"
+    t.string "channel", null: false
+    t.string "shopify_order_id", null: false
+    t.string "order_number", null: false
+    t.string "first_name"
+    t.string "email"
+    t.string "phone"
+    t.decimal "total_price", precision: 12, scale: 2
+    t.datetime "confirmed_at", null: false
+    t.datetime "scheduled_at", null: false
+    t.string "status", default: "pending", null: false
+    t.string "error_message"
+    t.string "subject_sent"
+    t.text "body_sent"
+    t.string "provider_message_id"
+    t.datetime "sent_at"
+    t.datetime "delivered_at"
+    t.datetime "read_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id", "confirmed_at"], name: "idx_order_confirmation_deliveries_client_date"
+    t.index ["client_id", "status", "scheduled_at"], name: "idx_order_confirmation_deliveries_due"
+    t.index ["client_id"], name: "index_order_confirmation_deliveries_on_client_id"
+    t.index ["order_confirmation_message_id", "shopify_order_id"], name: "idx_order_confirmation_deliveries_unique", unique: true
+    t.index ["order_confirmation_message_id"], name: "idx_order_confirmation_deliveries_message"
+    t.index ["provider_message_id"], name: "idx_order_confirmation_deliveries_provider"
+  end
+
+  create_table "order_confirmation_messages", force: :cascade do |t|
+    t.bigint "automation_id", null: false
+    t.bigint "whatsapp_template_id"
+    t.string "channel", default: "whatsapp", null: false
+    t.integer "delay_minutes", default: 0, null: false
+    t.string "subject"
+    t.text "body"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["automation_id"], name: "index_order_confirmation_messages_on_automation_id"
+    t.index ["whatsapp_template_id"], name: "index_order_confirmation_messages_on_whatsapp_template_id"
   end
 
   create_table "order_items", force: :cascade do |t|
@@ -1166,6 +1214,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_30_200100) do
   add_foreign_key "email_events", "campaign_recipients", on_delete: :cascade
   add_foreign_key "email_events", "campaigns", on_delete: :cascade
   add_foreign_key "email_events", "clients"
+  add_foreign_key "email_events", "order_confirmation_deliveries", on_delete: :nullify
   add_foreign_key "email_suppressions", "clients"
   add_foreign_key "email_suppressions", "email_templates", on_delete: :nullify
   add_foreign_key "email_templates", "clients"
@@ -1175,6 +1224,10 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_30_200100) do
   add_foreign_key "landing_pages", "clients"
   add_foreign_key "locations", "clients"
   add_foreign_key "message_usages", "clients"
+  add_foreign_key "order_confirmation_deliveries", "clients", on_delete: :cascade
+  add_foreign_key "order_confirmation_deliveries", "order_confirmation_messages", on_delete: :nullify
+  add_foreign_key "order_confirmation_messages", "automations", on_delete: :cascade
+  add_foreign_key "order_confirmation_messages", "whatsapp_templates", on_delete: :nullify
   add_foreign_key "order_items", "orders"
   add_foreign_key "order_items", "products"
   add_foreign_key "orders", "clients"

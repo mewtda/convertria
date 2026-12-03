@@ -30,6 +30,8 @@ module Whatsapp
 
         WhatsappChatMessage.find_by(wamid: status['id'])&.apply_status!(name, error:)
 
+        OrderConfirmationDelivery.find_by(provider_message_id: status['id'])&.apply_status!(name, at:, error:)
+
         recipient = CampaignRecipient.find_by(provider_message_id: status['id'])
         return unless recipient && advance?(recipient.delivery_status, name)
 

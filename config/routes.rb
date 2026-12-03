@@ -93,6 +93,13 @@ Rails.application.routes.draw do
     post  'automations/cart-recovery/data/:id/resend', to: 'automations#resend_cart_recovery',
                                                        as: :resend_cart_recovery_automation
 
+    get   'automations/order-confirmation', to: 'order_confirmations#edit', as: :edit_order_confirmation_automation
+    patch 'automations/order-confirmation', to: 'order_confirmations#update', as: :order_confirmation_automation
+    get   'automations/order-confirmation/export', to: 'order_confirmations#export',
+                                                   as: :export_order_confirmation_automation
+    post  'automations/order-confirmation/deliveries/:id/resend', to: 'order_confirmations#resend',
+                                                                  as: :resend_order_confirmation_automation
+
     resources :custom_automations, path: 'custom-automations', only: [:index, :new, :create, :show] do
       collection do
         post 'rotinas/:kind/rodar', action: :run_routine, as: :run_routine

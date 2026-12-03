@@ -19,7 +19,7 @@
       </div>
       <div class="campaigns-alert__content">
         <strong>API Oficial do WhatsApp não configurada!</strong>
-        <p>A recuperação de carrinho não envia nada enquanto a API Oficial não estiver configurada na loja.</p>
+        <p>A recuperação de carrinho e as notificações de pedido confirmado não saem enquanto a API Oficial não estiver configurada na loja.</p>
       </div>
     </div>
   <% end %>
@@ -109,6 +109,37 @@
           <%= @cart_recovery_automation.nil? ? 'Configurar' : 'Editar' %>
         <% end %>
         <%= link_to edit_cart_recovery_automation_path(tab: 'resultados'), class: 'crm-btn crm-btn--secondary automations-card__cta' do %>
+          Ver resultados
+        <% end %>
+      </div>
+    </div>
+
+    <div class="automations-card">
+      <div class="automations-card__icon">
+        <i class="fa-solid fa-circle-check"></i>
+      </div>
+      <div class="automations-card__body">
+        <div class="automations-card__title">Notificação de pedido confirmado</div>
+        <p class="automations-card__description">
+          Avisa no WhatsApp quando o pagamento do pedido é aprovado, com quantas notificações quiser, o tempo de
+          cada uma e relatório dos envios.
+        </p>
+        <div class="automations-card__tags">
+          <% if @order_confirmation_automation.nil? %>
+            <span class="crm-tag crm-tag--neutral">Não configurada</span>
+          <% elsif @order_confirmation_automation.active? %>
+            <span class="crm-tag crm-tag--success">Ativa</span>
+          <% else %>
+            <span class="crm-tag crm-tag--danger">Inativa</span>
+          <% end %>
+          <span class="crm-tag crm-tag--info"><%= @client.order_confirmation_deliveries.accepted.count %> enviadas</span>
+        </div>
+      </div>
+      <div class="automations-card__cta-row">
+        <%= link_to edit_order_confirmation_automation_path(tab: 'mensagens'), class: 'crm-btn crm-btn--primary automations-card__cta' do %>
+          <%= @order_confirmation_automation.nil? ? 'Configurar' : 'Editar' %>
+        <% end %>
+        <%= link_to edit_order_confirmation_automation_path(tab: 'resultados'), class: 'crm-btn crm-btn--secondary automations-card__cta' do %>
           Ver resultados
         <% end %>
       </div>

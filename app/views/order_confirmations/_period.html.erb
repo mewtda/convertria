@@ -1,0 +1,16 @@
+<%# locals: (tab:) %>
+<%= form_with url: edit_order_confirmation_automation_path, method: :get, class: 'crr-period', local: true, data: { turbo: false } do %>
+  <%= hidden_field_tag :tab, tab, id: nil %>
+  <% @filters.slice('status', 'q').each do |key, value| %><%= hidden_field_tag key, value, id: nil %><% end %>
+  <div class="crr-period__chips" role="group" aria-label="Período">
+    <% OrderConfirmations::Report::PERIODS.each do |days| %>
+      <button type="submit" name="period" value="<%= days %>" class="crr-chip <%= 'is-on' if @period == days %>"><%= days %> dias</button>
+    <% end %>
+  </div>
+  <div class="crr-period__range">
+    <label>De <%= date_field_tag :from, @report.from.to_date, id: nil, class: 'crm-input', max: Date.current %></label>
+    <label>até <%= date_field_tag :to, @report.to.to_date, id: nil, class: 'crm-input', max: Date.current %></label>
+    <button type="submit" class="crm-btn <%= @period == 'custom' ? 'crm-btn--primary' : 'crm-btn--secondary' %>">Aplicar datas</button>
+  </div>
+  <span class="crr-period__note">Pela data em que o pagamento foi aprovado</span>
+<% end %>

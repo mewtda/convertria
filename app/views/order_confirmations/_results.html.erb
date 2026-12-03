@@ -1,0 +1,109 @@
+<%
+  int = ->(value) { number_with_delimiter(value.to_i, delimiter: '.') }
+  pct = ->(part, whole) { whole.to_i.zero? ? '—' : "#{number_with_precision(part * 100.0 / whole, precision: 1, separator: ',')}%" }
+  summary = @report.summary
+  reasons = @report.failure_reasons
+%>
+<section class="scr-panel" data-panel="resultados" hidden>
+  <%= render 'order_confirmations/period', tab: 'resultados' %>
+
+  <div class="crr-kpis crr-kpis--main">
+    <div class="crr-kpi crr-kpi--accent"><span><i class="fa-solid fa-bag-shopping"></i> Pedidos na automação</span>
+      <strong><%= int.call(summary[:orders]) %></strong><small><%= int.call(summary[:total]) %> mensagens geradas</small></div>
+    <div class="crr-kpi"><span><i class="fa-solid fa-paper-plane"></i> Enviadas</span>
+      <strong><%= int.call(summary[:sent]) %></strong><small><%= pct.call(summary[:sent], summary[:total]) %> das geradas</small></div>
+    <div class="crr-kpi"><span><i class="fa-solid fa-check-double"></i> Entregues</span>
+      <strong><%= int.call(summary[:delivered]) %></strong><small><%= pct.call(summary[:delivered], summary[:sent]) %> das enviadas</small></div>
+    <div class="crr-kpi"><span><i class="fa-solid fa-envelope-open"></i> Lidas</span>
+      <strong><%= int.call(summary[:read]) %></strong><small><%= pct.call(summary[:read], summary[:sent]) %> das enviadas</small></div>
+  </div>
+  <div class="crr-kpis crr-kpis--small">
+    <div class="crr-kpi"><span>Agendadas</span><strong><%= int.call(summary[:pending]) %></strong></div>
+    <div class="crr-kpi"><span>Falhas e expiradas</span><strong><%= int.call(summary[:failed]) %></strong></div>
+    <div class="crr-kpi"><span>Canceladas</span><strong><%= int.call(summary[:cancelled]) %></strong></div>
+    <div class="crr-kpi"><span>Do pagamento ao envio</span>
+      <strong><%= summary[:median_minutes] ? "#{int.call(summary[:median_minutes])} min" : '—' %></strong><small>mediana</small></div>
+  </div>
+
+  <div class="scr-card crr-chart">
+    <h2 class="scr-card__title"><i class="fa-solid fa-chart-column"></i> Por dia</h2>
+    <div id="oc-daily-chart"></div>
+  </div>
+
+  <% messages = @automation.order_confirmation_messages.select(&:persisted?) %>
+  <% tables = [
+       ['Por notificação', @report.by_message(messages).map { |m, n| [m ? m.label : 'Notificações removidas', n] }]
+     ] %>
+  <% tables.each do |heading, rows| %>
+    <div class="scr-card">
+      <h2 class="scr-card__title"><%= heading %></h2>
+      <div class="crr-table-scroll">
+        <table class="crm-table">
+          <thead><tr><th><%= heading.delete_prefix('Por ').capitalize %></th><th>Geradas</th><th>Enviadas</th><th>Entregues</th><th>Lidas</th><th>Falhas</th></tr></thead>
+          <tbody>
+            <% rows.each do |label, n| %>
+              <tr><td><%= label %></td><td><%= int.call(n[:total]) %></td><td><%= int.call(n[:sent]) %></td>
+                <td><%= int.call(n[:delivered]) %> (<%= pct.call(n[:delivered], n[:sent]) %>)</td>
+                <td><%= int.call(n[:read]) %> (<%= pct.call(n[:read], n[:sent]) %>)</td><td><%= int.call(n[:failed]) %></td></tr>
+            <% end %>
+            <% if rows.empty? %><tr><td colspan="6" class="crr-empty">Nenhuma notificação salva.</td></tr><% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% end %>
+
+  <% if reasons.any? %>
+    <div class="scr-card">
+      <h2 class="scr-card__title"><i class="fa-solid fa-triangle-exclamation"></i> Motivos das falhas</h2>
+      <table class="crm-table"><tbody>
+        <% reasons.each do |reason, count| %><tr><td><%= reason.presence || 'Sem motivo informado' %></td><td><%= int.call(count) %></td></tr><% end %>
+      </tbody></table>
+    </div>
+  <% end %>
+</section>
+
+<section class="scr-panel" data-panel="envios" hidden>
+  <%= render 'order_confirmations/period', tab: 'envios' %>
+  <div class="scr-card">
+    <%= form_with url: edit_order_confirmation_automation_path, method: :get, class: 'crr-filters', local: true, data: { turbo: false } do %>
+      <%= hidden_field_tag :tab, 'envios', id: nil %>
+      <% @filters.slice('period', 'from', 'to').each do |key, value| %><%= hidden_field_tag key, value, id: nil %><% end %>
+      <div class="crr-search"><i class="fa-solid fa-magnifying-glass"></i>
+        <%= search_field_tag :q, params[:q], id: nil, class: 'crm-input', placeholder: 'Pedido, nome ou telefone' %></div>
+      <%= select_tag :status, options_for_select([['Todas as situações', '']] + OrderConfirmationDelivery::STATUSES.invert.to_a, params[:status]), id: nil, class: 'crm-input' %>
+      <button type="submit" class="crm-btn crm-btn--primary"><i class="fa-solid fa-filter"></i> Filtrar</button>
+      <%= link_to export_order_confirmation_automation_path(@filters.except('page')), class: 'crm-btn crm-btn--secondary', data: { turbo: false } do %>
+        <i class="fa-solid fa-file-excel"></i> Exportar planilha<% end %>
+    <% end %>
+    <p class="crr-count"><strong><%= int.call(@list.total_entries) %></strong> envios</p>
+    <div class="crr-table-scroll">
+      <table class="crm-table crr-table">
+        <thead><tr><th>Pedido</th><th>Cliente</th><th>Notificação</th><th>Situação</th><th class="text-center">Ações</th></tr></thead>
+        <tbody>
+          <% @list.each do |d| %>
+            <tr>
+              <td><strong><%= d.order_number %></strong>
+                <small class="crr-sub"><%= number_to_currency(d.total_price, unit: 'R$', separator: ',', delimiter: '.', format: '%u %n') %></small>
+                <small class="crr-sub">pago em <%= d.confirmed_at.strftime('%d/%m/%Y %H:%M') %></small></td>
+              <td><strong><%= d.first_name.presence || 'Sem nome' %></strong><small class="crr-sub"><%= d.contact.presence || '—' %></small></td>
+              <td><%= d.order_confirmation_message&.whatsapp_template&.label || d.channel_label %>
+                <small class="crr-sub"><%= d.sent_at ? "enviada em #{d.sent_at.strftime('%d/%m %H:%M')}" : "prevista para #{d.scheduled_at.strftime('%d/%m %H:%M')}" %></small>
+                <% if d.body_sent.present? %><details><summary>Ver texto</summary>
+                  <% if d.subject_sent.present? %><strong><%= d.subject_sent %></strong><% end %><%= simple_format(h(d.body_sent)) %></details><% end %></td>
+              <td><span class="crm-tag crm-tag--<%= { 'delivered' => 'info', 'read' => 'success', 'failed' => 'danger', 'expired' => 'warning' }.fetch(d.status, 'neutral') %>"><%= d.status_label %></span>
+                <% if d.read_at %><small class="crr-sub"><%= d.read_at.strftime('%d/%m %H:%M') %></small><% end %>
+                <% if d.error_message.present? %><small class="crr-sub crr-sub--error"><%= d.error_message %></small><% end %></td>
+              <td class="text-center"><% if d.resendable? %>
+                <%= button_to resend_order_confirmation_automation_path(d, @filters), class: 'crm-btn crm-btn--secondary crr-icon-btn', title: 'Tentar enviar de novo',
+                              form: { data: { turbo: false } }, data: { confirm: 'Enviar esta mensagem agora?', disable_with: '...' } do %><i class="fa-solid fa-paper-plane"></i><% end %>
+              <% end %></td>
+            </tr>
+          <% end %>
+          <% if @list.empty? %><tr><td colspan="5" class="crr-empty">Nenhum envio com esses filtros.</td></tr><% end %>
+        </tbody>
+      </table>
+    </div>
+    <%= will_paginate @list, list_classes: %w[pagination justify-content-center], inner_window: 1, params: { tab: 'envios' } %>
+  </div>
+</section>

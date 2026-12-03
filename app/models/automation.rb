@@ -6,20 +6,24 @@ class Automation < ApplicationRecord
   # Recuperação de carrinho pela API Oficial: a mensagem sai como o modelo aprovado escolhido aqui.
   belongs_to :whatsapp_template, optional: true
   has_many :automation_actions, dependent: :destroy
+  # Pedido confirmado: as mensagens (e-mail ou WhatsApp), cada uma com seus minutos após o pagamento.
+  has_many :order_confirmation_messages, -> { order(:delay_minutes, :id) }, dependent: :destroy, inverse_of: :automation
+  accepts_nested_attributes_for :order_confirmation_messages, allow_destroy: true
 
   enum kind: {
     cashback: 0,
     cashback_expiration: 1,
     marketing_notification: 2,
     shipping_tracking: 3,
-    cart_recovery: 4
+    cart_recovery: 4,
+    order_confirmation: 5
   }
 
   validates :name, presence: true
   validates :kind, presence: true
-  validates :message, presence: true, unless: :cart_recovery?
+  validates :message, presence: true, unless: -> { cart_recovery? || order_confirmation? }
   validates :days_after_purchase, presence: true, numericality: { greater_than: 0 }, unless: -> {
-    marketing_notification? || shipping_tracking? || cart_recovery?
+    marketing_notification? || shipping_tracking? || cart_recovery? || order_confirmation?
   }
   validates :max_sends, presence: true, numericality: { greater_than: 0 }, if: :shipping_tracking?
   validates :interval_days, presence: true, numericality: { greater_than: 0 }, if: :shipping_tracking?
@@ -28,15 +32,21 @@ class Automation < ApplicationRecord
   # já pronto, não gera nada via API.
   validates :coupon_code, presence: true, if: -> { cart_recovery? && include_coupon? }
   validates :start_date, presence: true
-  # A recuperação de carrinho pode ficar sem data final (roda até ser desligada).
-  validates :end_date, presence: true, unless: :cart_recovery?
+  # Recuperação de carrinho e pedido confirmado podem ficar sem data final (rodam até serem desligadas).
+  validates :end_date, presence: true, unless: :open_ended_allowed?
   validate :end_date_after_start_date
   validate :whatsapp_template_from_same_client
   validate :meta_template_when_active, if: -> { cart_recovery? && active? }
 
   # Caixa "Sem data final" do formulário: marcada, apaga a data final.
   attribute :no_end_date, :boolean, default: false
-  before_validation { self.end_date = nil if no_end_date && cart_recovery? }
+  before_validation { self.end_date = nil if no_end_date && open_ended_allowed? }
+
+  validates :test_email, format: { with: URI::MailTo::EMAIL_REGEXP, message: 'não parece um e-mail válido' }, allow_blank: true
+  validate :order_confirmation_needs_message, if: -> { order_confirmation? && active? }
+  # Só pedidos feitos depois da ativação recebem. Sair do modo teste conta como nova ativação, para não
+  # disparar para os pedidos feitos durante o teste.
+  before_save :stamp_activation, if: -> { order_confirmation? && active? }
 
   # Accessors para os filtros armazenados no campo jsonb :filters
   # Exemplo de estrutura:
@@ -54,6 +64,9 @@ class Automation < ApplicationRecord
   scope :running,  -> {
     active.where('start_date <= ?', Date.current).where('end_date IS NULL OR end_date >= ?', Date.current)
   }
+
+  def open_ended_allowed? = cart_recovery? || order_confirmation?
+  def test_mode? = test_phone.present? || test_email.present?
 
   def running?
     active? && start_date <= Date.current && (end_date.nil? || end_date >= Date.current)
@@ -74,12 +87,13 @@ class Automation < ApplicationRecord
     when 'marketing_notification' then 'Notificação de Marketing'
     when 'shipping_tracking'      then 'Rastreio de Pedido'
     when 'cart_recovery'          then 'Recuperação de Carrinho'
+    when 'order_confirmation'     then 'Pedido Confirmado'
     else kind
     end
   end
 
   def days_after_purchase_label
-    return nil if marketing_notification? || shipping_tracking? || cart_recovery?
+    return nil if marketing_notification? || shipping_tracking? || cart_recovery? || order_confirmation?
 
     cashback_expiration? ? 'dias antes da expiração' : 'dias após a compra'
   end
@@ -103,6 +117,17 @@ class Automation < ApplicationRecord
   end
 
   private
+
+  def order_confirmation_needs_message
+    return if order_confirmation_messages.reject(&:marked_for_destruction?).any?
+
+    errors.add(:base, 'Adicione pelo menos uma mensagem para ativar a automação')
+  end
+
+  def stamp_activation
+    self.activated_at = Time.current if activated_at.nil? || will_save_change_to_active? ||
+                                        will_save_change_to_test_phone? || will_save_change_to_test_email?
+  end
 
   def end_date_after_start_date
     return if start_date.blank? || end_date.blank?
