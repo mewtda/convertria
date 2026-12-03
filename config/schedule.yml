@@ -26,7 +26,7 @@ cart_recovery_processing:
 
 # Notificação de pedido confirmado: busca os pagamentos aprovados e envia as mensagens no horário.
 order_confirmations_processing:
-  cron: "*/5 * * * *"
+  cron: "* * * * *"
   class: "OrderConfirmations::ProcessJob"
   queue: default
 

@@ -41,14 +41,15 @@ class OrderConfirmationMessage < ApplicationRecord
 
   private
 
-  # Desligada, a automação salva sem modelo, para deixar tudo pronto antes da aprovação da Meta.
+  # Sempre um modelo aprovado na Meta, mesmo com a automação desligada. Um modelo já salvo que a Meta pausou depois
+  # não impede de salvar (para dar para desligar); ativa, a automação confere todos os modelos.
   def template_must_be_usable
     if whatsapp_template.nil?
-      errors.add(:base, 'WhatsApp: escolha um modelo aprovado na Meta para ativar a automação') if automation&.active?
+      errors.add(:base, 'Escolha um modelo aprovado na Meta em cada notificação')
     elsif whatsapp_template.client_id != automation&.client_id
-      errors.add(:base, 'WhatsApp: o modelo não pertence a esta loja')
-    elsif automation.active? && !whatsapp_template.order_confirmation_ready?
-      errors.add(:base, "WhatsApp: o modelo \"#{whatsapp_template.label}\" não está aprovado ou usa recursos que esta automação não preenche")
+      errors.add(:base, 'O modelo não pertence a esta loja')
+    elsif will_save_change_to_whatsapp_template_id? && !whatsapp_template.order_confirmation_ready?
+      errors.add(:base, "O modelo \"#{whatsapp_template.label}\" não está aprovado na Meta ou usa recursos que esta automação não preenche")
     end
   end
 end
