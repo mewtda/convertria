@@ -18,11 +18,12 @@ module CustomAutomations
 
     def self.token(client, cnpj, env) = client.tiny_accounts.find_by(cnpj:)&.api_token.presence || ENV.fetch(env, nil)
 
-    def initialize(transfer, source: nil, target: nil, shopify: nil)
+    def initialize(transfer, source: nil, target: nil, orders: nil, shopify: nil)
       @transfer = transfer
       @client = transfer.client
       @source = source
       @target = target
+      @orders = orders
       @shopify = shopify
     end
 
@@ -38,7 +39,7 @@ module CustomAutomations
       @transfer.update!(status: "check_#{running}", error_message: e.message)
     rescue StandardError => e
       @transfer.update!(status: from, error_message: e.message.truncate(500))
-      raise unless [Error, TinyApi::Error].any? { |type| e.is_a?(type) }
+      raise unless [Error, TinyApi::Error, Tiny::PurchaseOrders::Error, Tiny::Oauth::Error].any? { |type| e.is_a?(type) }
     end
 
     def stock_snapshot
@@ -83,6 +84,7 @@ module CustomAutomations
     end
 
     def build_items
+      @transfer.update!(lines: order_lines) if @transfer.lines.empty?
       lines = @transfer.lines
       raise Error, 'A ordem não tem itens.' if lines.empty?
       raise Error, "A nota teria #{lines.size} itens; o limite é #{MAX_ITEMS}." if lines.size > MAX_ITEMS
@@ -92,6 +94,22 @@ module CustomAutomations
       raise Error, problems.uniq.join(' ').truncate(500) if problems.any?
 
       items
+    end
+
+    # Ordem lida pela API v3: as linhas vêm do Tiny na hora de gerar a nota.
+    def order_lines
+      order = orders.find(@transfer.tiny_order_id)
+      raise Error, 'A ordem de compra não está mais como Atendida no Tiny.' if order['situacao'].to_s != Tiny::PurchaseOrders::FULFILLED.to_s
+
+      Array(order['itens']).map do |line|
+        title = line.dig('produto', 'descricao').presence || line.dig('produto', 'sku')
+        id = line.dig('produto', 'id')
+        sku = id.present? ? source.product(id)['codigo'].to_s.strip : ''
+        raise Error, "#{title}: sem produto com SKU na 01." if sku.blank?
+        raise Error, "#{sku}: sem quantidade ou sem custo na ordem." unless line['quantidade'].to_d.positive? && line['preco'].to_d.positive?
+
+        { 'sku' => sku, 'quantity' => line['quantidade'].to_d.to_s('F'), 'unit_value' => line['preco'].to_d.round(4).to_s('F') }
+      end
     end
 
     def build_item(line, problems)
@@ -191,6 +209,15 @@ module CustomAutomations
     def source = @source ||= TinyApi.new(self.class.token(@client, SOURCE_CNPJ, 'FERNANDA_FARAH_TINY_MATRIZ_TOKEN'))
     def target = @target ||= TinyApi.new(self.class.token(@client, TARGET_CNPJ, 'FERNANDA_FARAH_TINY_ECOMMERCE_TOKEN'))
     def shopify = @shopify ||= Shopify::Client.new(@client)
+
+    def orders
+      @orders ||= begin
+        account = PurchaseTransferSync.source_account(@client)
+        raise Error, 'Conecte a conta 01 do Tiny no cadastro do cliente.' unless account&.connected?
+
+        Tiny::PurchaseOrders.new(account)
+      end
+    end
 
   end
 end

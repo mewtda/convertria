@@ -22,6 +22,7 @@ class CustomAutomations::PurchaseTransferTest < ActiveSupport::TestCase
     end
 
     def account_info = { 'cnpj_cpf' => @cnpj, 'razao_social' => 'FF', 'estado' => 'MG' }
+    def product(_id) = { 'codigo' => 'SKU1' }
     def find_product_by_code(_code) = missing ? nil : { 'codigo' => 'SKU1', 'nome' => 'Vestido', 'ncm' => '6204', 'unidade' => 'UN', 'origem' => '0', 'id' => '77' }
     def stock(_id) = { 'saldo' => 5, 'saldoReservado' => 0, 'depositos' => [{ 'deposito' => { 'nome' => 'Fullfillment Log+', 'saldo' => 5 } }] }
     def invoice_xml(_id) = xml
@@ -48,7 +49,7 @@ class CustomAutomations::PurchaseTransferTest < ActiveSupport::TestCase
   def service
     shopify = Object.new
     shopify.define_singleton_method(:query) { |_q| { 'productVariants' => { 'nodes' => [{ 'sku' => 'SKU1', 'inventoryQuantity' => 5 }] } } }
-    CustomAutomations::PurchaseTransfer.new(@transfer, source: @source, target: @target, shopify:)
+    CustomAutomations::PurchaseTransfer.new(@transfer, source: @source, target: @target, orders: @orders, shopify:)
   end
 
   def step(name)
@@ -115,6 +116,31 @@ class CustomAutomations::PurchaseTransferTest < ActiveSupport::TestCase
     step('import')
     assert_equal 'emitted', @transfer.status
     assert_empty @target.calls
+  end
+
+  def orders_with(list: [], found: nil)
+    Object.new.tap do |orders|
+      orders.define_singleton_method(:fulfilled) { |since:| list }
+      orders.define_singleton_method(:find) { |_id| found }
+    end
+  end
+
+  test 'ordem da API v3 busca as linhas no Tiny e só vale se ainda estiver atendida' do
+    @transfer.update!(lines: [])
+    @orders = orders_with(found: { 'situacao' => '0', 'itens' => [] })
+    step('create_note')
+    assert_match 'não está mais como Atendida', @transfer.error_message
+
+    @orders = orders_with(found: { 'situacao' => '1', 'itens' => [{ 'produto' => { 'id' => 3 }, 'quantidade' => 4.0, 'preco' => 50.5 }] })
+    step('create_note')
+    assert_equal ['created', 202], @transfer.values_at(:status, :note_total)
+  end
+
+  test 'lista só ordens atendidas a partir de 01/12/2026, sem repetir a informada à mão' do
+    list = [['5', '2026-12-01', 1], ['6', '2026-11-30', 1], ['7', '2026-12-03', 0], ['9', '2026-12-02', 1]]
+           .map { |id, data, s| { 'id' => "t#{id}", 'numero' => id, 'data' => data, 'situacao' => s } }
+    2.times { CustomAutomations::PurchaseTransferSync.new(@client, orders: orders_with(list:)).call }
+    assert_equal %w[1 t5], @client.tiny_transfers.pluck(:tiny_order_id).sort
   end
 
   test 'lê as linhas coladas e recusa número ambíguo' do

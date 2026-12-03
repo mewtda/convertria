@@ -1,5 +1,5 @@
-# Uma ordem de compra da 01, informada na tela (a API v2 não lê ordens), e a transferência dela para a 03
-# (CustomAutomations::PurchaseTransfer). `tiny_order_id` é o número da ordem: a mesma não entra duas vezes.
+# Uma ordem de compra da 01, lida pela API v3 (`tiny_order_id` é o id no Tiny) ou informada na tela (é o número dela), e a
+# transferência dela para a 03 (CustomAutomations::PurchaseTransfer).
 # Cada passo só começa por clique. `check_*`: o Tiny não respondeu e o passo pode ter sido feito; só continua depois que
 # alguém confere no Tiny, para nunca sair uma segunda nota ou um segundo lançamento de estoque.
 class TinyTransfer < ApplicationRecord
