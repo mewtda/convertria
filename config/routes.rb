@@ -23,6 +23,8 @@ Rails.application.routes.draw do
 
   # Botão da mensagem de recuperação de carrinho (API Oficial): leva ao checkout com o cupom aplicado.
   get 'carrinho/:slug', to: 'cart_recovery_links#show', as: :cart_recovery_link, constraints: { slug: /[a-z0-9]+/ }
+  # Botão "Quero saber das novidades" da mensagem de pedido confirmado.
+  get 'novidades/:slug', to: 'order_confirmation_links#show', as: :order_confirmation_link, constraints: { slug: /[a-z0-9]+/ }
 
   post 'webhooks/ses', to: 'webhooks/ses#create'
   # Webhook da API Oficial do WhatsApp: status das mensagens (entregue, lida, falhou).

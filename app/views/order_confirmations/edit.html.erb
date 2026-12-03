@@ -80,6 +80,9 @@
         <p class="scr-card__hint">Crie o modelo no Gerenciador do WhatsApp, na categoria Utilidade, e importe em
           <%= link_to 'Modelos de WhatsApp', whatsapp_templates_path %>. <code>{{1}}</code> vira o primeiro nome e
           <code>{{2}}</code> o número do pedido.</p>
+        <p class="scr-card__hint">Botão opcional "Quero saber das novidades": link dinâmico para
+          <code><%= @client.cart_link_base.delete_suffix('carrinho/') %>novidades/{{1}}</code>. Ele leva ao site e inscreve o e-mail de quem
+          tocou, se ainda não estiver inscrito.</p>
         <div class="oc-preview"><p><%= OrderConfirmationMessage.suggested_template(@client.name) %></p></div>
       </div>
       <div class="scr-stack" data-oc-list>

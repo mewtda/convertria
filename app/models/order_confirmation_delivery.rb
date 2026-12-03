@@ -8,10 +8,16 @@ class OrderConfirmationDelivery < ApplicationRecord
   # Passou disso do horário previsto, não envia mais: um "pedido confirmado" muito atrasado só confunde.
   MAX_LATENESS = 24.hours
 
+  # Inscrição de quem tocou em "Quero saber das novidades".
+  NEWSLETTER = { 'pending' => 'Inscrição pendente', 'subscribed' => 'Inscrita nas novidades', 'already' => 'Já era inscrita',
+                 'no_email' => 'Cliente sem e-mail' }.freeze
+
   belongs_to :client
   belongs_to :order_confirmation_message, optional: true
 
   validates :status, inclusion: { in: STATUSES.keys }
+
+  before_create { self.slug ||= SecureRandom.alphanumeric(16).downcase }
 
   scope :pending, -> { where(status: 'pending') }
   scope :due, -> { pending.where(scheduled_at: ..Time.current) }
@@ -23,6 +29,7 @@ class OrderConfirmationDelivery < ApplicationRecord
     where('order_number ILIKE :q OR first_name ILIKE :q OR email ILIKE :q OR phone ILIKE :q', q: like)
   }
 
+  def newsletter_label = NEWSLETTER[newsletter_status]
   def pending? = status == 'pending'
   def status_label = STATUSES.fetch(status, status)
   def channel_label = OrderConfirmationMessage::CHANNELS.fetch(channel, channel)
