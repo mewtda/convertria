@@ -71,11 +71,11 @@
           <span class="cform-tab__dot <%= google_configured ? 'cform-tab__dot--ok' : '' %>" title="<%= google_configured ? 'Configurado' : 'Pendente' %>"></span>
         </button>
         <% if show_tiny_tab %>
-          <% tiny_ok = client.tiny_accounts.any? %>
+          <% tiny_ok = client.tiny_accounts.any?(&:connected?) %>
           <button type="button" class="cform-tab" role="tab" data-tab="tiny" aria-selected="false">
             <span class="cform-logo cform-logo--geral"><i class="fa-solid fa-boxes-stacked"></i></span>
             <span>Tiny</span>
-            <span class="cform-tab__dot <%= tiny_ok ? 'cform-tab__dot--ok' : '' %>" title="<%= tiny_ok ? 'Configurado' : 'Pendente' %>"></span>
+            <span class="cform-tab__dot <%= tiny_ok ? 'cform-tab__dot--ok' : '' %>" title="<%= tiny_ok ? 'Conectado' : 'Pendente' %>"></span>
           </button>
         <% end %>
         <% if show_plan_tab %>

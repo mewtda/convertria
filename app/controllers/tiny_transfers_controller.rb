@@ -13,6 +13,7 @@ class TinyTransfersController < ApplicationController
                                           supplier: params[:supplier].to_s.strip.presence, lines: parsed.lines,
                                           order_total: parsed.lines.sum { |l| l['quantity'].to_d * l['unit_value'].to_d })
     errors = parsed.errors.first(5)
+    errors << 'Esta ordem já está na lista.' if number.present? && @client.tiny_transfers.exists?(order_number: number)
     errors += transfer.errors.map { |e| "#{{ tiny_order_id: 'Número da ordem', order_date: 'Data' }[e.attribute]} #{e.message}" } unless transfer.valid?
     return back(alert: errors.join(' ')) if errors.any?
 

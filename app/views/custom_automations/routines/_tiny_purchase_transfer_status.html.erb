@@ -6,7 +6,7 @@
                 'import' => 'Dar entrada desta nota na 03 e lançar o estoque no depósito padrão?',
                 'post_stock' => 'Lançar o estoque desta nota de entrada na 03?' } %>
 <div class="crm-card custom-automations-history">
-  <h2 class="custom-automations-history__title">Adicionar ordem de compra da 01</h2>
+  <h2 class="custom-automations-history__title">Adicionar ordem à mão (se ela não aparecer na lista)</h2>
   <%= form_with url: tiny_transfers_path, class: 'tiny-transfer__new' do %>
     <label>Número da ordem <input type="text" name="order_number" class="crm-input" required></label>
     <label>Data <input type="date" name="order_date" class="crm-input" required min="<%= CustomAutomations::PurchaseTransfer::START_DATE.iso8601 %>"></label>
@@ -19,7 +19,17 @@
     O estoque entra no <strong>depósito padrão</strong> da 03: deixe o Fullfillment Log+ como padrão no Tiny antes de dar entrada.</p>
 </div>
 <div class="crm-card custom-automations-history">
-  <h2 class="custom-automations-history__title">Ordens</h2>
+  <h2 class="custom-automations-history__title">Ordens (atendidas na 01 a partir de <%= CustomAutomations::PurchaseTransfer::START_DATE.strftime('%d/%m/%Y') %>)</h2>
+  <% account = CustomAutomations::PurchaseTransferSync.source_account(@client) %>
+  <% info = CustomAutomationSetting.find_by(client: @client, kind:)&.settings || {} %>
+  <p class="custom-automations-history__empty">
+    <% if account&.connected? %>
+      <% if info['refreshed_at'] %>Lista atualizada em <%= l(Time.zone.parse(info['refreshed_at']), format: '%d/%m/%Y %H:%M') %>.<% end %> <%= info['last_error'] %>
+    <% else %>
+      A conta 01 não está conectada à API v3, então as ordens não chegam sozinhas. <%= account&.connection_error %>
+      <% if current_user.admin? %><%= link_to 'Abrir a aba Tiny do cliente', edit_client_path(@client, anchor: 'tiny') %><% end %>
+    <% end %>
+  </p>
   <% if transfers.empty? %>
     <p class="custom-automations-history__empty">Nenhuma ordem adicionada ainda.</p>
   <% else %>

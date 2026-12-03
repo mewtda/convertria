@@ -47,7 +47,7 @@
               <%= button_to routine_on ? 'Desligar' : 'Ligar', toggle_routine_custom_automations_path(kind: @current_tab),
                             class: "crm-btn #{routine_on ? 'crm-btn--secondary' : 'crm-btn--primary'} automations-card__cta" %>
             <% end %>
-            <%= button_to 'Rodar agora', run_routine_custom_automations_path(kind: @current_tab),
+            <%= button_to routine[:run_label] || 'Rodar agora', run_routine_custom_automations_path(kind: @current_tab),
                           class: 'crm-btn crm-btn--secondary automations-card__cta' %>
           <% end %>
         </div>
