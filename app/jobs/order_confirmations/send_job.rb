@@ -55,7 +55,8 @@ module OrderConfirmations
       values = [delivery.first_name.presence || 'cliente', delivery.order_number]
       message_id = Whatsapp::Cloud::Api.new(client).send_template(
         to: delivery.phone, name: template.name, language: template.language,
-        body_params: values.first(template.body_variables.size)
+        body_params: values.first(template.body_variables.size),
+        url_button_param: (delivery.slug if template.newsletter_button?), url_button_index: template.url_button_index || 0
       )
       body = template.order_confirmation_preview(*values)
       sent!(delivery, provider_message_id: message_id, body_sent: body)

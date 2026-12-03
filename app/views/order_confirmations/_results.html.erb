@@ -20,6 +20,10 @@
   <div class="crr-kpis crr-kpis--small">
     <div class="crr-kpi"><span>Agendadas</span><strong><%= int.call(summary[:pending]) %></strong></div>
     <div class="crr-kpi"><span>Falhas e expiradas</span><strong><%= int.call(summary[:failed]) %></strong></div>
+    <div class="crr-kpi"><span>Tocaram no botão</span><strong><%= int.call(summary[:clicked]) %></strong>
+      <small><%= pct.call(summary[:clicked], summary[:sent]) %> das enviadas</small></div>
+    <div class="crr-kpi"><span>Novas inscritas nas novidades</span><strong><%= int.call(summary[:subscribed]) %></strong>
+      <% if summary[:newsletter_pending].to_i.positive? %><small><%= int.call(summary[:newsletter_pending]) %> pendentes na Shopify</small><% end %></div>
     <div class="crr-kpi"><span>Canceladas</span><strong><%= int.call(summary[:cancelled]) %></strong></div>
     <div class="crr-kpi"><span>Do pagamento ao envio</span>
       <strong><%= summary[:median_minutes] ? "#{int.call(summary[:median_minutes])} min" : '—' %></strong><small>mediana</small></div>
@@ -93,6 +97,8 @@
                   <% if d.subject_sent.present? %><strong><%= d.subject_sent %></strong><% end %><%= simple_format(h(d.body_sent)) %></details><% end %></td>
               <td><span class="crm-tag crm-tag--<%= { 'delivered' => 'info', 'read' => 'success', 'failed' => 'danger', 'expired' => 'warning' }.fetch(d.status, 'neutral') %>"><%= d.status_label %></span>
                 <% if d.read_at %><small class="crr-sub"><%= d.read_at.strftime('%d/%m %H:%M') %></small><% end %>
+                <% if d.newsletter_label %><small class="crr-sub" title="<%= d.newsletter_error %>"><i class="fa-solid fa-envelope-circle-check"></i> <%= d.newsletter_label %></small><% end %>
+                <% if d.newsletter_error.present? %><small class="crr-sub crr-sub--error"><%= d.newsletter_error %></small><% end %>
                 <% if d.error_message.present? %><small class="crr-sub crr-sub--error"><%= d.error_message %></small><% end %></td>
               <td class="text-center"><% if d.resendable? %>
                 <%= button_to resend_order_confirmation_automation_path(d, @filters), class: 'crm-btn crm-btn--secondary crr-icon-btn', title: 'Tentar enviar de novo',

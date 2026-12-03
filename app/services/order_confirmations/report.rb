@@ -4,6 +4,9 @@ module OrderConfirmations
     PERIODS = [7, 30, 90].freeze
     COUNTS = {
       total: 'COUNT(*)', sent: 'COUNT(sent_at)', delivered: 'COUNT(delivered_at)', read: 'COUNT(read_at)',
+      clicked: 'COUNT(clicked_at)',
+      subscribed: "COUNT(*) FILTER (WHERE newsletter_status = 'subscribed')",
+      newsletter_pending: "COUNT(*) FILTER (WHERE newsletter_status = 'pending')",
       pending: "COUNT(*) FILTER (WHERE status = 'pending')",
       failed: "COUNT(*) FILTER (WHERE status IN ('failed', 'expired'))",
       cancelled: "COUNT(*) FILTER (WHERE status = 'cancelled')"

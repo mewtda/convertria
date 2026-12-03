@@ -90,6 +90,15 @@ class OrderConfirmations::SendJobTest < ActiveJob::TestCase
     assert record.delivered_at
   end
 
+  test 'botão de novidades recebe o link próprio do envio' do
+    @template.update!(button_url: 'https://link.loja.com.br/novidades/{{1}}', url_button_index: 0)
+    record = delivery('whatsapp')
+    assert_equal record.slug, send_whatsapp(record).calls.sole[:url_button_param]
+
+    @template.update!(button_url: 'https://loja.com.br/outro/{{1}}')
+    assert_not @template.order_confirmation_ready?
+  end
+
   test 'Meta sem resposta mantém pendente; recusa marca falha' do
     record = delivery('whatsapp')
     send_whatsapp(record, FakeApi.new(Whatsapp::Cloud::Api::Error.new('Sem resposta')))

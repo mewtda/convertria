@@ -30,6 +30,12 @@ order_confirmations_processing:
   class: "OrderConfirmations::ProcessJob"
   queue: default
 
+# Inscrições nas novidades que a Shopify recusou (ex.: app sem permissão): tenta de novo.
+order_confirmations_subscribe:
+  cron: "20 * * * *"
+  class: "OrderConfirmations::SubscribeJob"
+  queue: default
+
 back_in_stock_restock_check:
   cron: "*/10 * * * *"
   class: "BackInStock::RestockCheckJob"

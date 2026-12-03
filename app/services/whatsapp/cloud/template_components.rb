@@ -6,6 +6,7 @@ module Whatsapp
     # botão que leva parâmetro, e o de link deixa de ser o primeiro quando o "Copiar código" vem antes.
     class TemplateComponents
       EXTRA_VARIABLES = 'Usa variáveis além de {{1}}; o painel só preenche o primeiro nome'.freeze
+      BUTTON_VARIABLE = 'Botão com variável; o painel ainda não preenche o link'.freeze
 
       def initialize(data)
         @data = data
@@ -52,7 +53,7 @@ module Whatsapp
 
         extra = variables(body['text']) - ['1']
         return EXTRA_VARIABLES if extra.any?
-        return 'Botão com variável; o painel ainda não preenche o link' if buttons.any? { |button| variables(button['url']).any? }
+        return BUTTON_VARIABLE if buttons.any? { |button| variables(button['url']).any? }
         return 'Botão Copiar código; só a recuperação de carrinho preenche o cupom' if buttons.any? { |button| button['type'] == 'COPY_CODE' }
 
         nil

@@ -30,12 +30,17 @@ class WhatsappTemplate < ApplicationRecord
   def body_variables = body.to_s.scan(/\{\{\s*(\w+)\s*\}\}/).flatten.uniq
 
   # Pedido confirmado preenche {{1}} (nome) e {{2}} (número do pedido): o modelo com {{2}}, que campanhas não
-  # enviam, vale aqui. Outros recursos sem suporte (mídia, cupom, link com variável) continuam de fora.
+  # enviam, vale aqui. O único link com variável que vale é o /novidades/. Outros recursos (mídia, cupom) continuam de fora.
   def order_confirmation_ready?
-    extra_only = unsupported_reason.blank? || unsupported_reason == Whatsapp::Cloud::TemplateComponents::EXTRA_VARIABLES
+    reasons = [Whatsapp::Cloud::TemplateComponents::EXTRA_VARIABLES]
+    reasons << Whatsapp::Cloud::TemplateComponents::BUTTON_VARIABLE if newsletter_button?
+    extra_only = unsupported_reason.blank? || reasons.include?(unsupported_reason)
     approved? && extra_only && (body_variables - %w[1 2]).empty? && copy_code_button_index.nil? &&
-      button_url.to_s.exclude?('{{')
+      (newsletter_button? || button_url.to_s.exclude?('{{'))
   end
+
+  # Botão de link para /novidades/{{1}} no painel (OrderConfirmationLinksController).
+  def newsletter_button? = button_url.to_s.end_with?("/novidades/#{VARIABLE}")
 
   def order_confirmation_preview(first_name, order_number)
     values = { '1' => first_name, '2' => order_number }

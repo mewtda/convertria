@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_03_120000) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -797,12 +797,19 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_02_120000) do
     t.datetime "read_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "slug"
+    t.integer "link_clicks", default: 0, null: false
+    t.datetime "clicked_at"
+    t.string "newsletter_status"
+    t.string "newsletter_error"
     t.index ["client_id", "confirmed_at"], name: "idx_order_confirmation_deliveries_client_date"
     t.index ["client_id", "status", "scheduled_at"], name: "idx_order_confirmation_deliveries_due"
     t.index ["client_id"], name: "index_order_confirmation_deliveries_on_client_id"
+    t.index ["newsletter_status"], name: "idx_order_confirmation_deliveries_newsletter"
     t.index ["order_confirmation_message_id", "shopify_order_id"], name: "idx_order_confirmation_deliveries_unique", unique: true
     t.index ["order_confirmation_message_id"], name: "idx_order_confirmation_deliveries_message"
     t.index ["provider_message_id"], name: "idx_order_confirmation_deliveries_provider"
+    t.index ["slug"], name: "idx_order_confirmation_deliveries_slug", unique: true
   end
 
   create_table "order_confirmation_messages", force: :cascade do |t|
