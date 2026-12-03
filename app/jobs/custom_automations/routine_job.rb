@@ -14,7 +14,7 @@ module CustomAutomations
     def perform(kind = nil, client_id = nil, force = false)
       return run(kind, Client.find(client_id), force) if kind && client_id
 
-      kinds = kind ? [kind.to_s] : Registry::ROUTINES.keys
+      kinds = kind ? [kind.to_s] : Registry::ROUTINES.select { |_, config| config[:service] }.keys
       Client.where(active: true).find_each do |client|
         next unless client.shopify_configured?
 
@@ -29,6 +29,7 @@ module CustomAutomations
     def run(kind, client, force)
       config = Registry.routine(kind)
       raise ArgumentError, "Rotina desconhecida: #{kind}" unless config
+      return if config[:service].nil?
       return unless client.active? && client.shopify_configured?
       return unless Registry.routines_for(client).key?(kind.to_s)
 

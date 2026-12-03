@@ -1,4 +1,5 @@
-# Uma ordem de compra atendida no Tiny da 01 e a transferência dela para a 03 (CustomAutomations::PurchaseTransfer).
+# Uma ordem de compra da 01, informada na tela (a API v2 não lê ordens), e a transferência dela para a 03
+# (CustomAutomations::PurchaseTransfer). `tiny_order_id` é o número da ordem: a mesma não entra duas vezes.
 # Cada passo só começa por clique. `check_*`: o Tiny não respondeu e o passo pode ter sido feito; só continua depois que
 # alguém confere no Tiny, para nunca sair uma segunda nota ou um segundo lançamento de estoque.
 class TinyTransfer < ApplicationRecord
@@ -17,7 +18,9 @@ class TinyTransfer < ApplicationRecord
   belongs_to :client
 
   validates :status, inclusion: { in: STATUSES.keys }
-  validates :tiny_order_id, uniqueness: { scope: :client_id }
+  validates :tiny_order_id, presence: { message: 'é obrigatório' }, uniqueness: { scope: :client_id, message: 'já está na lista' }
+  validates :order_date, comparison: { greater_than_or_equal_to: -> { CustomAutomations::PurchaseTransfer::START_DATE },
+                                       message: 'deve ser a partir de 01/12/2026' }
 
   scope :recent, -> { order(order_date: :desc, id: :desc) }
 

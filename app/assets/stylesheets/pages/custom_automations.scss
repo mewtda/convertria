@@ -146,3 +146,14 @@
 
 .tiny-transfer__error { color: #dc2626; }
 .tiny-transfer__resolve { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+
+.tiny-transfer__new {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 12px;
+
+  label { display: flex; flex-direction: column; gap: 4px; }
+  .tiny-transfer__lines { grid-column: 1 / -1; }
+}

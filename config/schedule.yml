@@ -68,9 +68,3 @@ billing_monthly_charges:
   cron: "0 9 * * * America/Sao_Paulo"
   class: "Billing::MonthlyChargesJob"
   queue: default
-
-# API v3 do Tiny: o refresh token dura 1 dia.
-tiny_refresh_tokens:
-  cron: "40 * * * *"
-  class: "Tiny::RefreshTokensJob"
-  queue: default

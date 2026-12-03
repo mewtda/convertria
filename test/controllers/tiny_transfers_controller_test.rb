@@ -17,7 +17,32 @@ class TinyTransfersControllerTest < ActionDispatch::IntegrationTest
                                    items: [{ 'sku' => 'A', 'quantity' => '2' }], stock_before: { 'A' => { 'shopify' => 1 } })
     get custom_automations_path(tab: 'tiny_purchase_transfer')
     assert_response :success
-    ['Gerar nota de transferência', 'Já foi feito', 'Reler estoque agora', 'Atualizar lista'].each { |text| assert_includes response.body, text }
+    ['Gerar nota de transferência', 'Já foi feito', 'Reler estoque agora', 'Adicionar à lista'].each { |text| assert_includes response.body, text }
+  end
+
+  def add(number: '950', date: '2026-12-02', lines: 'A1;2;10,50')
+    post tiny_transfers_path, params: { order_number: number, order_date: date, lines: }
+  end
+
+  test 'adiciona a ordem sem criar nota e recusa repetida, antiga ou com linha inválida' do
+    assert_no_enqueued_jobs(only: CustomAutomations::PurchaseTransferJob) { add }
+    transfer = @client.tiny_transfers.find_by!(order_number: '950')
+    assert_equal ['pending', 21], transfer.values_at(:status, :order_total)
+
+    assert_no_difference -> { TinyTransfer.count } do
+      add
+      add(number: '951', date: '2026-11-30')
+      add(number: '952', lines: 'A1;x;1')
+      add(number: '')
+    end
+    delete tiny_transfer_path(transfer)
+    assert_not TinyTransfer.exists?(transfer.id)
+  end
+
+  test 'não remove ordem que já começou' do
+    @transfer.update!(status: 'created', out_note_id: '1')
+    delete tiny_transfer_path(@transfer)
+    assert TinyTransfer.exists?(@transfer.id)
   end
 
   test 'dois cliques começam o passo uma vez só e passo fora de ordem é recusado' do

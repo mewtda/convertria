@@ -18,7 +18,7 @@ class CustomAutomationsController < ApplicationController
   # Rotinas automáticas já rodam pelo Scheduler; aqui só adianta a próxima.
   def run_routine
     kind = params[:kind].to_s
-    unless CustomAutomations::Registry.routines_for(@client).key?(kind)
+    unless CustomAutomations::Registry.routines_for(@client).dig(kind, :service)
       return redirect_to(custom_automations_path,
                          alert: 'Rotina indisponível para este cliente.')
     end

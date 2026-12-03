@@ -60,11 +60,8 @@ Rails.application.routes.draw do
     end
 
     resources :clients do
-      resources :tiny_accounts, except: %i[index show] do
-        post :connect, on: :member
-      end
+      resources :tiny_accounts, except: %i[index show]
     end
-    get 'tiny/callback', to: 'tiny_accounts#callback', as: :tiny_callback
 
     resources :automations, only: [] do
       resources :actions, controller: 'automation_actions', only: :index do
@@ -107,7 +104,7 @@ Rails.application.routes.draw do
     post  'automations/order-confirmation/deliveries/:id/resend', to: 'order_confirmations#resend',
                                                                   as: :resend_order_confirmation_automation
 
-    resources :tiny_transfers, path: 'custom-automations/transferencias', only: [] do
+    resources :tiny_transfers, path: 'custom-automations/transferencias', only: %i[create destroy] do
       member do
         post 'passo/:step', action: :run, as: :run
         post :ignore

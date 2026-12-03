@@ -22,8 +22,7 @@ class CustomAutomations::PurchaseTransferTest < ActiveSupport::TestCase
     end
 
     def account_info = { 'cnpj_cpf' => @cnpj, 'razao_social' => 'FF', 'estado' => 'MG' }
-    def product(_id) = { 'codigo' => 'SKU1', 'nome' => 'Vestido', 'ncm' => '6204', 'unidade' => 'UN', 'origem' => '0', 'tipoVariacao' => 'V' }
-    def find_product_by_code(_code) = missing ? nil : { 'id' => '77' }
+    def find_product_by_code(_code) = missing ? nil : { 'codigo' => 'SKU1', 'nome' => 'Vestido', 'ncm' => '6204', 'unidade' => 'UN', 'origem' => '0', 'id' => '77' }
     def stock(_id) = { 'saldo' => 5, 'saldoReservado' => 0, 'depositos' => [{ 'deposito' => { 'nome' => 'Fullfillment Log+', 'saldo' => 5 } }] }
     def invoice_xml(_id) = xml
     def create_invoice(payload) = hit(:create, payload) || { 'id' => '10', 'numero' => '55' }
@@ -34,11 +33,11 @@ class CustomAutomations::PurchaseTransferTest < ActiveSupport::TestCase
 
   setup do
     @client = Client.create!(name: 'FernandaFarah', email: "f-#{SecureRandom.hex(4)}@example.com")
-    @transfer = @client.tiny_transfers.create!(tiny_order_id: '1', order_number: '9', order_date: Date.new(2026, 12, 2))
+    @transfer = @client.tiny_transfers.create!(tiny_order_id: '1', order_number: '9', order_date: Date.new(2026, 12, 2),
+                                                lines: [{ 'sku' => 'SKU1', 'quantity' => '4.0', 'unit_value' => '50.5' }])
     @source = FakeTiny.new(SOURCE)
     @target = FakeTiny.new(TARGET)
     @source.xml = xml
-    @order = { 'situacao' => '1', 'itens' => [{ 'produto' => { 'id' => 3 }, 'quantidade' => 4.0, 'preco' => 50.5 }] }
   end
 
   def xml(status: '100', dest: TARGET)
@@ -47,12 +46,9 @@ class CustomAutomations::PurchaseTransferTest < ActiveSupport::TestCase
   end
 
   def service
-    order = @order
-    orders = Object.new
-    orders.define_singleton_method(:find) { |_id| order }
     shopify = Object.new
     shopify.define_singleton_method(:query) { |_q| { 'productVariants' => { 'nodes' => [{ 'sku' => 'SKU1', 'inventoryQuantity' => 5 }] } } }
-    CustomAutomations::PurchaseTransfer.new(@transfer, source: @source, target: @target, orders:, shopify:)
+    CustomAutomations::PurchaseTransfer.new(@transfer, source: @source, target: @target, shopify:)
   end
 
   def step(name)
@@ -121,11 +117,10 @@ class CustomAutomations::PurchaseTransferTest < ActiveSupport::TestCase
     assert_empty @target.calls
   end
 
-  test 'lista só ordens atendidas a partir de 01/12/2026 e não repete' do
-    list = [['5', '2026-12-01', 1], ['6', '2026-11-30', 1], ['7', '2026-12-03', 0]].map { |id, data, s| { 'id' => id, 'numero' => id, 'data' => data, 'situacao' => s } }
-    orders = Object.new
-    orders.define_singleton_method(:fulfilled) { |since:| list }
-    2.times { CustomAutomations::PurchaseTransferSync.new(@client, orders:).call }
-    assert_equal %w[1 5], @client.tiny_transfers.pluck(:tiny_order_id).sort
+  test 'lê as linhas coladas e recusa número ambíguo' do
+    parsed = CustomAutomations::PurchaseLines.new("SKU;Qtd;Valor\nA1;10;189,90\nB2\t2\tR$ 1.234,56\nC3;3;12.5\n")
+    assert_empty parsed.errors
+    assert_equal [%w[A1 10.0 189.9], %w[B2 2.0 1234.56], %w[C3 3.0 12.5]], parsed.lines.map(&:values)
+    ['A1;1.234;10', 'A1;0;10', 'A1;2', ';2;10', 'A1;2;10;9', ''].each { |text| assert CustomAutomations::PurchaseLines.new(text).errors.any?, text }
   end
 end
