@@ -8,6 +8,10 @@ class OrderConfirmationsControllerTest < ActionDispatch::IntegrationTest
                          password_confirmation: 'password123', profile_id: Profile::USER, client: @client)
   end
 
+  def template(attrs = {})
+    @template ||= @client.whatsapp_templates.create!({ label: 'Pedido', body: 'Olá, {{1}}', status: 'approved' }.merge(attrs))
+  end
+
   def save(messages, attrs = {})
     patch order_confirmation_automation_path, params: { tab: 'mensagens', automation: {
       name: 'Pedido', active: '0', start_date: Date.current, no_end_date: '1', order_confirmation_messages_attributes: messages
@@ -28,7 +32,8 @@ class OrderConfirmationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'salva, edita e remove mensagens' do
-    save({ '0' => { delay_minutes: 0 }, '1' => { delay_minutes: 30, channel: 'email' } })
+    save({ '0' => { delay_minutes: 0, whatsapp_template_id: template.id },
+           '1' => { delay_minutes: 30, channel: 'email', whatsapp_template_id: template.id } })
     assert_redirected_to edit_order_confirmation_automation_path(anchor: 'mensagens')
     first, second = automation.order_confirmation_messages.to_a
     assert_equal %w[whatsapp whatsapp], [first.channel, second.channel]
@@ -45,15 +50,39 @@ class OrderConfirmationsControllerTest < ActionDispatch::IntegrationTest
     assert_nil automation
   end
 
+  test 'mesmo desligada, exige um modelo aprovado na Meta' do
+    save({ '0' => { delay_minutes: 1 } })
+    assert_response :unprocessable_entity
+    template(status: 'pending')
+    save({ '0' => { delay_minutes: 1, whatsapp_template_id: template.id } })
+    assert_response :unprocessable_entity
+    assert_nil automation
+  end
+
+  test 'modelo pausado depois impede ativar, mas deixa desligar' do
+    save({ '0' => { delay_minutes: 1, whatsapp_template_id: template.id } }, active: '1')
+    assert automation.active?
+    template.update!(status: 'paused')
+    message = { '0' => { id: automation.order_confirmation_messages.first.id, delay_minutes: 1, whatsapp_template_id: template.id } }
+
+    get edit_order_confirmation_automation_path
+    assert_select '[data-oc-list] option[selected]', /não aprovado/
+    save(message)
+    assert_not automation.active?
+    save(message, active: '1')
+    assert_response :unprocessable_entity
+    assert_not automation.active?
+  end
+
   test 'não aceita modelo de outra loja' do
     other = Client.create!(name: 'Outra', email: "o-#{SecureRandom.hex(4)}@example.com")
-    template = other.whatsapp_templates.create!(label: 'X', body: 'Oi', status: 'approved')
-    save({ '0' => { delay_minutes: 0, whatsapp_template_id: template.id } })
+    foreign = other.whatsapp_templates.create!(label: 'X', body: 'Oi', status: 'approved')
+    save({ '0' => { delay_minutes: 0, whatsapp_template_id: foreign.id } })
     assert_response :unprocessable_entity
   end
 
   test 'relatório, planilha e reenvio' do
-    save({ '0' => { delay_minutes: 0 } })
+    save({ '0' => { delay_minutes: 0, whatsapp_template_id: template.id } })
     base = { order_confirmation_message: automation.order_confirmation_messages.first, channel: 'whatsapp', phone: '16992375432',
              confirmed_at: 1.hour.ago, scheduled_at: 1.hour.ago, total_price: 10 }
     failed = @client.order_confirmation_deliveries.create!(base.merge(shopify_order_id: '1', order_number: '#1', status: 'failed', error_message: 'Erro X'))

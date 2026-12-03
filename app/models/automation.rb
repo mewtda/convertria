@@ -119,9 +119,13 @@ class Automation < ApplicationRecord
   private
 
   def order_confirmation_needs_message
-    return if order_confirmation_messages.reject(&:marked_for_destruction?).any?
+    messages = order_confirmation_messages.reject(&:marked_for_destruction?)
+    return errors.add(:base, 'Adicione pelo menos uma notificação para ativar a automação') if messages.empty?
 
-    errors.add(:base, 'Adicione pelo menos uma mensagem para ativar a automação')
+    # Modelos já salvos também: a Meta pode ter pausado algum, e o Rails só valida as notificações alteradas.
+    messages.select(&:whatsapp?).filter_map(&:whatsapp_template).uniq.reject(&:order_confirmation_ready?).each do |template|
+      errors.add(:base, "O modelo \"#{template.label}\" não está aprovado na Meta: troque o modelo ou desligue a automação")
+    end
   end
 
   def stamp_activation

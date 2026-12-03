@@ -1,5 +1,5 @@
 module OrderConfirmations
-  # A cada 5 minutos: busca na Shopify os pedidos que mudaram, agenda as mensagens dos que tiveram o pagamento
+  # A cada minuto: busca na Shopify os pedidos que mudaram, agenda as mensagens dos que tiveram o pagamento
   # aprovado, cancela as dos pedidos cancelados e envia as que chegaram no horário.
   # Se a Shopify não responder, não envia nada na rodada (o pedido pode ter sido cancelado).
   class ProcessJob < ApplicationJob

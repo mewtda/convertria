@@ -53,7 +53,7 @@ class OrderConfirmationsController < ApplicationController
     record = @client.automations.new(kind: :order_confirmation, name: 'Notificação de pedido confirmado', active: false,
                                      start_date: Date.current, no_end_date: true)
     if action_name == 'edit'
-      record.order_confirmation_messages.build(delay_minutes: 0)
+      record.order_confirmation_messages.build(delay_minutes: 1)
     end
     record
   end

@@ -68,7 +68,7 @@
         </div>
         <div class="scr-card">
           <h2 class="scr-card__title"><i class="fa-solid fa-circle-info"></i> Como funciona</h2>
-          <p class="scr-card__hint">A cada 5 minutos o painel busca na Shopify os pedidos com pagamento aprovado e envia as mensagens no tempo de cada uma.</p>
+          <p class="scr-card__hint">A cada minuto o painel busca na Shopify os pedidos com pagamento aprovado e envia as mensagens no tempo de cada uma.</p>
           <p class="scr-card__hint">Pix e boleto só contam depois de pagos. Vendas do PDV e pedidos cancelados não recebem. Atrasos de mais de 24 horas não são enviados.</p>
         </div>
       </div>
@@ -89,7 +89,7 @@
       </div>
       <template data-oc-blank>
         <%= form.fields_for :order_confirmation_messages,
-                            OrderConfirmationMessage.new,
+                            OrderConfirmationMessage.new(delay_minutes: 1),
                             child_index: 'NEW_MESSAGE' do |fields| %>
           <%= render 'order_confirmations/message_fields', form: fields, templates: %>
         <% end %>
@@ -156,7 +156,10 @@
           .replace(/\{\{\s*1\s*\}\}/g, 'Maria').replace(/\{\{\s*2\s*\}\}/g, '#1234');
     }
     list.querySelectorAll('[data-oc-message]').forEach(function (card) {
-      if (card.querySelector('[data-oc-destroy]').value === 'true') card.hidden = true;
+      if (card.querySelector('[data-oc-destroy]').value === 'true') {
+        card.hidden = true;
+        card.querySelectorAll('[required]').forEach(function (input) { input.required = false; });
+      }
       refresh(card);
     });
     ['input', 'change'].forEach(function (type) {
@@ -174,6 +177,12 @@
       var html = root.querySelector('[data-oc-blank]').innerHTML.replace(/NEW_MESSAGE/g, String(Date.now()));
       list.insertAdjacentHTML('beforeend', html);
       refresh(list.lastElementChild);
+    });
+
+    // Campo obrigatório numa aba escondida: abre a aba, senão o navegador bloqueia o salvar sem mostrar o motivo.
+    root.querySelector('[data-screen-save]').addEventListener('click', function (event) {
+      var invalid = event.target.closest('button') && root.querySelector('.scr-panel :invalid');
+      if (invalid) show(invalid.closest('.scr-panel').dataset.panel);
     });
 
     show(location.hash.slice(1) || <%= raw json_escape(params[:tab].to_s.to_json) %> || fallback);
