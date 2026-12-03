@@ -59,7 +59,12 @@ Rails.application.routes.draw do
       end
     end
 
-    resources :clients
+    resources :clients do
+      resources :tiny_accounts, except: %i[index show] do
+        post :connect, on: :member
+      end
+    end
+    get 'tiny/callback', to: 'tiny_accounts#callback', as: :tiny_callback
 
     resources :automations, only: [] do
       resources :actions, controller: 'automation_actions', only: :index do
