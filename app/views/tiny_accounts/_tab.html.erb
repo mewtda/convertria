@@ -1,0 +1,24 @@
+<%# Fica dentro do form do cliente: os botões usam formulários próprios, fora dele (_tab_forms). %>
+<div class="cform-panel" role="tabpanel" data-panel="tiny" hidden>
+  <div class="cform-section">
+    <div class="cform-section__header"><i class="fa-solid fa-boxes-stacked"></i> Contas do Tiny (uma por CNPJ)</div>
+    <% client.tiny_accounts.order(:cnpj).each do |account| %>
+      <div class="cform-user-item">
+        <div class="cform-user-item__info">
+          <div class="cform-user-item__name"><%= account.name %></div>
+          <div class="cform-user-item__email">
+            <%= account.formatted_cnpj %> · Token v2: <%= account.api_token.present? ? 'salvo' : 'não informado' %> ·
+            API v3: <%= account.connected? ? "conectada em #{l(account.connected_at, format: '%d/%m/%Y %H:%M')}" : (account.connection_error.presence || 'não conectada') %>
+          </div>
+        </div>
+        <% if account.app_configured? %>
+          <button type="submit" form="tiny-connect-<%= account.id %>" class="crm-btn crm-btn--primary"><%= account.connected_at ? 'Reconectar' : 'Conectar' %></button>
+        <% end %>
+        <%= link_to 'Editar', edit_client_tiny_account_path(client, account), class: 'crm-btn crm-btn--secondary' %>
+        <button type="submit" form="tiny-delete-<%= account.id %>" class="crm-btn crm-btn--secondary" onclick="return confirm('Remover esta conta do Tiny do painel?');">Remover</button>
+      </div>
+    <% end %>
+    <% if client.tiny_accounts.none? %><p class="cform-field__hint">Nenhuma conta cadastrada.</p><% end %>
+    <%= link_to 'Adicionar conta', new_client_tiny_account_path(client), class: 'crm-btn crm-btn--primary' %>
+  </div>
+</div>

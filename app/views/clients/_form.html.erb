@@ -42,6 +42,7 @@
       <% google_configured = client.google_ads_connected_at.present? %>
       <% show_users_tab = current_user.admin? && client.persisted? && client.users.any? %>
       <% show_plan_tab = current_user.admin? && local_assigns[:form_url].nil? %>
+      <% show_tiny_tab = show_plan_tab && client.persisted? %>
 
       <%# Abas: cada integração na sua tela, em vez de tudo empilhado %>
       <div class="cform-tabs" role="tablist" data-cform-tabs>
@@ -69,6 +70,14 @@
           <span>Google Ads</span>
           <span class="cform-tab__dot <%= google_configured ? 'cform-tab__dot--ok' : '' %>" title="<%= google_configured ? 'Configurado' : 'Pendente' %>"></span>
         </button>
+        <% if show_tiny_tab %>
+          <% tiny_ok = client.tiny_accounts.any?(&:connected?) %>
+          <button type="button" class="cform-tab" role="tab" data-tab="tiny" aria-selected="false">
+            <span class="cform-logo cform-logo--geral"><i class="fa-solid fa-boxes-stacked"></i></span>
+            <span>Tiny</span>
+            <span class="cform-tab__dot <%= tiny_ok ? 'cform-tab__dot--ok' : '' %>" title="<%= tiny_ok ? 'Conectado' : 'Pendente' %>"></span>
+          </button>
+        <% end %>
         <% if show_plan_tab %>
           <button type="button" class="cform-tab" role="tab" data-tab="plano" aria-selected="false">
             <span class="cform-logo cform-logo--geral"><i class="fa-solid fa-gauge-high"></i></span>
@@ -374,6 +383,8 @@
         </div>
       </div>
 
+      <%= render 'tiny_accounts/tab', client: client if show_tiny_tab %>
+
       <% if show_users_tab %>
       <div class="cform-panel" role="tabpanel" data-panel="usuarios" hidden>
         <div class="cform-section">
@@ -430,6 +441,7 @@
 
 <% end %>
 
+<%= render 'tiny_accounts/tab_forms', client: client if current_user.admin? && local_assigns[:form_url].nil? && client.persisted? %>
 <% if client.persisted? && client.google_ads_connected_at.present? %>
   <%= form_tag client_google_ads_disconnect_path(client), method: :delete, id: 'google-ads-disconnect-form', style: 'display: none;' do %>
   <% end %>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_03_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_03_130000) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -1054,6 +1054,24 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_03_120000) do
     t.index ["client_id"], name: "index_size_charts_on_client_id"
   end
 
+  create_table "tiny_accounts", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.string "name", null: false
+    t.string "cnpj", null: false
+    t.text "api_token"
+    t.string "app_client_id"
+    t.text "app_client_secret"
+    t.text "access_token"
+    t.text "refresh_token"
+    t.datetime "access_token_expires_at"
+    t.datetime "connected_at"
+    t.string "connection_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id", "cnpj"], name: "index_tiny_accounts_on_client_id_and_cnpj", unique: true
+    t.index ["client_id"], name: "index_tiny_accounts_on_client_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "name"
     t.string "phone"
@@ -1256,6 +1274,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_03_120000) do
   add_foreign_key "size_chart_events", "size_charts", on_delete: :nullify
   add_foreign_key "size_chart_settings", "clients"
   add_foreign_key "size_charts", "clients"
+  add_foreign_key "tiny_accounts", "clients"
   add_foreign_key "users", "clients"
   add_foreign_key "users", "profiles"
   add_foreign_key "whatsapp_chat_messages", "users", on_delete: :nullify

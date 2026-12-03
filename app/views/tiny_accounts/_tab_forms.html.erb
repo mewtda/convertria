@@ -1,0 +1,4 @@
+<% client.tiny_accounts.each do |account| %>
+  <%= form_tag connect_client_tiny_account_path(client, account), id: "tiny-connect-#{account.id}", style: 'display: none;', data: { turbo: false } do %><% end %>
+  <%= form_tag client_tiny_account_path(client, account), method: :delete, id: "tiny-delete-#{account.id}", style: 'display: none;' do %><% end %>
+<% end %>

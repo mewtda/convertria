@@ -1,0 +1,49 @@
+<%= form_with model: [@client, @account], html: { autocomplete: 'off' } do |form| %>
+  <div class="cform-wrapper">
+    <div class="cform-card">
+      <div class="cform-card__header">
+        <div>
+          <h2 class="cform-card__title"><%= @account.new_record? ? 'Nova conta do Tiny' : @account.name_was %></h2>
+          <p class="cform-card__subtitle"><%= @client.name %></p>
+        </div>
+      </div>
+      <% if @account.errors.any? %>
+        <div class="cform-errors"><div><strong>Corrija os erros abaixo:</strong>
+          <ul><% @account.errors.full_messages.each do |msg| %><li><%= msg %></li><% end %></ul></div></div>
+      <% end %>
+      <div class="cform-card__body">
+        <div class="cform-section">
+          <div class="cform-field">
+            <%= form.label :name, 'Nome', class: 'crm-label' %>
+            <%= form.text_field :name, class: 'crm-input', placeholder: '01 - Matriz', required: true %>
+          </div>
+          <div class="cform-field">
+            <%= form.label :cnpj, 'CNPJ', class: 'crm-label' %>
+            <%= form.text_field :cnpj, value: @account.cnpj.to_s.length == 14 ? @account.formatted_cnpj : @account.cnpj, class: 'crm-input', placeholder: '00.000.000/0000-00', required: true %>
+          </div>
+          <div class="cform-field">
+            <%= form.label :api_token, 'Token da API (v2)', class: 'crm-label' %>
+            <%= form.password_field :api_token, class: 'crm-input cform-field__input--password', autocomplete: 'new-password', placeholder: @account.api_token.present? ? '•••••••• (em branco mantém o atual)' : '' %>
+            <span class="cform-field__hint">No Tiny: Configurações &gt; Geral &gt; Token API.</span>
+          </div>
+        </div>
+        <div class="cform-section">
+          <div class="cform-section__header"><i class="fa-solid fa-plug"></i> Aplicativo da API v3</div>
+          <div class="cform-field">
+            <%= form.label :app_client_id, 'Client ID', class: 'crm-label' %>
+            <%= form.text_field :app_client_id, class: 'crm-input' %>
+          </div>
+          <div class="cform-field">
+            <%= form.label :app_client_secret, 'Client Secret', class: 'crm-label' %>
+            <%= form.password_field :app_client_secret, class: 'crm-input cform-field__input--password', autocomplete: 'new-password', placeholder: @account.app_client_secret.present? ? '•••••••• (em branco mantém o atual)' : '' %>
+            <span class="cform-field__hint">No Tiny: Configurações &gt; Geral &gt; Aplicativos. URL de redirecionamento: <code><%= tiny_callback_url %></code></span>
+          </div>
+        </div>
+      </div>
+      <div class="cform-card__footer">
+        <%= link_to 'Voltar', edit_client_path(@client, anchor: 'tiny'), class: 'crm-btn crm-btn--secondary' %>
+        <%= form.button 'Salvar', class: 'crm-btn crm-btn--primary' %>
+      </div>
+    </div>
+  </div>
+<% end %>
