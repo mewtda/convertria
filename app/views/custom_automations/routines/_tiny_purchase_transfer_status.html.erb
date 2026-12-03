@@ -1,5 +1,3 @@
-<% account = CustomAutomations::PurchaseTransferSync.source_account(@client) %>
-<% info = CustomAutomationSetting.find_by(client: @client, kind:)&.settings || {} %>
 <% transfers = @client.tiny_transfers.recent.limit(200).to_a %>
 <% money = ->(v) { number_to_currency(v, unit: 'R$ ', separator: ',', delimiter: '.') } %>
 <% labels = { 'create_note' => 'Gerar nota de transferência', 'emit' => 'Aprovar e emitir', 'import' => 'Dar entrada na 03', 'post_stock' => 'Lançar estoque' } %>
@@ -8,18 +6,22 @@
                 'import' => 'Dar entrada desta nota na 03 e lançar o estoque no depósito padrão?',
                 'post_stock' => 'Lançar o estoque desta nota de entrada na 03?' } %>
 <div class="crm-card custom-automations-history">
-  <h2 class="custom-automations-history__title">Ordens de compra atendidas na 01 (a partir de <%= CustomAutomations::PurchaseTransferSync::START_DATE.strftime('%d/%m/%Y') %>)</h2>
-  <% unless account&.connected? %>
-    <p class="custom-automations-history__empty">A conta 01 (20.203.489/0001-06) ainda não está conectada. <%= account&.connection_error %>
-      <% if current_user.admin? %><%= link_to 'Abrir a aba Tiny do cliente', edit_client_path(@client, anchor: 'tiny') %><% end %></p>
+  <h2 class="custom-automations-history__title">Adicionar ordem de compra da 01</h2>
+  <%= form_with url: tiny_transfers_path, class: 'tiny-transfer__new' do %>
+    <label>Número da ordem <input type="text" name="order_number" class="crm-input" required></label>
+    <label>Data <input type="date" name="order_date" class="crm-input" required min="<%= CustomAutomations::PurchaseTransfer::START_DATE.iso8601 %>"></label>
+    <label>Fornecedor <input type="text" name="supplier" class="crm-input"></label>
+    <label class="tiny-transfer__lines">Itens, um por linha: SKU;quantidade;valor unitário (dá para colar da planilha)
+      <textarea name="lines" class="crm-input" rows="6" required placeholder="25201511004255;10;189,90"></textarea></label>
+    <button type="submit" class="crm-btn crm-btn--primary">Adicionar à lista</button>
   <% end %>
-  <p class="custom-automations-history__empty">Nenhuma nota sai sozinha: cada passo só roda quando você clica.
-    O estoque entra no <strong>depósito padrão</strong> da 03: deixe o Fullfillment Log+ como padrão no Tiny antes de dar entrada.
-    <% if info['refreshed_at'] %>Lista atualizada em <%= l(Time.zone.parse(info['refreshed_at']), format: '%d/%m/%Y %H:%M') %>.<% end %>
-    <%= info['last_error'] %></p>
-
+  <p class="custom-automations-history__empty">Adicionar não cria nota: cada passo só roda quando você clica.
+    O estoque entra no <strong>depósito padrão</strong> da 03: deixe o Fullfillment Log+ como padrão no Tiny antes de dar entrada.</p>
+</div>
+<div class="crm-card custom-automations-history">
+  <h2 class="custom-automations-history__title">Ordens</h2>
   <% if transfers.empty? %>
-    <p class="custom-automations-history__empty">Nenhuma ordem atendida encontrada ainda.</p>
+    <p class="custom-automations-history__empty">Nenhuma ordem adicionada ainda.</p>
   <% else %>
     <div class="custom-automations-table-wrap">
       <table class="crm-table">
@@ -40,6 +42,9 @@
                 <% end %>
                 <% if t.status.in?(%w[pending ignored]) %>
                   <%= button_to t.status == 'ignored' ? 'Voltar para a lista' : 'Ignorar', ignore_tiny_transfer_path(t), class: 'crm-btn crm-btn--secondary' %>
+                <% end %>
+                <% if t.status.in?(%w[pending ignored]) && t.out_note_id.nil? %>
+                  <%= button_to 'Remover', tiny_transfer_path(t), method: :delete, class: 'crm-btn crm-btn--secondary', onclick: "return confirm('Remover esta ordem da lista?')" %>
                 <% end %>
                 <% if t.needs_check? %>
                   <%= form_with url: resolve_tiny_transfer_path(t), class: 'tiny-transfer__resolve' do %>

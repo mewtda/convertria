@@ -2,6 +2,11 @@ module CustomAutomations
   # Transferência de uma ordem de compra da 01 para a 03, um passo por vez (TinyTransfer::STEPS): gera a nota de saída
   # CFOP 5152 pelo custo da compra, emite na SEFAZ, inclui o XML na 03 e lança o estoque no depósito padrão da 03.
   class PurchaseTransfer
+    KIND = 'tiny_purchase_transfer'.freeze
+    # Decisão do cliente: só ordens a partir desta data.
+    START_DATE = Date.new(2026, 12, 1)
+    SOURCE_CNPJ = '20203489000106'.freeze
+    TARGET_CNPJ = '20203489000378'.freeze
     DEPOSIT = 'Fullfillment Log+'.freeze
     TIME_ZONE = 'America/Sao_Paulo'.freeze
     MAX_ITEMS = 990
@@ -13,12 +18,11 @@ module CustomAutomations
 
     def self.token(client, cnpj, env) = client.tiny_accounts.find_by(cnpj:)&.api_token.presence || ENV.fetch(env, nil)
 
-    def initialize(transfer, source: nil, target: nil, orders: nil, shopify: nil)
+    def initialize(transfer, source: nil, target: nil, shopify: nil)
       @transfer = transfer
       @client = transfer.client
       @source = source
       @target = target
-      @orders = orders
       @shopify = shopify
     end
 
@@ -34,7 +38,7 @@ module CustomAutomations
       @transfer.update!(status: "check_#{running}", error_message: e.message)
     rescue StandardError => e
       @transfer.update!(status: from, error_message: e.message.truncate(500))
-      raise unless [Error, TinyApi::Error, Tiny::PurchaseOrders::Error, Tiny::Oauth::Error].any? { |type| e.is_a?(type) }
+      raise unless [Error, TinyApi::Error].any? { |type| e.is_a?(type) }
     end
 
     def stock_snapshot
@@ -72,18 +76,15 @@ module CustomAutomations
     end
 
     def check_companies
-      { source => PurchaseTransferSync::SOURCE_CNPJ, target => PurchaseTransferSync::TARGET_CNPJ }.each do |api, cnpj|
+      { source => SOURCE_CNPJ, target => TARGET_CNPJ }.each do |api, cnpj|
         found = api.account_info['cnpj_cpf'].to_s.gsub(/\D/, '')
         raise Error, "O token configurado para #{cnpj} é de outra empresa (#{found})." if found != cnpj
       end
     end
 
     def build_items
-      order = orders.find(@transfer.tiny_order_id)
-      raise Error, 'A ordem de compra não está mais como Atendida no Tiny.' if order['situacao'].to_s != Tiny::PurchaseOrders::FULFILLED.to_s
-
-      lines = Array(order['itens'])
-      raise Error, 'A ordem de compra não tem itens.' if lines.empty?
+      lines = @transfer.lines
+      raise Error, 'A ordem não tem itens.' if lines.empty?
       raise Error, "A nota teria #{lines.size} itens; o limite é #{MAX_ITEMS}." if lines.size > MAX_ITEMS
 
       problems = []
@@ -94,22 +95,17 @@ module CustomAutomations
     end
 
     def build_item(line, problems)
-      title = line.dig('produto', 'descricao').presence || line.dig('produto', 'sku')
-      return problems.push("#{title}: sem produto cadastrado na 01.") && nil if line.dig('produto', 'id').blank?
-
-      product = source.product(line['produto']['id'])
-      sku = product['codigo'].to_s.strip
-      return problems.push("#{title}: sem SKU na 01.") && nil if sku.blank?
-
+      sku = line['sku']
+      product = source.find_product_by_code(sku)
       destination = target.find_product_by_code(sku)
+      problems << "#{sku}: não existe na 01." if product.nil?
       problems << "#{sku}: não existe na 03." if destination.nil?
-      problems << "#{sku}: é produto pai na 01." if product['tipoVariacao'] == 'P'
+      return if product.nil? || destination.nil?
+
       problems << "#{sku}: sem NCM na 01." if product['ncm'].blank?
-      problems << "#{sku}: sem custo na ordem." unless line['preco'].to_d.positive?
-      problems << "#{sku}: sem quantidade na ordem." unless line['quantidade'].to_d.positive?
-      { 'sku' => sku, 'title' => product['nome'], 'quantity' => line['quantidade'].to_d.to_s('F').delete_suffix('.0'),
-        'unit_value' => line['preco'].to_d.round(4).to_s('F'), 'ncm' => product['ncm'], 'gtin' => product['gtin'].to_s,
-        'unit' => product['unidade'].presence || 'UN', 'origin' => product['origem'].to_s, 'target_id' => destination&.dig('id').to_s }
+      { 'sku' => sku, 'title' => product['nome'], 'quantity' => line['quantity'].delete_suffix('.0'),
+        'unit_value' => line['unit_value'], 'ncm' => product['ncm'], 'gtin' => product['gtin'].to_s,
+        'unit' => product['unidade'].presence || 'UN', 'origin' => product['origem'].to_s, 'target_id' => destination['id'].to_s }
     end
 
     def payload(items)
@@ -153,7 +149,7 @@ module CustomAutomations
       doc = Nokogiri::XML(xml.to_s).remove_namespaces!
       raise Error, 'A nota ainda não está autorizada na SEFAZ. Confira no Tiny da 01 e tente de novo.' unless doc.at_xpath('//protNFe//cStat')&.text.in?(%w[100 150])
       raise Error, 'O XML não é uma nota da 01 para a 03.' if [doc.at_xpath('//emit/CNPJ')&.text, doc.at_xpath('//dest/CNPJ')&.text] !=
-                                                             [PurchaseTransferSync::SOURCE_CNPJ, PurchaseTransferSync::TARGET_CNPJ]
+                                                             [SOURCE_CNPJ, TARGET_CNPJ]
 
       xml
     end
@@ -192,17 +188,9 @@ module CustomAutomations
       end
     end
 
-    def source = @source ||= TinyApi.new(self.class.token(@client, PurchaseTransferSync::SOURCE_CNPJ, 'FERNANDA_FARAH_TINY_MATRIZ_TOKEN'))
-    def target = @target ||= TinyApi.new(self.class.token(@client, PurchaseTransferSync::TARGET_CNPJ, 'FERNANDA_FARAH_TINY_ECOMMERCE_TOKEN'))
+    def source = @source ||= TinyApi.new(self.class.token(@client, SOURCE_CNPJ, 'FERNANDA_FARAH_TINY_MATRIZ_TOKEN'))
+    def target = @target ||= TinyApi.new(self.class.token(@client, TARGET_CNPJ, 'FERNANDA_FARAH_TINY_ECOMMERCE_TOKEN'))
     def shopify = @shopify ||= Shopify::Client.new(@client)
 
-    def orders
-      @orders ||= begin
-        account = PurchaseTransferSync.source_account(@client)
-        raise Error, 'Conecte a conta 01 do Tiny no cadastro do cliente.' unless account&.connected?
-
-        Tiny::PurchaseOrders.new(account)
-      end
-    end
   end
 end

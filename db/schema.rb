@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_03_140000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_03_150000) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -1059,13 +1059,6 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_03_140000) do
     t.string "name", null: false
     t.string "cnpj", null: false
     t.text "api_token"
-    t.string "app_client_id"
-    t.text "app_client_secret"
-    t.text "access_token"
-    t.text "refresh_token"
-    t.datetime "access_token_expires_at"
-    t.datetime "connected_at"
-    t.string "connection_error"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["client_id", "cnpj"], name: "index_tiny_accounts_on_client_id_and_cnpj", unique: true
@@ -1094,6 +1087,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_03_140000) do
     t.text "error_message"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "lines", default: [], null: false
     t.index ["client_id", "tiny_order_id"], name: "index_tiny_transfers_on_client_id_and_tiny_order_id", unique: true
     t.index ["client_id"], name: "index_tiny_transfers_on_client_id"
   end

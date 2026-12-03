@@ -3,7 +3,30 @@ class TinyTransfersController < ApplicationController
   include ClientScoped
 
   before_action :set_client
-  before_action :set_transfer
+  before_action :require_automation!
+  before_action :set_transfer, except: :create
+
+  def create
+    parsed = CustomAutomations::PurchaseLines.new(params[:lines])
+    number = params[:order_number].to_s.strip
+    transfer = @client.tiny_transfers.new(tiny_order_id: number, order_number: number, order_date: params[:order_date],
+                                          supplier: params[:supplier].to_s.strip.presence, lines: parsed.lines,
+                                          order_total: parsed.lines.sum { |l| l['quantity'].to_d * l['unit_value'].to_d })
+    errors = parsed.errors.first(5)
+    errors += transfer.errors.map { |e| "#{{ tiny_order_id: 'Número da ordem', order_date: 'Data' }[e.attribute]} #{e.message}" } unless transfer.valid?
+    return back(alert: errors.join(' ')) if errors.any?
+
+    transfer.save!
+    back(notice: "Ordem #{number} adicionada com #{parsed.lines.size} itens. Nenhuma nota foi criada ainda.")
+  rescue ActiveRecord::RecordNotUnique
+    back(alert: 'Esta ordem já está na lista.')
+  end
+
+  # Só antes de começar: depois que existe nota, a linha é o registro dela.
+  def destroy
+    deleted = TinyTransfer.where(id: @transfer.id, status: %w[pending ignored], out_note_id: nil).delete_all
+    deleted == 1 ? back(notice: 'Ordem removida da lista.') : back(alert: 'Só dá para remover ordem que ainda não começou.')
+  end
 
   def run
     step = params[:step].to_s
@@ -50,12 +73,15 @@ class TinyTransfersController < ApplicationController
 
   private
 
-  def set_transfer
-    allowed = @client && CustomAutomations::Registry.routines_for(@client).key?(CustomAutomations::PurchaseTransferSync::KIND)
-    return redirect_to(custom_automations_path, alert: 'Automação indisponível para este cliente.') unless allowed
+  def require_automation!
+    return if @client && CustomAutomations::Registry.routines_for(@client).key?(CustomAutomations::PurchaseTransfer::KIND)
 
+    redirect_to custom_automations_path, alert: 'Automação indisponível para este cliente.'
+  end
+
+  def set_transfer
     @transfer = @client.tiny_transfers.find(params[:id])
   end
 
-  def back(**flash) = redirect_to(custom_automations_path(tab: CustomAutomations::PurchaseTransferSync::KIND), **flash)
+  def back(**flash) = redirect_to(custom_automations_path(tab: CustomAutomations::PurchaseTransfer::KIND), **flash)
 end

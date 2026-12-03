@@ -27,18 +27,6 @@
             <span class="cform-field__hint">No Tiny: Configurações &gt; Geral &gt; Token API.</span>
           </div>
         </div>
-        <div class="cform-section">
-          <div class="cform-section__header"><i class="fa-solid fa-plug"></i> Aplicativo da API v3</div>
-          <div class="cform-field">
-            <%= form.label :app_client_id, 'Client ID', class: 'crm-label' %>
-            <%= form.text_field :app_client_id, class: 'crm-input' %>
-          </div>
-          <div class="cform-field">
-            <%= form.label :app_client_secret, 'Client Secret', class: 'crm-label' %>
-            <%= form.password_field :app_client_secret, class: 'crm-input cform-field__input--password', autocomplete: 'new-password', placeholder: @account.app_client_secret.present? ? '•••••••• (em branco mantém o atual)' : '' %>
-            <span class="cform-field__hint">No Tiny: Configurações &gt; Geral &gt; Aplicativos. URL de redirecionamento: <code><%= tiny_callback_url %></code></span>
-          </div>
-        </div>
       </div>
       <div class="cform-card__footer">
         <%= link_to 'Voltar', edit_client_path(@client, anchor: 'tiny'), class: 'crm-btn crm-btn--secondary' %>
