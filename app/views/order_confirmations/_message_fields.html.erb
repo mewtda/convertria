@@ -1,0 +1,24 @@
+<%# locals: (form:, templates:) %>
+<div class="scr-card oc-message" data-oc-message>
+  <div class="crr-card-head">
+    <h2 class="scr-card__title"><i class="fa-brands fa-whatsapp"></i> Notificação</h2>
+    <button type="button" class="crm-btn crm-btn--secondary" data-oc-remove><i class="fa-solid fa-trash"></i> Remover</button>
+  </div>
+  <%= form.hidden_field :_destroy, data: { oc_destroy: true } %>
+  <div class="scr-row">
+    <div class="scr-field">
+      <%= form.label :whatsapp_template_id, 'Modelo aprovado na Meta' %>
+      <%= form.select :whatsapp_template_id, templates.map { |t| [t.label, t.id, { data: { body: t.body } }] },
+                      { include_blank: 'Escolha um modelo' }, class: 'crm-input', data: { oc_template: true } %>
+    </div>
+    <div class="scr-field">
+      <%= form.label :delay_minutes, 'Enviar após a confirmação (minutos)' %>
+      <%= form.number_field :delay_minutes, class: 'crm-input', min: 0, max: OrderConfirmationMessage::MAX_DELAY, required: true %>
+      <small>0 = assim que o pagamento for aprovado. A checagem roda a cada 5 minutos.</small>
+    </div>
+  </div>
+  <div class="oc-preview">
+    <small>Como o cliente recebe (exemplo)</small>
+    <p data-oc-preview-body></p>
+  </div>
+</div>

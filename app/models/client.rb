@@ -5,6 +5,7 @@ class Client < ApplicationRecord
 
   has_many :users, dependent: :nullify
   has_many :automations, dependent: :destroy
+  has_many :order_confirmation_deliveries, dependent: :delete_all
   has_many :ad_costs, dependent: :destroy
   has_many :refunds, dependent: :destroy
   has_many :goals, dependent: :destroy

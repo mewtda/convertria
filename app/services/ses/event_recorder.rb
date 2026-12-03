@@ -13,6 +13,7 @@ module Ses
 
       event = EmailEvent.create!(attributes)
       suppress(event)
+      update_order_confirmation(event)
       event
     rescue ActiveRecord::RecordNotUnique
       nil
@@ -31,6 +32,7 @@ module Ses
       @target ||= case event_tag('source')
                   when 'campaign' then campaign_target
                   when 'back_in_stock' then alert_target
+                  when 'order_confirmation' then order_confirmation_target
                   end
     end
 
@@ -44,6 +46,22 @@ module Ses
     def alert_target
       alert = client.back_in_stock_alerts.find_by(id: event_tag('alert_id'))
       { source: 'back_in_stock', back_in_stock_alert: alert } if alert
+    end
+
+    def order_confirmation_target
+      delivery = client.order_confirmation_deliveries.find_by(id: event_tag('delivery_id'))
+      { source: 'order_confirmation', order_confirmation_delivery: delivery } if delivery
+    end
+
+    ORDER_CONFIRMATION_STATUS = { 'delivery' => 'delivered', 'open' => 'read', 'click' => 'read',
+                                  'bounce' => 'failed', 'reject' => 'failed' }.freeze
+
+    def update_order_confirmation(event)
+      status = ORDER_CONFIRMATION_STATUS[event.event_type]
+      return unless event.order_confirmation_delivery && status
+
+      event.order_confirmation_delivery.apply_status!(status, at: event.occurred_at,
+                                                              error: ('E-mail recusado pelo destinatário' if status == 'failed'))
     end
 
     def attributes

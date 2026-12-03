@@ -1,0 +1,16 @@
+.oc-message[hidden] { display: none; }
+
+.oc-preview {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+
+  small { color: var(--fg-alt); }
+  p { margin: 0; white-space: pre-line; }
+}
+
+.oc-add { margin-top: 16px; }
+.oc-suggestion { margin-bottom: 16px; }

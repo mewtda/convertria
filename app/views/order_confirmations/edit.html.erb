@@ -1,0 +1,181 @@
+<% title 'Pedido confirmado' %>
+<%
+  status_label = { running: 'Em execução', pending: 'Aguardando início', finished: 'Finalizada', inactive: 'Inativa' }
+  @automation.no_end_date = true if @automation.persisted? && @automation.end_date.nil?
+  templates = @client.whatsapp_templates.approved.order(:label).select(&:order_confirmation_ready?)
+  default_tab = @automation.persisted? ? 'resultados' : 'mensagens'
+  tabs = [['resultados', 'Resultados', 'fa-chart-line'], ['envios', 'Envios', 'fa-table-list'],
+          ['geral', 'Geral', 'fa-sliders'], ['mensagens', 'Notificações', 'fa-comment-dots']]
+  switch = lambda do |form, attribute, label, description|
+    content_tag(:label, class: 'scr-switch') do
+      safe_join([content_tag(:span, safe_join([content_tag(:strong, label), content_tag(:span, description)]), class: 'scr-switch__text'),
+                 form.check_box(attribute), content_tag(:span, '', class: 'scr-switch__track')])
+    end
+  end
+%>
+<div class="scr" data-screen-tabs>
+  <div class="scr-header">
+    <div>
+      <h1><i class="fa-solid fa-circle-check" style="color: var(--primary)"></i> Notificação de pedido confirmado
+        <% if @automation.persisted? %><span class="scr-chip <%= 'scr-chip--on' if @automation.status == :running %>"><%= status_label[@automation.status] %></span><% end %>
+        <% if @automation.test_mode? %><span class="scr-chip scr-chip--warn"><i class="fa-solid fa-flask"></i> Modo teste</span><% end %></h1>
+      <p>Notificações no WhatsApp para quem teve o pagamento aprovado em <%= @client.name %></p>
+    </div>
+    <div class="scr-header__actions">
+      <%= link_to automations_path, class: 'crm-btn crm-btn--secondary' do %><i class="fa-solid fa-arrow-left"></i> Automações<% end %>
+    </div>
+  </div>
+
+  <% warnings = [
+       ('A Shopify não está conectada: sem ela não há como saber dos pedidos.' unless @client.shopify_configured?),
+       ('API Oficial do WhatsApp não configurada: as notificações não saem.' unless @client.whatsapp_ready?)
+     ].compact %>
+  <% if warnings.any? %>
+    <div class="scr-banner scr-banner--warn"><i class="fa-solid fa-triangle-exclamation"></i>
+      <div><% warnings.each do |warning| %><p><%= warning %></p><% end %></div></div>
+  <% end %>
+  <% if @automation.errors.any? %>
+    <div class="scr-banner scr-banner--danger"><i class="fa-solid fa-circle-exclamation"></i>
+      <div><strong>Corrija os erros abaixo:</strong><p><%= @automation.errors.full_messages.to_sentence %></p></div></div>
+  <% end %>
+
+  <nav class="scr-tabs" role="tablist" aria-label="Seções da automação">
+    <% tabs.each do |key, label, icon| %>
+      <button type="button" class="scr-tab" role="tab" data-tab="<%= key %>" aria-selected="false"><i class="fa-solid <%= icon %>"></i><span><%= label %></span></button>
+    <% end %>
+  </nav>
+
+  <%= form_with model: @automation, url: order_confirmation_automation_path, method: :patch, html: { autocomplete: 'off' } do |form| %>
+    <%= hidden_field_tag :tab, params[:tab], id: nil, data: { screen_tab_input: true } %>
+    <section class="scr-panel" data-panel="geral" hidden>
+      <div class="scr-grid">
+        <div class="scr-stack">
+          <div class="scr-card">
+            <h2 class="scr-card__title"><i class="fa-solid fa-power-off"></i> Automação</h2>
+            <%= switch.call(form, :active, 'Automação ativa', 'Só pedidos feitos depois de ligar recebem.') %>
+            <div class="scr-field"><%= form.label :name, 'Nome' %><%= form.text_field :name, class: 'crm-input', required: true %></div>
+            <div class="scr-row">
+              <div class="scr-field"><%= form.label :start_date, 'Início' %><%= form.date_field :start_date, class: 'crm-input', required: true %></div>
+              <div class="scr-field"><%= form.label :end_date, 'Fim' %><%= form.date_field :end_date, class: 'crm-input' %></div>
+            </div>
+            <%= switch.call(form, :no_end_date, 'Sem data final', 'Roda até ser desligada.') %>
+          </div>
+          <div class="scr-card">
+            <h2 class="scr-card__title"><i class="fa-solid fa-flask"></i> Modo teste</h2>
+            <p class="scr-card__hint">Preenchido, só pedidos com este telefone recebem. Deixe vazio para enviar a todos.</p>
+            <div class="scr-field"><%= form.label :test_phone, 'Telefone de teste' %><%= form.text_field :test_phone, class: 'crm-input' %></div>
+          </div>
+        </div>
+        <div class="scr-card">
+          <h2 class="scr-card__title"><i class="fa-solid fa-circle-info"></i> Como funciona</h2>
+          <p class="scr-card__hint">A cada 5 minutos o painel busca na Shopify os pedidos com pagamento aprovado e envia as mensagens no tempo de cada uma.</p>
+          <p class="scr-card__hint">Pix e boleto só contam depois de pagos. Vendas do PDV e pedidos cancelados não recebem. Atrasos de mais de 24 horas não são enviados.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="scr-panel" data-panel="mensagens" hidden>
+      <div class="scr-card oc-suggestion">
+        <h2 class="scr-card__title"><i class="fa-solid fa-lightbulb"></i> Texto sugerido para o modelo</h2>
+        <p class="scr-card__hint">Crie o modelo no Gerenciador do WhatsApp, na categoria Utilidade, e importe em
+          <%= link_to 'Modelos de WhatsApp', whatsapp_templates_path %>. <code>{{1}}</code> vira o primeiro nome e
+          <code>{{2}}</code> o número do pedido.</p>
+        <div class="oc-preview"><p><%= OrderConfirmationMessage.suggested_template(@client.name) %></p></div>
+      </div>
+      <div class="scr-stack" data-oc-list>
+        <%= form.fields_for :order_confirmation_messages do |fields| %>
+          <%= render 'order_confirmations/message_fields', form: fields, templates: %>
+        <% end %>
+      </div>
+      <template data-oc-blank>
+        <%= form.fields_for :order_confirmation_messages,
+                            OrderConfirmationMessage.new,
+                            child_index: 'NEW_MESSAGE' do |fields| %>
+          <%= render 'order_confirmations/message_fields', form: fields, templates: %>
+        <% end %>
+      </template>
+      <button type="button" class="crm-btn crm-btn--secondary oc-add" data-oc-add><i class="fa-solid fa-plus"></i> Adicionar notificação</button>
+    </section>
+
+    <div class="scr-sticky" data-screen-save>
+      <%= form.button class: 'crm-btn crm-btn--primary', data: { disable_with: 'Salvando...' } do %><i class="fa-solid fa-floppy-disk"></i> Salvar automação<% end %>
+    </div>
+  <% end %>
+
+  <%= render 'order_confirmations/results' %>
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var root = document.querySelector('[data-screen-tabs]');
+    var tabs = root.querySelectorAll('.scr-tab');
+    var panels = root.querySelectorAll('.scr-panel');
+    var fallback = <%= raw default_tab.to_json %>;
+    var drawn = false;
+
+    function drawChart() {
+      if (drawn || typeof ApexCharts === 'undefined') return;
+      drawn = true;
+      var css = getComputedStyle(document.documentElement);
+      var color = function (name, other) { return css.getPropertyValue(name).trim() || other; };
+      var daily = <%= raw @report.daily.to_json %>;
+      new ApexCharts(document.getElementById('oc-daily-chart'), {
+        chart: { type: 'bar', height: 280, toolbar: { show: false }, fontFamily: 'inherit', foreColor: color('--fg-alt', '#6b7280'), animations: { enabled: false } },
+        series: [{ name: 'Enviadas', data: daily.sent }, { name: 'Lidas ou abertas', data: daily.read }, { name: 'Falhas', data: daily.failed }],
+        colors: [color('--primary', '#6d28d9'), color('--success-fg', '#15803d'), '#ef4444'],
+        grid: { borderColor: color('--outline', '#e5e7eb') },
+        dataLabels: { enabled: false },
+        legend: { position: 'top' },
+        tooltip: { theme: document.documentElement.classList.contains('theme-dark') ? 'dark' : 'light' },
+        xaxis: { categories: daily.labels, labels: { rotate: -45, hideOverlappingLabels: true } },
+        yaxis: { labels: { formatter: function (v) { return Math.round(v); } } }
+      }).render();
+    }
+
+    function show(key) {
+      if (!root.querySelector('.scr-panel[data-panel="' + key + '"]')) key = fallback;
+      tabs.forEach(function (tab) {
+        var on = tab.dataset.tab === key;
+        tab.classList.toggle('is-active', on);
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      panels.forEach(function (panel) { panel.hidden = panel.dataset.panel !== key; });
+      root.querySelector('[data-screen-save]').hidden = key !== 'geral' && key !== 'mensagens';
+      root.querySelector('[data-screen-tab-input]').value = key;
+      history.replaceState(null, '', '#' + key);
+      if (key === 'resultados') drawChart();
+    }
+    tabs.forEach(function (tab) { tab.addEventListener('click', function () { show(tab.dataset.tab); }); });
+
+    var list = root.querySelector('[data-oc-list]');
+
+    function refresh(card) {
+      var option = card.querySelector('[data-oc-template]').selectedOptions[0];
+      card.querySelector('[data-oc-preview-body]').textContent =
+        ((option && option.dataset.body) || 'Escolha um modelo para ver a mensagem aqui.')
+          .replace(/\{\{\s*1\s*\}\}/g, 'Maria').replace(/\{\{\s*2\s*\}\}/g, '#1234');
+    }
+    list.querySelectorAll('[data-oc-message]').forEach(function (card) {
+      if (card.querySelector('[data-oc-destroy]').value === 'true') card.hidden = true;
+      refresh(card);
+    });
+    ['input', 'change'].forEach(function (type) {
+      list.addEventListener(type, function (event) { refresh(event.target.closest('[data-oc-message]')); });
+    });
+    list.addEventListener('click', function (event) {
+      if (!event.target.closest('[data-oc-remove]')) return;
+      var card = event.target.closest('[data-oc-message]');
+      card.querySelector('[data-oc-destroy]').value = 'true';
+      card.hidden = true;
+      // Escondida, não pode travar o envio do formulário com um campo obrigatório.
+      card.querySelectorAll('[required]').forEach(function (input) { input.required = false; });
+    });
+    root.querySelector('[data-oc-add]').addEventListener('click', function () {
+      var html = root.querySelector('[data-oc-blank]').innerHTML.replace(/NEW_MESSAGE/g, String(Date.now()));
+      list.insertAdjacentHTML('beforeend', html);
+      refresh(list.lastElementChild);
+    });
+
+    show(location.hash.slice(1) || <%= raw json_escape(params[:tab].to_s.to_json) %> || fallback);
+  });
+</script>

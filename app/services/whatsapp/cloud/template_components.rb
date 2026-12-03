@@ -5,6 +5,8 @@ module Whatsapp
     # Guarda a posição do botão de link e a do botão "Copiar código": o envio informa à Meta o índice de cada
     # botão que leva parâmetro, e o de link deixa de ser o primeiro quando o "Copiar código" vem antes.
     class TemplateComponents
+      EXTRA_VARIABLES = 'Usa variáveis além de {{1}}; o painel só preenche o primeiro nome'.freeze
+
       def initialize(data)
         @data = data
         @components = Array(data['components'])
@@ -49,7 +51,7 @@ module Whatsapp
         return 'Cabeçalho com variável; o painel só preenche o nome no corpo' if header && variables(header['text']).any?
 
         extra = variables(body['text']) - ['1']
-        return 'Usa variáveis além de {{1}}; o painel só preenche o primeiro nome' if extra.any?
+        return EXTRA_VARIABLES if extra.any?
         return 'Botão com variável; o painel ainda não preenche o link' if buttons.any? { |button| variables(button['url']).any? }
         return 'Botão Copiar código; só a recuperação de carrinho preenche o cupom' if buttons.any? { |button| button['type'] == 'COPY_CODE' }
 

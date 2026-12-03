@@ -26,6 +26,22 @@ class WhatsappTemplate < ApplicationRecord
   def approved? = status == 'approved'
   def status_label = STATUS_LABELS.fetch(status, status)
 
+  # Variáveis do corpo, sem repetir: ["1", "2"].
+  def body_variables = body.to_s.scan(/\{\{\s*(\w+)\s*\}\}/).flatten.uniq
+
+  # Pedido confirmado preenche {{1}} (nome) e {{2}} (número do pedido): o modelo com {{2}}, que campanhas não
+  # enviam, vale aqui. Outros recursos sem suporte (mídia, cupom, link com variável) continuam de fora.
+  def order_confirmation_ready?
+    extra_only = unsupported_reason.blank? || unsupported_reason == Whatsapp::Cloud::TemplateComponents::EXTRA_VARIABLES
+    approved? && extra_only && (body_variables - %w[1 2]).empty? && copy_code_button_index.nil? &&
+      button_url.to_s.exclude?('{{')
+  end
+
+  def order_confirmation_preview(first_name, order_number)
+    values = { '1' => first_name, '2' => order_number }
+    body.to_s.gsub(/\{\{\s*(\w+)\s*\}\}/) { values.fetch(Regexp.last_match(1), Regexp.last_match(0)) }
+  end
+
   def preview_body(first_name = 'Maria')
     body.to_s.gsub(VARIABLE, first_name.to_s)
   end

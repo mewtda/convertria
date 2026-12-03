@@ -8,6 +8,7 @@ class AutomationsController < ApplicationController
     @tracking_automation = @client.automations.find_by(kind: :shipping_tracking)
     @cashback_automation = @client.automations.find_by(kind: :cashback)
     @cart_recovery_automation = @client.automations.find_by(kind: :cart_recovery)
+    @order_confirmation_automation = @client.automations.find_by(kind: :order_confirmation)
   end
 
   def edit_tracking

@@ -1,6 +1,6 @@
 module Billing
   # Fatura do mês: valor do plano + e-mails enviados + taxa da plataforma por mensagem de WhatsApp pela
-  # API Oficial (campanhas e recuperação de carrinho). A tarifa da própria mensagem a Meta cobra direto da loja.
+  # API Oficial (campanhas, recuperação de carrinho e pedido confirmado). A tarifa da própria mensagem a Meta cobra direto da loja.
   class Invoice
     EMAIL_PRICE_PER_THOUSAND = BigDecimal('4')
     WHATSAPP_PRICE_PER_MESSAGE = BigDecimal('0.10')
@@ -31,7 +31,13 @@ module Billing
       @cart_recovery_whatsapp_messages ||= Usage.new(client).cart_recovery_whatsapp_count(month_range)
     end
 
-    def whatsapp_messages_sent = campaign_whatsapp_messages + cart_recovery_whatsapp_messages
+    def order_confirmation_whatsapp_messages
+      @order_confirmation_whatsapp_messages ||= Usage.new(client).order_confirmation_whatsapp_count(month_range)
+    end
+
+    def whatsapp_messages_sent
+      campaign_whatsapp_messages + cart_recovery_whatsapp_messages + order_confirmation_whatsapp_messages
+    end
 
     def whatsapp_amount
       (whatsapp_messages_sent * WHATSAPP_PRICE_PER_MESSAGE).round(2)

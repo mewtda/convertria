@@ -24,6 +24,12 @@ cart_recovery_processing:
   class: "ProcessCartRecoveryAutomationsJob"
   queue: default
 
+# Notificação de pedido confirmado: busca os pagamentos aprovados e envia as mensagens no horário.
+order_confirmations_processing:
+  cron: "*/5 * * * *"
+  class: "OrderConfirmations::ProcessJob"
+  queue: default
+
 back_in_stock_restock_check:
   cron: "*/10 * * * *"
   class: "BackInStock::RestockCheckJob"

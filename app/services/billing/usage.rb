@@ -8,7 +8,9 @@ module Billing
     end
 
     def count(channel, range)
-      channel == 'whatsapp' ? whatsapp_scope(range).count + campaign_whatsapp_scope(range).count : email_scope(range).sum(:count)
+      return email_scope(range).sum(:count) unless channel == 'whatsapp'
+
+      whatsapp_scope(range).count + campaign_whatsapp_scope(range).count + order_confirmation_whatsapp_scope(range).count
     end
 
     # Mensagens de campanha pela API Oficial aceitas pela Meta (base da taxa da plataforma).
@@ -16,6 +18,9 @@ module Billing
 
     # Mensagens da recuperação de carrinho pela API Oficial aceitas pela Meta (também pagam a taxa).
     def cart_recovery_whatsapp_count(range) = whatsapp_scope(range).count
+
+    # Mensagens de pedido confirmado pela API Oficial aceitas pela Meta (também pagam a taxa).
+    def order_confirmation_whatsapp_count(range) = order_confirmation_whatsapp_scope(range).count
 
     def today(channel)
       count(channel, today_range(channel))
@@ -41,6 +46,9 @@ module Billing
                                                    .merge(campaign_whatsapp_scope(first.beginning_of_day..)
                                                      .group(day_sql('campaign_recipients.sent_at')).count
                                                      .transform_keys(&:to_date)) { |_day, a, b| a + b }
+                                                   .merge(order_confirmation_whatsapp_scope(first.beginning_of_day..)
+                                                     .group(day_sql('order_confirmation_deliveries.sent_at')).count
+                                                     .transform_keys(&:to_date)) { |_day, a, b| a + b }
         else
           email_scope(first..).group(:day).sum(:count)
         end
@@ -65,6 +73,10 @@ module Billing
     def campaign_whatsapp_scope(range)
       CampaignRecipient.joins(:campaign).where(campaigns: { client_id: client.id })
                        .where(channel: 'whatsapp', status: 'sent', sent_at: range)
+    end
+
+    def order_confirmation_whatsapp_scope(range)
+      client.order_confirmation_deliveries.where(channel: 'whatsapp', sent_at: range)
     end
 
     def email_scope(range)
