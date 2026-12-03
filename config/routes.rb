@@ -107,6 +107,15 @@ Rails.application.routes.draw do
     post  'automations/order-confirmation/deliveries/:id/resend', to: 'order_confirmations#resend',
                                                                   as: :resend_order_confirmation_automation
 
+    resources :tiny_transfers, path: 'custom-automations/transferencias', only: [] do
+      member do
+        post 'passo/:step', action: :run, as: :run
+        post :ignore
+        post :resolve
+        post :check_stock
+      end
+    end
+
     resources :custom_automations, path: 'custom-automations', only: [:index, :new, :create, :show] do
       collection do
         post 'rotinas/:kind/rodar', action: :run_routine, as: :run_routine
@@ -114,6 +123,7 @@ Rails.application.routes.draw do
         get 'rotinas/:kind/configurar', action: :edit_routine, as: :edit_routine
         patch 'rotinas/:kind', action: :update_routine, as: :update_routine
         get 'rotinas/:kind/previa', action: :preview_routine, as: :preview_routine
+        get 'estoque/andamento', action: :stock_sync_status, as: :stock_sync_status
       end
       member do
         get  :spreadsheet

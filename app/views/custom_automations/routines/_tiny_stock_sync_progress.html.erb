@@ -1,0 +1,50 @@
+<%# Barra estimada pela duração da última sincronização: o Tiny não informa o andamento real. %>
+<% progress = CustomAutomations::StockSyncProgress.new(setting).to_h %>
+<div class="crm-card sync-progress" id="sync-progress" data-url="<%= stock_sync_status_custom_automations_path %>" data-state="<%= progress[:state] %>"
+     data-elapsed="<%= progress[:elapsed] %>" data-expected="<%= progress[:expected] %>">
+  <div class="sync-progress__head">
+    <strong data-label><%= progress[:label] %></strong>
+    <span data-percent><%= "#{progress[:percent]}%" if progress[:active] %></span>
+  </div>
+  <div class="sync-progress__track" role="progressbar" aria-label="Andamento estimado da sincronização" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= progress[:percent] %>" <%= 'hidden' unless progress[:active] %>>
+    <div class="sync-progress__bar" style="width: <%= progress[:percent] %>%"></div>
+  </div>
+  <small data-detail><%= progress[:active] ? "Estimativa pela última sincronização (#{progress[:expected_label]})" : progress[:detail] %></small>
+</div>
+<script>
+  (function () {
+    var box = document.getElementById('sync-progress');
+    if (!box || box.dataset.state === 'idle') return;
+    var track = box.querySelector('.sync-progress__track');
+    var bar = box.querySelector('.sync-progress__bar');
+    var percentEl = box.querySelector('[data-percent]');
+    var state = box.dataset.state, elapsed = Number(box.dataset.elapsed), expected = Number(box.dataset.expected), tick = Date.now(), done = false;
+
+    function paint(value) {
+      bar.style.width = value + '%';
+      track.setAttribute('aria-valuenow', value);
+      percentEl.textContent = value + '%';
+    }
+    setInterval(function () {
+      if (done || state !== 'running') return;
+      paint(Math.min(99, Math.floor((elapsed + (Date.now() - tick) / 1000) / expected * 100)));
+    }, 1000);
+    setInterval(function () {
+      if (done) return;
+      fetch(box.dataset.url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data || done) return;
+          if (data.state === 'idle') {
+            done = true;
+            if (data.finished) paint(100);
+            box.querySelector('[data-label]').textContent = data.label;
+            setTimeout(function () { window.location.reload(); }, 1500);
+            return;
+          }
+          state = data.state; elapsed = data.elapsed; expected = data.expected; tick = Date.now();
+          box.querySelector('[data-label]').textContent = data.label;
+        }).catch(function () {});
+    }, 5000);
+  })();
+</script>

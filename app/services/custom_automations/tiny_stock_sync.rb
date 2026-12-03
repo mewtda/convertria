@@ -47,7 +47,8 @@ module CustomAutomations
 
       begin
         result = sync
-        setting.settings = state.merge('last_result' => result, 'running_since' => nil, 'last_error' => nil)
+        setting.settings = state.merge('last_result' => result, 'running_since' => nil, 'last_error' => nil,
+                                       'last_duration' => (Time.current - Time.zone.parse(state['started_at'])).round)
         setting.last_run_at = @now
         setting.save!
         result
@@ -227,7 +228,8 @@ module CustomAutomations
         running = setting.settings['running_since'].presence && Time.zone.parse(setting.settings['running_since'])
         next false if running && running > Time.current - LOCK_TTL
 
-        setting.update!(settings: setting.settings.merge('running_since' => Time.current.iso8601))
+        setting.update!(settings: setting.settings.merge('running_since' => Time.current.iso8601, 'started_at' => Time.current.iso8601,
+                                                         'queued_at' => nil))
       end
       @state = setting.settings.deep_dup
       acquired

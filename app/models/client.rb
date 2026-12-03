@@ -30,6 +30,7 @@ class Client < ApplicationRecord
   has_many :billing_charges, dependent: :destroy
   has_many :conversion_insights, dependent: :destroy
   has_many :tiny_accounts, dependent: :destroy
+  has_many :tiny_transfers, dependent: :delete_all
   has_many :custom_automation_settings, dependent: :delete_all
   has_one_attached :logo
 

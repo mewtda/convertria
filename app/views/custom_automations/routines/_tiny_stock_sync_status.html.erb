@@ -1,5 +1,6 @@
 <% setting = CustomAutomationSetting.find_by(client: @client, kind: kind) %>
 <% result = setting&.settings&.dig('last_result') %>
+<%= render 'custom_automations/routines/tiny_stock_sync_progress', setting: setting %>
 <div class="crm-card custom-automations-history">
   <h2 class="custom-automations-history__title">Última sincronização</h2>
 

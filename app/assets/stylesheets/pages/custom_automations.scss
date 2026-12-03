@@ -121,3 +121,28 @@
   font-size: 0.8125rem;
   font-weight: 600;
 }
+
+.sync-progress {
+  margin-bottom: 16px;
+  padding: 16px 20px;
+
+  &__head { display: flex; justify-content: space-between; margin-bottom: 8px; }
+
+  &__track { height: 12px; margin-bottom: 8px; overflow: hidden; border-radius: 999px; background: rgba(127, 127, 127, .2); }
+
+  &__bar {
+    height: 100%;
+    border-radius: inherit;
+    background: repeating-linear-gradient(45deg, #16a34a 0 12px, #22c55e 12px 24px);
+    background-size: 34px 34px;
+    transition: width .9s linear;
+    animation: sync-progress-move 1s linear infinite;
+  }
+}
+
+@keyframes sync-progress-move { to { background-position: 34px 0; } }
+
+@media (prefers-reduced-motion: reduce) { .sync-progress__bar { animation: none; transition: none; } }
+
+.tiny-transfer__error { color: #dc2626; }
+.tiny-transfer__resolve { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
