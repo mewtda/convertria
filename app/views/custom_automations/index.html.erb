@@ -31,6 +31,8 @@
             <span class="crm-tag <%= routine_on ? 'crm-tag--success' : 'crm-tag--neutral' %>">
               <%= routine_on ? "Ligada · #{routine[:frequency]}" : 'Desligada — só roda quando você clicar em Rodar agora' %>
             </span>
+          <% elsif routine[:status_label] %>
+            <span class="crm-tag crm-tag--neutral"><%= routine[:status_label] %></span>
           <% else %>
             <span class="crm-tag crm-tag--success">Ativa · <%= routine[:frequency] %></span>
           <% end %>
@@ -44,7 +46,7 @@
               <%= button_to routine_on ? 'Desligar' : 'Ligar', toggle_routine_custom_automations_path(kind: @current_tab),
                             class: "crm-btn #{routine_on ? 'crm-btn--secondary' : 'crm-btn--primary'} automations-card__cta" %>
             <% end %>
-            <%= button_to 'Rodar agora', run_routine_custom_automations_path(kind: @current_tab),
+            <%= button_to routine[:run_label] || 'Rodar agora', run_routine_custom_automations_path(kind: @current_tab),
                           class: 'crm-btn crm-btn--secondary automations-card__cta' %>
           <% end %>
         </div>

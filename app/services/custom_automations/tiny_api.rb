@@ -11,6 +11,8 @@ module CustomAutomations
     INVOICE_TIMEOUT = 600
 
     class Error < StandardError; end
+    # Resposta ilegível: o Tiny pode ter feito o que foi pedido.
+    class UnclearResponse < Error; end
 
     def initialize(token, throttle: 1.0, rate_limit_wait: 60)
       raise ArgumentError, 'Token do Tiny não configurado' if token.blank?
@@ -53,6 +55,34 @@ module CustomAutomations
 
     def emit_invoice(id)
       call('nota.fiscal.emitir.php', id: id, enviarEmail: 'N')
+    end
+
+    # XML da nota, como a SEFAZ autorizou. Este endpoint responde em XML, com a nota dentro de <xml_nfe>.
+    def invoice_xml(id)
+      sleep(@throttle) if @throttle.positive?
+      response = HTTParty.post("#{BASE_URL}/nota.fiscal.obter.xml.php", body: { token: @token, formato: 'json', id: }, timeout: 60, format: :plain)
+      xml = response.body.to_s.dup.force_encoding('UTF-8')
+      xml[%r{<nfeProc.*</nfeProc>}m] || raise(Error, 'O Tiny ainda não tem o XML autorizado desta nota.')
+    rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError
+      raise Error, 'O Tiny não respondeu ao pedido do XML. Tente de novo.'
+    end
+
+    # Inclui uma nota de entrada pelo XML, sem lançar estoque. Devolve o id (ou nil, se o Tiny não disser).
+    def import_invoice_xml(xml)
+      result = call('nota.fiscal.incluir.xml.php', timeout: INVOICE_TIMEOUT, xml:, lancar_estoque: 'N')
+      registro = records(result).first || result['registro'] || result
+      raise Error, format_errors(registro['erros']) if registro['status'] && registro['status'] != 'OK'
+
+      (registro['id'] || registro['idNotaFiscal'] || registro['id_nota_fiscal']).presence&.to_s
+    end
+
+    # Lança o estoque da nota no depósito padrão da conta.
+    def post_invoice_stock(id)
+      call('nota.fiscal.lancar.estoque.php', timeout: INVOICE_TIMEOUT, id:)
+    end
+
+    def stock(id)
+      call('produto.obter.estoque.php', id:)['produto']
     end
 
     # Uma página (100 itens) do cadastro inteiro: pais (P), variações (V) e simples (N).
@@ -107,7 +137,7 @@ module CustomAutomations
         raise Error, "Tiny #{endpoint}: #{format_errors(Array(retorno['erros']) + record_errors)}"
       end
     rescue JSON::ParserError
-      raise Error, "Tiny #{endpoint}: resposta inválida"
+      raise UnclearResponse, "Tiny #{endpoint}: resposta inválida"
     end
 
     # Com um registro só, o Tiny devolve "registros" como objeto

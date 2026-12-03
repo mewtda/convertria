@@ -1,0 +1,78 @@
+<% account = CustomAutomations::PurchaseTransferSync.source_account(@client) %>
+<% info = CustomAutomationSetting.find_by(client: @client, kind:)&.settings || {} %>
+<% transfers = @client.tiny_transfers.recent.limit(200).to_a %>
+<% money = ->(v) { number_to_currency(v, unit: 'R$ ', separator: ',', delimiter: '.') } %>
+<% labels = { 'create_note' => 'Gerar nota de transferência', 'emit' => 'Aprovar e emitir', 'import' => 'Dar entrada na 03', 'post_stock' => 'Lançar estoque' } %>
+<% confirms = { 'create_note' => 'Gerar a nota de saída no Tiny da 01? Ela fica pendente, sem emitir.',
+                'emit' => 'Emitir a nota na SEFAZ? Confira antes no Tiny da 01: CFOP, valores e impostos.',
+                'import' => 'Dar entrada desta nota na 03 e lançar o estoque no depósito padrão?',
+                'post_stock' => 'Lançar o estoque desta nota de entrada na 03?' } %>
+<div class="crm-card custom-automations-history">
+  <h2 class="custom-automations-history__title">Ordens de compra atendidas na 01 (a partir de <%= CustomAutomations::PurchaseTransferSync::START_DATE.strftime('%d/%m/%Y') %>)</h2>
+  <% unless account&.connected? %>
+    <p class="custom-automations-history__empty">A conta 01 (20.203.489/0001-06) ainda não está conectada. <%= account&.connection_error %>
+      <% if current_user.admin? %><%= link_to 'Abrir a aba Tiny do cliente', edit_client_path(@client, anchor: 'tiny') %><% end %></p>
+  <% end %>
+  <p class="custom-automations-history__empty">Nenhuma nota sai sozinha: cada passo só roda quando você clica.
+    O estoque entra no <strong>depósito padrão</strong> da 03: deixe o Fullfillment Log+ como padrão no Tiny antes de dar entrada.
+    <% if info['refreshed_at'] %>Lista atualizada em <%= l(Time.zone.parse(info['refreshed_at']), format: '%d/%m/%Y %H:%M') %>.<% end %>
+    <%= info['last_error'] %></p>
+
+  <% if transfers.empty? %>
+    <p class="custom-automations-history__empty">Nenhuma ordem atendida encontrada ainda.</p>
+  <% else %>
+    <div class="custom-automations-table-wrap">
+      <table class="crm-table">
+        <thead><tr><th>Ordem</th><th>Fornecedor</th><th class="text-right">Valor</th><th>Nota da 01</th><th>Entrada na 03</th><th>Situação</th><th></th></tr></thead>
+        <tbody>
+          <% transfers.each do |t| %>
+            <tr>
+              <td><%= t.order_number %><br><small><%= t.order_date.strftime('%d/%m/%Y') %></small></td>
+              <td><%= t.supplier %></td>
+              <td class="text-right"><%= money.call(t.order_total) %><% if t.note_total %><br><small>nota: <%= money.call(t.note_total) %></small><% end %></td>
+              <td><%= t.out_note_number.presence || t.out_note_id || '—' %></td>
+              <td><%= t.in_note_id ? "id #{t.in_note_id}" : '—' %></td>
+              <td><span class="crm-tag crm-tag--<%= t.tag_class %>"><%= t.status_label %></span>
+                <% if t.error_message.present? %><br><small class="tiny-transfer__error"><%= t.error_message %></small><% end %></td>
+              <td class="text-right">
+                <% if (step = t.next_step) %>
+                  <%= button_to t.error_message.present? ? "Reexecutar: #{labels[step].downcase}" : labels[step], run_tiny_transfer_path(t, step:), class: 'crm-btn crm-btn--primary', onclick: "return confirm(#{confirms[step].to_json})" %>
+                <% end %>
+                <% if t.status.in?(%w[pending ignored]) %>
+                  <%= button_to t.status == 'ignored' ? 'Voltar para a lista' : 'Ignorar', ignore_tiny_transfer_path(t), class: 'crm-btn crm-btn--secondary' %>
+                <% end %>
+                <% if t.needs_check? %>
+                  <%= form_with url: resolve_tiny_transfer_path(t), class: 'tiny-transfer__resolve' do %>
+                    <% unless t.status == 'check_posting' %><input type="text" name="note_id" inputmode="numeric" class="crm-input" placeholder="Id da nota no Tiny" aria-label="Id da nota no Tiny"><% end %>
+                    <button type="submit" name="done" value="1" class="crm-btn crm-btn--secondary">Já foi feito</button>
+                    <button type="submit" name="done" value="0" class="crm-btn crm-btn--secondary" onclick="return confirm('Você conferiu no Tiny que isto NÃO foi feito?')">Não foi feito</button>
+                  <% end %>
+                <% end %>
+              </td>
+            </tr>
+            <% if t.stock_before.present? %>
+              <tr><td colspan="7">
+                <details <%= 'open' if t == transfers.find { |x| x.stock_before.present? } %>>
+                  <summary>Estoque antes da entrada e agora<%= " (lido em #{l(t.stock_checked_at, format: '%d/%m/%Y %H:%M')})" if t.stock_checked_at %></summary>
+                  <table class="crm-table">
+                    <thead><tr><th>SKU</th><th class="text-right">Entrou na nota</th><th class="text-right">Fullfillment Log+</th><th class="text-right">Tiny 03 (total)</th><th class="text-right">Reservado no Tiny</th><th class="text-right">Shopify</th></tr></thead>
+                    <tbody>
+                      <% t.stock_before.each do |sku, before| %>
+                        <% after = t.stock_after[sku] || {} %>
+                        <tr><td><%= sku %></td>
+                          <td class="text-right"><%= t.items.select { |i| i['sku'] == sku }.sum { |i| i['quantity'].to_d }.to_s('F').delete_suffix('.0') %></td>
+                          <% %w[deposit tiny reserved shopify].each do |key| %><td class="text-right"><%= before[key] || '—' %> → <%= after[key] || '—' %></td><% end %></tr>
+                      <% end %>
+                    </tbody>
+                  </table>
+                  <%= button_to 'Reler estoque agora', check_stock_tiny_transfer_path(t), class: 'crm-btn crm-btn--secondary' %>
+                </details>
+              </td></tr>
+            <% end %>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</div>
+<% if transfers.any?(&:running?) %><script>setTimeout(function () { window.location.reload(); }, 5000);</script><% end %>

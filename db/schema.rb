@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_03_130000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_03_140000) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -1072,6 +1072,32 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_03_130000) do
     t.index ["client_id"], name: "index_tiny_accounts_on_client_id"
   end
 
+  create_table "tiny_transfers", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.string "tiny_order_id", null: false
+    t.string "order_number"
+    t.date "order_date", null: false
+    t.string "supplier"
+    t.decimal "order_total", precision: 12, scale: 2
+    t.string "status", default: "pending", null: false
+    t.datetime "step_started_at"
+    t.jsonb "items", default: [], null: false
+    t.decimal "note_total", precision: 12, scale: 2
+    t.string "out_note_id"
+    t.string "out_note_number"
+    t.datetime "emitted_at"
+    t.string "in_note_id"
+    t.datetime "stock_posted_at"
+    t.jsonb "stock_before", default: {}, null: false
+    t.jsonb "stock_after", default: {}, null: false
+    t.datetime "stock_checked_at"
+    t.text "error_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id", "tiny_order_id"], name: "index_tiny_transfers_on_client_id_and_tiny_order_id", unique: true
+    t.index ["client_id"], name: "index_tiny_transfers_on_client_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "name"
     t.string "phone"
@@ -1275,6 +1301,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_03_130000) do
   add_foreign_key "size_chart_settings", "clients"
   add_foreign_key "size_charts", "clients"
   add_foreign_key "tiny_accounts", "clients"
+  add_foreign_key "tiny_transfers", "clients"
   add_foreign_key "users", "clients"
   add_foreign_key "users", "profiles"
   add_foreign_key "whatsapp_chat_messages", "users", on_delete: :nullify

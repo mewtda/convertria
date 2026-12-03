@@ -27,12 +27,19 @@ class CustomAutomationsController < ApplicationController
       CustomAutomations::RoutineJob.perform_later(kind, @client.id, true)
       redirect_to edit_routine_custom_automations_path(kind:), notice: 'Enviando agora para a lista de destinatários.'
     elsif CustomAutomations::Registry.routine(kind)[:toggleable]
+      CustomAutomations::StockSyncProgress.queued!(@client) if kind == CustomAutomations::TinyStockSync::KIND
       CustomAutomations::RoutineJob.perform_later(kind, @client.id, true)
       redirect_to custom_automations_path(tab: kind), notice: 'Rotina enfileirada — roda em instantes.'
     else
       CustomAutomations::RoutineJob.perform_later(kind, @client.id)
       redirect_to custom_automations_path(tab: kind), notice: 'Rotina enfileirada — roda em instantes.'
     end
+  end
+
+  # A tela pergunta de 5 em 5 segundos enquanto há sincronização na fila ou rodando.
+  def stock_sync_status
+    setting = CustomAutomationSetting.find_by(client: @client, kind: CustomAutomations::TinyStockSync::KIND)
+    render json: CustomAutomations::StockSyncProgress.new(setting).to_h
   end
 
   # Liga/desliga as rotinas com chave (toggleable) no Registry.

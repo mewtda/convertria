@@ -57,6 +57,20 @@ module CustomAutomations
         options: { token_env: 'FERNANDA_FARAH_TINY_ECOMMERCE_TOKEN', deposit: 'Fullfillment Log+' },
         status_partial: 'custom_automations/routines/tiny_stock_sync_status',
         client_keys: %w[fernandafarah]
+      },
+      # A rotina só atualiza a lista; as notas saem por clique (TinyTransfersController).
+      'tiny_purchase_transfer' => {
+        title: 'Compra atendida na 01 → transferência e entrada na 03',
+        tab_label: 'Compra → 03',
+        description: 'Lista as ordens de compra atendidas no Tiny da 01. Em cada uma você gera a nota de transferência, ' \
+                     'emite e dá entrada na 03 pelo XML, com o estoque lançado.',
+        icon: 'fa-solid fa-right-left',
+        frequency: 'A cada 10 minutos',
+        status_label: 'Execução automática desligada: só roda quando você clicar na linha',
+        run_label: 'Atualizar lista',
+        service: 'CustomAutomations::PurchaseTransferSync',
+        status_partial: 'custom_automations/routines/tiny_purchase_transfer_status',
+        client_keys: %w[fernandafarah]
       }
     }.freeze
 
