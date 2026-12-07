@@ -14,6 +14,7 @@ module HomeHelper
   # Logo sem entrada aqui aparece na faixa, só que sem link.
   CLIENT_SITES = {
     'allie'                                        => 'https://alliebrand.com.br/',
+    'bemushin'                                     => 'https://bemushin.com/',
     'brysa'                                        => 'https://brysabysa.com.br/',
     'DUNAS-BRANCO'                                 => 'https://dunasdn.com/',
     'email-2024'                                   => 'https://lojaoneway.com/',

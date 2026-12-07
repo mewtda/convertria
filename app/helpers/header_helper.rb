@@ -26,13 +26,18 @@ module HeaderHelper
 
   PLATFORM_ICONS = {
     shopify: { icon: 'fa-brands fa-shopify', label: 'Shopify' },
-    nuvemshop: { icon: 'fa-solid fa-cloud', label: 'Nuvemshop' }
+    nuvemshop: { image: 'logos/nuvemshop.svg', label: 'Nuvemshop' }
   }.freeze
 
   # Ícone da plataforma da loja (Shopify, Nuvemshop) ao lado do nome do cliente.
   def platform_icon(client)
     platform = PLATFORM_ICONS[client&.platform]
     return ''.html_safe unless platform
+
+    if platform[:image]
+      return image_tag(platform[:image], class: "crm-platform-icon crm-platform-icon--#{client.platform}",
+                                         alt: platform[:label], title: platform[:label])
+    end
 
     content_tag(:i, '', class: "#{platform[:icon]} crm-platform-icon crm-platform-icon--#{client.platform}",
                         title: platform[:label], 'aria-label': platform[:label], role: 'img')
