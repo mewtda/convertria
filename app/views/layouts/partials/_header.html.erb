@@ -9,7 +9,7 @@
     <% crumb_client = crm_current_client %>
     <% if crumb_client %>
       <%= ws_badge(crumb_client.name) %>
-      <span class="crm-header__crumb-client"><%= crumb_client.name %></span>
+      <span class="crm-header__crumb-client"><%= crumb_client.name %> <%= platform_icon(crumb_client) %></span>
     <% end %>
     <% if content_for?(:title) %>
       <% if crumb_client %><span class="crm-header__crumb-sep">/</span><% end %>

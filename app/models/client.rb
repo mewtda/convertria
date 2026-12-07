@@ -117,6 +117,13 @@ class Client < ApplicationRecord
     shopify_shop_url.present? && shopify_access_token.present?
   end
 
+  # Plataforma da loja, para o ícone ao lado do nome (seletor de cliente, breadcrumb, lista).
+  def platform
+    if nuvemshop_store_url.present? || nuvemshop_store_id.present? then :nuvemshop
+    elsif shopify_shop_url.present? then :shopify
+    end
+  end
+
   def nuvemshop_configured?
     nuvemshop_store_id.present? && nuvemshop_access_token.present?
   end

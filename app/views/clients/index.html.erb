@@ -71,7 +71,7 @@
               <div class="clients-table__client">
                 <div class="clients-table__avatar"><%= initials.presence || '?' %></div>
                 <div>
-                  <div class="clients-table__name"><%= client.name %></div>
+                  <div class="clients-table__name"><%= client.name %> <%= platform_icon(client) %></div>
                   <div class="clients-table__id">ID #<%= client.id %></div>
                 </div>
               </div>
