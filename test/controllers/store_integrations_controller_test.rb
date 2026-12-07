@@ -127,4 +127,13 @@ class StoreIntegrationsControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "a.crm-sidebar__link[href='#{store_integrations_path}']", text: /Integrações/
   end
+
+  test 'the footer shows the Shopify and Nuvemshop partner badges' do
+    sign_in build_user(client: build_client)
+
+    get store_integrations_path
+
+    assert_select '.crm-footer img[alt="Shopify Partner"]'
+    assert_select '.crm-footer img[alt="Nuvemshop Next Partner"]'
+  end
 end
