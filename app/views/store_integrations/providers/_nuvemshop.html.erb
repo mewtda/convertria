@@ -1,33 +1,46 @@
-<%# Campos da integração nuvemshop (tela em Integrações). Locais: form, client, read_only. %>
-<% nuvemshop_configured = client.nuvemshop_configured? %>
-<div class="cform-section">
-  <div class="cform-field">
-    <%= form.label :nuvemshop_store_url, 'Endereço da loja Nuvemshop', class: 'crm-label' %>
-    <%= form.text_field :nuvemshop_store_url, class: 'crm-input', placeholder: 'sualoja.lojavirtualnuvem.com.br', disabled: read_only %>
-    <span class="cform-field__hint">Domínio do painel da loja, sem "https://" e sem "/admin" (ex.: shopaylla2.lojavirtualnuvem.com.br). Salve antes de conectar.</span>
+<%# Nuvemshop: conectado / como conectar. Locais: form, client. %>
+<% connected = client.nuvemshop_configured? %>
+<% if connected %>
+  <div class="integ-state integ-state--ok">
+    <i class="fa-solid fa-circle-check"></i>
+    <div><b>Loja conectada: <%= client.nuvemshop_store_url.presence || "loja #{client.nuvemshop_store_id}" %></b>
+      <span>
+        <%= "Conectada em #{l(client.nuvemshop_connected_at, format: :short)}." if client.nuvemshop_connected_at %>
+        <%= client.nuvemshop_synced_at ? "Última atualização: #{l(client.nuvemshop_synced_at, format: :short)}." : 'Importando pedidos, clientes e produtos…' %>
+      </span></div>
   </div>
+<% elsif !Nuvemshop::Oauth.configured? %>
+  <div class="integ-state integ-state--warn"><i class="fa-solid fa-triangle-exclamation"></i>
+    <div><b>App da Nuvemshop sem configuração no servidor</b><span>Falta o NUVEMSHOP_CLIENT_SECRET.</span></div></div>
+<% end %>
 
-  <% if client.persisted? %>
-    <% if nuvemshop_configured %>
-      <div class="cform-alert cform-alert--success">
-        <span>
-          Loja Nuvemshop <%= client.nuvemshop_store_id %> conectada
-          <%= "em #{l(client.nuvemshop_connected_at, format: :short)}" if client.nuvemshop_connected_at %>.
-          <%= client.nuvemshop_synced_at ? "Última sincronização: #{l(client.nuvemshop_synced_at, format: :short)}." : 'Importando pedidos, clientes e produtos…' %>
-        </span>
+<section class="integ-section">
+  <h3 class="integ-section__title"><%= connected ? 'Conexão' : 'Como conectar' %></h3>
+  <ol class="integ-steps">
+    <li>
+      <span class="integ-step__num">1</span>
+      <div class="integ-step__body">
+        <% if current_user.admin? %>
+          <%= form.label :nuvemshop_store_url, 'Endereço da loja na Nuvemshop', class: 'crm-label' %>
+          <%= form.text_field :nuvemshop_store_url, class: 'crm-input', placeholder: 'sualoja.lojavirtualnuvem.com.br' %>
+          <span class="cform-field__hint">O endereço do painel da loja, sem "https://" e sem "/admin".</span>
+        <% else %>
+          <b>Endereço da loja</b>
+          <span class="cform-field__hint"><%= client.nuvemshop_store_url.presence || 'A equipe Convertria cadastra o endereço da sua loja.' %></span>
+        <% end %>
       </div>
-    <% elsif !Nuvemshop::Oauth.configured? %>
-      <div class="cform-alert cform-alert--warning">
-        <span>O app da Nuvemshop ainda não está configurado no servidor (NUVEMSHOP_CLIENT_SECRET).</span>
+    </li>
+    <li>
+      <span class="integ-step__num">2</span>
+      <div class="integ-step__body">
+        <b>Autorize o app na Nuvemshop</b>
+        <span class="cform-field__hint">Abre o painel da loja para aprovar o app. Entre com um usuário que pode instalar aplicativos.</span>
+        <% if current_user.admin? %>
+          <%= form.button connected ? 'Salvar e reconectar' : 'Salvar e conectar', name: 'connect', value: '1', class: 'crm-btn crm-btn--primary integ-step__action' %>
+        <% elsif client.nuvemshop_store_url.present? && Nuvemshop::Oauth.configured? %>
+          <%= link_to connected ? 'Reconectar' : 'Conectar', client_nuvemshop_auth_path(client), class: 'crm-btn crm-btn--primary integ-step__action' %>
+        <% end %>
       </div>
-    <% end %>
-
-    <% if client.nuvemshop_store_url.present? && !read_only && Nuvemshop::Oauth.configured? %>
-      <div class="cform-field">
-        <%= link_to(nuvemshop_configured ? 'Reconectar Nuvemshop' : 'Conectar Nuvemshop', client_nuvemshop_auth_path(client),
-                    class: 'crm-btn crm-btn--primary', style: 'margin-top: 8px;') %>
-        <span class="cform-field__hint">Abre o painel da loja para autorizar o app "Mewtda CRM". Precisa estar logado na loja com permissão de Aplicativos.</span>
-      </div>
-    <% end %>
-  <% end %>
-</div>
+    </li>
+  </ol>
+</section>

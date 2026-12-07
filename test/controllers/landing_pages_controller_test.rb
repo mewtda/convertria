@@ -86,7 +86,7 @@ class LandingPagesControllerTest < ActionDispatch::IntegrationTest
     get store_integration_path('shopify')
 
     assert_response :success
-    assert_match 'Token da Storefront API', response.body
+    assert_match 'Produtos nas landing pages', response.body
     assert_match 'client[shopify_storefront_token]', response.body
   end
 end

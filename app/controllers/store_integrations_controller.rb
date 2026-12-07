@@ -17,6 +17,8 @@ class StoreIntegrationsController < ApplicationController
     StoreIntegration::SECRET_FIELDS.each { |secret| attrs.delete(secret) if attrs.key?(secret) && attrs[secret].blank? }
 
     if @client.update(attrs)
+      return redirect_to(connect_url) if params[:connect].present? && connect_url
+
       redirect_to store_integration_path(@integration, **client_scope), notice: "#{@integration.name}: configurações salvas."
     else
       render :show, status: :unprocessable_entity
@@ -43,6 +45,18 @@ class StoreIntegrationsController < ApplicationController
   def set_integration
     @integration = StoreIntegration.find_for(current_user, params[:provider])
     raise ActionController::RoutingError, 'Integração não encontrada' unless @integration
+  end
+
+  # Botão "Salvar e conectar": depois de salvar, abre a autorização da plataforma (quando dá para abrir).
+  def connect_url
+    case @integration.key
+    when 'shopify'
+      client_shopify_auth_path(@client, shop: @client.shopify_shop_url) if @client.shopify_app_configured? && @client.shopify_shop_url.present?
+    when 'nuvemshop'
+      client_nuvemshop_auth_path(@client) if @client.nuvemshop_store_url.present? && Nuvemshop::Oauth.configured?
+    when 'google'
+      client_google_ads_connect_path(@client)
+    end
   end
 
   # Para a equipe Mewtda o link leva o cliente junto; quem é da loja não precisa.

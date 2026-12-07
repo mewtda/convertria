@@ -136,4 +136,29 @@ class StoreIntegrationsControllerTest < ActionDispatch::IntegrationTest
     assert_select '.crm-footer img[alt="Shopify Partner"]'
     assert_select '.crm-footer img[alt="Nuvemshop Next Partner"]'
   end
+
+  test 'store users see simple steps; the technical Shopify fields are only for the Convertria team' do
+    client = build_client
+    sign_in build_user(client: client)
+
+    get store_integration_path('shopify')
+
+    assert_select '.integ-steps'
+    assert_select '#client_shopify_shop_url'
+    assert_select '#client_shopify_api_secret', count: 0
+    assert_select '#client_cart_link_domain', count: 0
+    assert_select '.integ-advanced', count: 0
+    assert_match 'chame o suporte', response.body
+  end
+
+  test 'Salvar e conectar saves and opens the platform authorization' do
+    client = build_client(shopify_api_key: 'key', shopify_api_secret: 'secret')
+    sign_in build_user(admin: true)
+
+    patch store_integration_path('shopify', client_id: client.id),
+          params: { connect: '1', client: { shopify_shop_url: 'loja.myshopify.com' } }
+
+    assert_redirected_to client_shopify_auth_path(client, shop: 'loja.myshopify.com')
+    assert_equal 'loja.myshopify.com', client.reload.shopify_shop_url
+  end
 end

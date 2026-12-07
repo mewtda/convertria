@@ -1,23 +1,34 @@
-<%# Campos da integração google (tela em Integrações). Locais: form, client, read_only. %>
-<% google_configured = client.google_ads_connected_at.present? %>
-<div class="cform-section">
-  <div class="cform-field">
-    <%= form.label :google_ads_customer_id, 'Customer ID', class: 'crm-label' %>
-    <%= form.text_field :google_ads_customer_id, class: 'crm-input', placeholder: '1234567890', disabled: read_only %>
-    <span class="cform-field__hint">ID de 10 dígitos da conta Google Ads do cliente, sem hífens.</span>
+<%# Google Ads: conectado / como conectar. Locais: form, client. %>
+<% connected = client.google_ads_connected_at.present? %>
+<% if connected %>
+  <div class="integ-state integ-state--ok">
+    <i class="fa-solid fa-circle-check"></i>
+    <div><b>Google Ads conectado<%= " · conta #{client.google_ads_customer_id}" if client.google_ads_customer_id.present? %></b>
+      <span>Conectado em <%= l(client.google_ads_connected_at, format: '%d/%m/%Y %H:%M') %>. O investimento entra em Custos, ROAS e CAC.</span></div>
+    <button type="submit" form="google-ads-disconnect-form" class="crm-btn crm-btn--secondary" onclick="return confirm('Desconectar o Google Ads?');">Desconectar</button>
   </div>
+<% end %>
 
-  <% if client.persisted? %>
-    <% if google_configured %>
-      <div class="cform-alert cform-alert--success">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        <span>Conectado em <%= l(client.google_ads_connected_at, format: '%d/%m/%Y %H:%M') %>.</span>
-        <button type="submit" form="google-ads-disconnect-form" class="crm-btn crm-btn--secondary" style="margin-left: auto;" onclick="return confirm('Tem certeza que deseja desconectar o Google Ads?');">Desconectar</button>
+<section class="integ-section">
+  <h3 class="integ-section__title"><%= connected ? 'Dados da conexão' : 'Como conectar' %></h3>
+  <ol class="integ-steps">
+    <li>
+      <span class="integ-step__num">1</span>
+      <div class="integ-step__body">
+        <%= form.label :google_ads_customer_id, 'ID da conta do Google Ads', class: 'crm-label' %>
+        <%= form.text_field :google_ads_customer_id, class: 'crm-input', placeholder: '1234567890' %>
+        <span class="cform-field__hint">Os 10 números que aparecem no canto de cima do Google Ads, sem os traços.</span>
       </div>
-    <% else %>
-      <%= link_to 'Conectar Google Ads', client_google_ads_connect_path(client), class: 'crm-btn crm-btn--primary' %>
+    </li>
+    <% unless connected %>
+      <li>
+        <span class="integ-step__num">2</span>
+        <div class="integ-step__body">
+          <b>Entre com a conta Google que gerencia os anúncios</b>
+          <span class="cform-field__hint">Abre o Google para você autorizar a leitura dos custos.</span>
+          <%= form.button 'Salvar e conectar com o Google', name: 'connect', value: '1', class: 'crm-btn crm-btn--primary integ-step__action' %>
+        </div>
+      </li>
     <% end %>
-  <% end %>
-</div>
+  </ol>
+</section>
