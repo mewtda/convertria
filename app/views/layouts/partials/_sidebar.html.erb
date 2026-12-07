@@ -1,7 +1,7 @@
 <aside class="crm-sidebar" id="crm-sidebar">
   <%= link_to crm_path, class: 'crm-sidebar__brand' do %>
-    <%= image_tag 'admin/meu-crm-logo-roxo.png', alt: 'MeuCRM', class: 'crm-sidebar__logo crm-sidebar__logo--light' %>
-    <%= image_tag 'admin/meu-crm-logo-roxo-dark.png', alt: 'MeuCRM', class: 'crm-sidebar__logo crm-sidebar__logo--dark' %>
+    <%= image_tag 'admin/convertria-logo.png', alt: 'Convertria CRM', class: 'crm-sidebar__logo crm-sidebar__logo--light' %>
+    <%= image_tag 'admin/convertria-logo-dark.png', alt: 'Convertria CRM', class: 'crm-sidebar__logo crm-sidebar__logo--dark' %>
   <% end %>
 
   <%# Cliente atual, como o workspace do ClickUp. Admin troca por aqui. %>
@@ -10,7 +10,7 @@
     <div class="crm-ws" id="crm-ws">
       <button type="button" class="crm-ws__btn" id="crm-ws-toggle" aria-haspopup="true" aria-expanded="false">
         <%= ws_badge(ws_client&.name) %>
-        <span class="crm-ws__name"><%= ws_client&.name || 'Selecionar cliente' %></span>
+        <span class="crm-ws__name"><%= ws_client&.name || 'Selecionar cliente' %> <%= platform_icon(ws_client) %></span>
         <i class="fa-solid fa-chevron-down crm-ws__chevron"></i>
       </button>
       <div class="crm-ws__menu" id="crm-ws-menu" hidden>
@@ -18,7 +18,7 @@
         <% Client.where(active: true).order(:name).each do |client| %>
           <button type="button" class="crm-ws__item" onclick="updateSelectedClient(<%= client.id %>)">
             <%= ws_badge(client.name) %>
-            <span><%= client.name %></span>
+            <span><%= client.name %> <%= platform_icon(client) %></span>
             <% if ws_client&.id == client.id %><i class="fa-solid fa-check"></i><% end %>
           </button>
         <% end %>
@@ -31,7 +31,7 @@
     <div class="crm-ws">
       <div class="crm-ws__btn crm-ws__btn--static">
         <%= ws_badge(ws_client.name) %>
-        <span class="crm-ws__name"><%= ws_client.name %></span>
+        <span class="crm-ws__name"><%= ws_client.name %> <%= platform_icon(ws_client) %></span>
       </div>
     </div>
   <% end %>
@@ -101,7 +101,7 @@
         });
       })();
     </script>
-    <a class="crm-sidebar__link" href="https://wa.me/5516991997608?text=Olá,%20preciso%20de%20suporte%20no%20CRM." target="_blank" rel="noopener">
+    <a class="crm-sidebar__link" href="https://wa.me/5516992333055?text=Olá,%20preciso%20de%20suporte%20no%20CRM." target="_blank" rel="noopener">
       <i class="fa-brands fa-whatsapp crm-fa"></i>
       Falar no suporte
     </a>

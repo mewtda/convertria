@@ -23,4 +23,18 @@ module HeaderHelper
     color = WS_BADGE_HUES[name.sum % WS_BADGE_HUES.size]
     content_tag(:span, name[0].upcase, class: 'crm-ws__badge', style: "background: #{color}")
   end
+
+  PLATFORM_ICONS = {
+    shopify: { icon: 'fa-brands fa-shopify', label: 'Shopify' },
+    nuvemshop: { icon: 'fa-solid fa-cloud', label: 'Nuvemshop' }
+  }.freeze
+
+  # Ícone da plataforma da loja (Shopify, Nuvemshop) ao lado do nome do cliente.
+  def platform_icon(client)
+    platform = PLATFORM_ICONS[client&.platform]
+    return ''.html_safe unless platform
+
+    content_tag(:i, '', class: "#{platform[:icon]} crm-platform-icon crm-platform-icon--#{client.platform}",
+                        title: platform[:label], 'aria-label': platform[:label], role: 'img')
+  end
 end

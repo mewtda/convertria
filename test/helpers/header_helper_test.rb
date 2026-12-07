@@ -66,4 +66,15 @@ class HeaderHelperTest < ActionView::TestCase
       assert item[:desc].present?
     end
   end
+
+  test 'platform_icon shows the store platform next to the client name' do
+    nuvem = Client.new(name: 'Aylla', nuvemshop_store_url: 'shopaylla2.lojavirtualnuvem.com.br')
+    shopify = Client.new(name: 'Dunas', shopify_shop_url: 'dunas.myshopify.com')
+
+    assert_includes platform_icon(nuvem), 'crm-platform-icon--nuvemshop'
+    assert_includes platform_icon(nuvem), 'title="Nuvemshop"'
+    assert_includes platform_icon(shopify), 'fa-shopify'
+    assert_equal '', platform_icon(Client.new(name: 'Sem loja'))
+    assert_equal '', platform_icon(nil)
+  end
 end

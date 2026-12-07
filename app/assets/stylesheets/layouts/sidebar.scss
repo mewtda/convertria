@@ -23,7 +23,7 @@
   width: auto;
 }
 
-/* No tema escuro troca pela versão com "Meu" e "by Mewtda" em branco
+/* No tema escuro troca pela versão com "Convertria CRM" e "by" em branco
    (inverter o logo inteiro apagava o roxo e o check) */
 .crm-sidebar__logo--dark { display: none; }
 :root.theme-dark .crm-sidebar__logo--light { display: none; }
@@ -450,3 +450,13 @@ html.crm-nav-compact .crm-sidebar__link:has(.crm-sidebar__desc) .crm-sidebar__su
 .crm-sidebar__soon { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--warning-bg); color: var(--warning-fg); font-size: 10px; font-weight: 600; vertical-align: 1px; }
 .crm-sidebar__link--soon { cursor: default; opacity: .7; }
 .crm-sidebar__link--soon:hover { background: none; }
+
+// Plataforma da loja ao lado do nome do cliente (HeaderHelper#platform_icon).
+.crm-platform-icon {
+  font-size: 0.9em;
+  margin-left: 2px;
+  vertical-align: -1px;
+}
+
+.crm-platform-icon--shopify { color: #95bf47; }
+.crm-platform-icon--nuvemshop { color: #2c63d6; }
