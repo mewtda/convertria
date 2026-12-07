@@ -22,6 +22,7 @@ class Client < ApplicationRecord
   has_many :whatsapp_templates, dependent: :destroy
   has_many :email_suppressions, dependent: :destroy
   has_many :campaigns, dependent: :destroy
+  has_many :flows, dependent: :destroy
   has_many :message_usages, dependent: :delete_all
   has_many :customer_profiles, dependent: :delete_all
   has_many :customers, dependent: :nullify

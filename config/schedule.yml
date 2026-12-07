@@ -80,3 +80,14 @@ nuvemshop_recent_sync:
   cron: "17 * * * *"
   class: "Nuvemshop::RecentSyncJob"
   queue: default
+
+# Funis: anda com quem está esperando (a cada minuto) e inscreve quem disparou os gatilhos (a cada 5 minutos).
+flows_tick:
+  cron: "* * * * *"
+  class: "Flows::TickJob"
+  queue: default
+
+flows_enroll:
+  cron: "*/5 * * * *"
+  class: "Flows::EnrollJob"
+  queue: default

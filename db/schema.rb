@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_06_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_07_120000) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -646,6 +646,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_06_120000) do
     t.datetime "occurred_at", null: false
     t.datetime "created_at", null: false
     t.bigint "order_confirmation_delivery_id"
+    t.bigint "flow_delivery_id"
     t.index "ses_message_id, event_type, occurred_at, COALESCE(link, ''::text)", name: "index_email_events_uniqueness", unique: true
     t.index ["back_in_stock_alert_id"], name: "index_email_events_on_back_in_stock_alert_id"
     t.index ["campaign_id", "event_type"], name: "index_email_events_on_campaign_id_and_event_type"
@@ -653,6 +654,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_06_120000) do
     t.index ["campaign_recipient_id"], name: "index_email_events_on_campaign_recipient_id"
     t.index ["client_id", "source", "event_type", "occurred_at"], name: "idx_on_client_id_source_event_type_occurred_at_7ae9f738a7"
     t.index ["client_id"], name: "index_email_events_on_client_id"
+    t.index ["flow_delivery_id"], name: "index_email_events_on_flow_delivery_id"
     t.index ["order_confirmation_delivery_id"], name: "idx_email_events_order_confirmation"
   end
 
@@ -687,6 +689,80 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_06_120000) do
     t.jsonb "blocks", default: [], null: false
     t.jsonb "design", default: {}, null: false
     t.index ["client_id"], name: "index_email_templates_on_client_id"
+  end
+
+  create_table "flow_deliveries", force: :cascade do |t|
+    t.bigint "flow_run_id", null: false
+    t.bigint "flow_id", null: false
+    t.bigint "client_id", null: false
+    t.string "step_id", null: false
+    t.string "channel", null: false
+    t.string "status", null: false
+    t.string "email"
+    t.string "phone"
+    t.string "provider_message_id"
+    t.text "error"
+    t.datetime "sent_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id", "channel", "sent_at"], name: "index_flow_deliveries_on_client_id_and_channel_and_sent_at"
+    t.index ["client_id"], name: "index_flow_deliveries_on_client_id"
+    t.index ["flow_id", "step_id", "status"], name: "index_flow_deliveries_on_flow_id_and_step_id_and_status"
+    t.index ["flow_id"], name: "index_flow_deliveries_on_flow_id"
+    t.index ["flow_run_id", "step_id"], name: "index_flow_deliveries_on_flow_run_id_and_step_id", unique: true
+    t.index ["flow_run_id"], name: "index_flow_deliveries_on_flow_run_id"
+  end
+
+  create_table "flow_runs", force: :cascade do |t|
+    t.bigint "flow_id", null: false
+    t.bigint "client_id", null: false
+    t.bigint "customer_profile_id"
+    t.bigint "abandoned_checkout_id"
+    t.string "email"
+    t.string "phone"
+    t.string "name"
+    t.string "current_step_id"
+    t.datetime "next_run_at"
+    t.string "status", default: "active", null: false
+    t.string "exit_reason"
+    t.datetime "entered_at", null: false
+    t.datetime "finished_at"
+    t.jsonb "path", default: [], null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["abandoned_checkout_id"], name: "index_flow_runs_on_abandoned_checkout_id"
+    t.index ["client_id"], name: "index_flow_runs_on_client_id"
+    t.index ["customer_profile_id"], name: "index_flow_runs_on_customer_profile_id"
+    t.index ["flow_id", "abandoned_checkout_id"], name: "index_flow_runs_active_checkout", unique: true, where: "((status)::text = 'active'::text)"
+    t.index ["flow_id", "customer_profile_id"], name: "index_flow_runs_active_profile", unique: true, where: "((status)::text = 'active'::text)"
+    t.index ["flow_id"], name: "index_flow_runs_on_flow_id"
+    t.index ["status", "next_run_at"], name: "index_flow_runs_on_status_and_next_run_at"
+  end
+
+  create_table "flow_segment_members", force: :cascade do |t|
+    t.bigint "flow_id", null: false
+    t.bigint "customer_profile_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["flow_id", "customer_profile_id"], name: "index_flow_segment_members_on_flow_id_and_customer_profile_id", unique: true
+  end
+
+  create_table "flows", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.string "name", null: false
+    t.string "status", default: "draft", null: false
+    t.string "trigger_type", null: false
+    t.jsonb "trigger_config", default: {}, null: false
+    t.boolean "exit_on_purchase", default: true, null: false
+    t.jsonb "definition", default: {}, null: false
+    t.string "test_email"
+    t.string "test_phone"
+    t.datetime "activated_at"
+    t.datetime "enrolled_until"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id", "status"], name: "index_flows_on_client_id_and_status"
+    t.index ["client_id"], name: "index_flows_on_client_id"
   end
 
   create_table "goals", force: :cascade do |t|
@@ -1272,10 +1348,20 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_06_120000) do
   add_foreign_key "email_events", "campaign_recipients", on_delete: :cascade
   add_foreign_key "email_events", "campaigns", on_delete: :cascade
   add_foreign_key "email_events", "clients"
+  add_foreign_key "email_events", "flow_deliveries", on_delete: :nullify
   add_foreign_key "email_events", "order_confirmation_deliveries", on_delete: :nullify
   add_foreign_key "email_suppressions", "clients"
   add_foreign_key "email_suppressions", "email_templates", on_delete: :nullify
   add_foreign_key "email_templates", "clients"
+  add_foreign_key "flow_deliveries", "clients"
+  add_foreign_key "flow_deliveries", "flow_runs", on_delete: :cascade
+  add_foreign_key "flow_deliveries", "flows"
+  add_foreign_key "flow_runs", "abandoned_checkouts", on_delete: :nullify
+  add_foreign_key "flow_runs", "clients"
+  add_foreign_key "flow_runs", "customer_profiles", on_delete: :nullify
+  add_foreign_key "flow_runs", "flows"
+  add_foreign_key "flow_segment_members", "flows", on_delete: :cascade
+  add_foreign_key "flows", "clients"
   add_foreign_key "goals", "clients"
   add_foreign_key "integration_users", "clients"
   add_foreign_key "landing_page_leads", "landing_pages"

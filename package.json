@@ -7,16 +7,19 @@
     "@fortawesome/fontawesome-free": "^6.4.2",
     "@hotwired/stimulus": "^3.2.2",
     "@popperjs/core": "^2.11.8",
+    "@xyflow/react": "^13.0.3",
     "bootstrap": "^5.3.2",
     "datatables": "^1.10.18",
     "esbuild": "^0.19.3",
     "jquery": "^3.7.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "sass": "^1.68.0",
     "stimulus": "^3.2.2",
     "turbo": "^1.10.14"
   },
   "scripts": {
-    "build": "esbuild $(ls app/javascript/*.js | grep -v /application.js) --bundle --sourcemap --outdir=app/assets/builds",
+    "build": "esbuild $(ls app/javascript/*.js app/javascript/*.jsx | grep -v /application.js) --bundle --sourcemap --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --outdir=app/assets/builds",
     "build:css": "sass ./app/assets/stylesheets/admin.scss --no-source-map --load-path=node_modules"
   }
 }

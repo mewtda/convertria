@@ -1,0 +1,98 @@
+/* Editor de funis. Usa as cores do painel (tokens.scss). */
+.flow-editor-root { height: calc(100vh - var(--crm-header, 52px) - 2.5rem); min-height: 560px; }
+.flow-editor-loading { padding: 2rem; color: var(--fg-alt); }
+
+.fl-editor { display: flex; flex-direction: column; height: 100%; border: 1px solid var(--outline); border-radius: var(--radius);
+  background: var(--bg); overflow: hidden; }
+
+.fl-toolbar { display: flex; align-items: center; gap: .6rem; padding: .6rem .8rem; border-bottom: 1px solid var(--outline); flex-wrap: wrap; }
+.fl-toolbar__name { max-width: 340px; font-weight: 600; }
+.fl-toolbar__kpi { color: var(--fg-alt); font-size: .85rem; }
+.fl-toolbar__actions { margin-left: auto; display: flex; gap: .5rem; align-items: center; }
+.fl-toolbar__dirty { color: var(--warning-fg); font-size: .85rem; }
+
+.fl-message { padding: .55rem .9rem; font-size: .9rem; border-bottom: 1px solid var(--outline); }
+.fl-message--success { background: var(--success-bg); color: var(--success-fg); }
+.fl-message--danger { background: var(--danger-bg); color: var(--danger-fg); }
+
+.fl-body { position: relative; display: flex; flex: 1; min-height: 0; }
+.fl-canvas { flex: 1; min-width: 0; }
+.fl-canvas .react-flow { --xy-background-color: #f6f5f9; --xy-background-pattern-color: #d9dbe1;
+  --xy-minimap-background-color: #ffffff; --xy-controls-button-background-color: #ffffff; }
+.fl-canvas .react-flow__attribution { background: transparent; }
+
+.fl-node { box-sizing: border-box; width: 100%; padding: .65rem .8rem; background: var(--bg); border: 1px solid var(--outline-strong);
+  border-left: 4px solid var(--outline-strong); border-radius: var(--radius); box-shadow: var(--shadow-sm); cursor: pointer;
+  font-size: .85rem; color: var(--fg); }
+.fl-node:hover { border-color: var(--primary); }
+.fl-node.is-selected { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-tint); }
+.fl-node.has-error { border-color: var(--danger-fg); }
+.fl-node--trigger { border-left-color: var(--primary); }
+.fl-node--delay { border-left-color: #94a3b8; }
+.fl-node--email { border-left-color: var(--info-fg); }
+.fl-node--whatsapp { border-left-color: #25d366; }
+.fl-node--split, .fl-node--trigger_split { border-left-color: var(--warning-fg); }
+.fl-node__head { display: flex; align-items: center; gap: .45rem; margin-bottom: .2rem; }
+.fl-node__icon { display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem;
+  border-radius: 50%; background: var(--primary-tint); color: var(--primary); font-size: .8rem; }
+.fl-node__title { font-weight: 600; }
+.fl-node__summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-node__stats { margin-top: .25rem; color: var(--fg-alt); font-size: .75rem; }
+.fl-node__error { margin-top: .3rem; color: var(--danger-fg); font-size: .75rem; }
+
+.fl-end { box-sizing: border-box; width: 100%; padding: .4rem; text-align: center; color: var(--fg-alt); font-size: .8rem;
+  border: 1px dashed var(--outline-strong); border-radius: 999px; background: var(--bg); }
+
+.fl-edge { stroke: var(--outline-strong) !important; stroke-width: 1.5 !important; }
+.fl-branch { position: absolute; padding: .05rem .45rem; border-radius: 999px; font-size: .7rem; font-weight: 600; pointer-events: none; }
+.fl-branch--yes { background: var(--success-bg); color: var(--success-fg); }
+.fl-branch--no { background: var(--danger-bg); color: var(--danger-fg); }
+
+.fl-insert { position: absolute; pointer-events: all; z-index: 10; }
+.fl-insert__btn { width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 1px solid var(--outline-strong); background: var(--bg);
+  color: var(--fg-alt); font-size: .7rem; cursor: pointer; box-shadow: var(--shadow-sm); }
+.fl-insert__btn:hover, .fl-insert__btn.is-open { background: var(--primary); border-color: var(--primary); color: #fff; }
+.fl-menu { position: absolute; top: 2rem; left: 50%; transform: translateX(-50%); width: 260px; padding: .35rem; z-index: 20;
+  background: var(--bg); border: 1px solid var(--outline); border-radius: var(--radius); box-shadow: var(--shadow-lg); }
+.fl-menu__item { display: flex; gap: .6rem; align-items: flex-start; width: 100%; padding: .5rem .6rem; border: 0; background: none;
+  border-radius: var(--radius); text-align: left; cursor: pointer; color: var(--fg); font-size: .85rem; }
+.fl-menu__item:hover { background: var(--hover); }
+.fl-menu__item i { width: 1rem; margin-top: .15rem; color: var(--primary); text-align: center; }
+.fl-menu__item strong, .fl-menu__item small { display: block; }
+.fl-menu__item small { color: var(--fg-alt); }
+
+.fl-panel { width: 340px; flex-shrink: 0; display: flex; flex-direction: column; border-left: 1px solid var(--outline); background: var(--bg); }
+.fl-panel__head { display: flex; align-items: center; gap: .5rem; padding: .75rem .9rem; border-bottom: 1px solid var(--outline); }
+.fl-panel__close { margin-left: auto; border: 0; background: none; color: var(--fg-alt); cursor: pointer; font-size: 1rem; }
+.fl-panel__body { flex: 1; overflow-y: auto; padding: .9rem; display: flex; flex-direction: column; gap: .85rem; }
+.fl-panel__foot { padding: .75rem .9rem; border-top: 1px solid var(--outline); display: flex; flex-direction: column; gap: .35rem; }
+.fl-panel__foot small { color: var(--fg-alt); }
+.fl-panel__section { margin-top: .4rem; font-weight: 600; font-size: .8rem; text-transform: uppercase; color: var(--fg-alt); }
+.fl-field { display: flex; flex-direction: column; gap: .3rem; margin: 0; }
+.fl-field__label { font-weight: 600; font-size: .85rem; }
+.fl-field__help { color: var(--fg-alt); font-size: .78rem; }
+.fl-row { display: flex; gap: .6rem; }
+.fl-row > * { flex: 1; }
+.fl-check { display: flex; gap: .55rem; align-items: flex-start; cursor: pointer; margin: 0; }
+.fl-check input { margin-top: .25rem; }
+.fl-check strong, .fl-check small { display: block; }
+.fl-check small { color: var(--fg-alt); }
+.fl-link { font-size: .85rem; color: var(--primary); }
+.fl-notice { display: flex; gap: .45rem; padding: .55rem .7rem; border-radius: var(--radius); font-size: .82rem; }
+.fl-notice--warning { background: var(--warning-bg); color: var(--warning-fg); }
+.fl-notice--danger { background: var(--danger-bg); color: var(--danger-fg); }
+
+.fl-modal { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: rgba(13, 19, 33, .45); }
+.fl-modal__box { width: 460px; max-width: 92vw; padding: 1.3rem; border-radius: var(--radius); background: var(--bg); box-shadow: var(--shadow-lg);
+  display: flex; flex-direction: column; gap: .8rem; color: var(--fg); }
+.fl-modal__box h2 { margin: 0; font-size: 1.15rem; }
+.fl-modal__box p { margin: 0; color: var(--fg-alt); }
+.fl-modal__actions { display: flex; justify-content: flex-end; gap: .5rem; }
+
+@media (max-width: 900px) {
+  .fl-panel { position: absolute; right: 0; top: 0; bottom: 0; z-index: 30; box-shadow: var(--shadow-lg); }
+}
+
+/* O "+" e o menu ficam por cima das caixas. */
+.fl-canvas .react-flow__edgelabel-renderer { z-index: 5; }
+.fl-canvas .react-flow__controls-button svg { fill: var(--fg); }

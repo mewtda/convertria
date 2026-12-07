@@ -213,6 +213,14 @@ Rails.application.routes.draw do
     end
     resources :email_suppressions, path: 'lista-de-recusa', only: %i[index create destroy]
     get 'campanhas/desempenho', to: 'campaign_performance#show', as: :campaign_performance
+    resources :flows, path: 'funis', only: %i[index create edit update destroy] do
+      member do
+        post :activate
+        post :pause
+        post :duplicate
+        get :runs, path: 'pessoas'
+      end
+    end
     resources :campaigns, path: 'campanhas', only: %i[index create edit update destroy] do
       member do
         get :preview

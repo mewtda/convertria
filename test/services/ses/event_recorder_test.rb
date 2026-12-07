@@ -80,4 +80,14 @@ class Ses::EventRecorderTest < ActiveSupport::TestCase
     assert_nil record(payload('DeliveryDelay'))
     assert_equal 0, EmailEvent.count
   end
+
+  test 'liga o evento ao envio do funil' do
+    flow = @client.flows.create!(name: 'Funil', trigger_type: 'checkout_abandoned')
+    run = flow.runs.create!(client: @client, email: 'ana@example.com', entered_at: Time.current)
+    delivery = run.deliveries.create!(flow:, client: @client, step_id: 's1', channel: 'email', status: 'sent')
+    tags = { 'source' => ['flow'], 'client_id' => [@client.id.to_s], 'delivery_id' => [delivery.id.to_s] }
+    event = record(payload('Open', { 'open' => { 'timestamp' => '2026-11-14T11:00:00.000Z' } }, tags))
+
+    assert_equal ['flow', delivery, 'open'], [event.source, event.flow_delivery, event.event_type]
+  end
 end
