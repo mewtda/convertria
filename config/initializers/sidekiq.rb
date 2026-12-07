@@ -8,7 +8,15 @@ def sidekiq_redis_config(url = ENV['REDIS_URL'])
   config
 end
 
-Sidekiq.configure_server { |config| config.redis = sidekiq_redis_config }
+Sidekiq.configure_server do |config|
+  config.redis = sidekiq_redis_config
+  # Sincronizações das lojas (um job por loja, disparados juntos pela rodada da hora): fila própria,
+  # várias ao mesmo tempo. A fila default continua com 1 por vez (campanhas, WhatsApp, automações).
+  config.capsule('sync') do |capsule|
+    capsule.concurrency = ENV.fetch('SIDEKIQ_SYNC_CONCURRENCY', 5).to_i
+    capsule.queues = %w[sync]
+  end
+end
 Sidekiq.configure_client { |config| config.redis = sidekiq_redis_config }
 
 schedule_file = Rails.root.join('config', 'schedule.yml')
