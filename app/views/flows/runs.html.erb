@@ -1,0 +1,69 @@
+<% title "Pessoas no funil #{@flow.name}" %>
+<% step_label = lambda do |id|
+     step = @definition.step(id)
+     next 'Fim' if id.nil?
+     next 'Passo removido' unless step
+     { 'delay' => "Esperando #{step['amount']} #{Flows::Definition::UNITS[step['unit']]}(s)", 'email' => 'E-mail', 'whatsapp' => 'WhatsApp',
+       'split' => 'Divisão', 'trigger_split' => 'Divisão pelo carrinho' }.fetch(step['type'], step['type'])
+   end %>
+
+<div class="clients-wrapper cx-page">
+  <div class="clients-table-wrap">
+    <div class="clients-table-header">
+      <span class="clients-table-header__title">
+        <%= link_to flows_path, class: 'cx-link' do %><i class="fa-solid fa-diagram-project"></i> Funis<% end %> / <%= @flow.name %>
+      </span>
+      <div class="sg-header-actions">
+        <%= form_with url: runs_flow_path(@flow), method: :get, class: 'ec-filters' do %>
+          <%= select_tag :status, options_for_select([['Todos', '']] + FlowRun::STATUSES.invert.to_a, @status),
+                         class: 'crm-input cx-select', data: { autosubmit: true, custom_select: true } %>
+        <% end %>
+        <%= link_to edit_flow_path(@flow), class: 'crm-btn crm-btn--secondary' do %><i class="fa-solid fa-pen"></i> Editar funil<% end %>
+      </div>
+    </div>
+
+    <table class="crm-table">
+      <thead>
+        <tr>
+          <th>Pessoa</th>
+          <th>Entrou em</th>
+          <th>Situação</th>
+          <th>Onde está</th>
+          <th>Mensagens</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @runs.each do |run| %>
+          <tr>
+            <td>
+              <span class="ec-cell"><%= run.name.presence || '—' %>
+                <small class="cx-muted ec-sub"><%= [run.email, run.phone].compact_blank.join(' · ') %></small></span>
+            </td>
+            <td class="cx-nowrap"><%= l(run.entered_at, format: '%d/%m/%Y às %H:%M') %></td>
+            <td>
+              <span class="ec-cell"><%= run.status_label %>
+                <% if run.exit_reason %><small class="cx-muted ec-sub"><%= run.exit_reason %></small><% end %></span>
+            </td>
+            <td class="cx-muted">
+              <% if run.active? %>
+                <span class="ec-cell"><%= step_label.call(run.current_step_id) %>
+                  <% if run.next_run_at && run.next_run_at > Time.current %><small class="ec-sub">até <%= l(run.next_run_at, format: '%d/%m às %H:%M') %></small><% end %></span>
+              <% else %>
+                —
+              <% end %>
+            </td>
+            <td>
+              <% counts = run.deliveries.group_by(&:status).transform_values(&:size) %>
+              <%= counts.fetch('sent', 0) %> enviada(s)<% if counts['failed'].to_i + counts['blocked'].to_i > 0 %>
+                <small class="cx-muted ec-sub"><%= counts['failed'].to_i + counts['blocked'].to_i %> não saíram</small><% end %>
+            </td>
+          </tr>
+        <% end %>
+        <% if @runs.empty? %>
+          <tr><td colspan="5" class="clients-table__empty">Ninguém passou por este funil ainda.</td></tr>
+        <% end %>
+      </tbody>
+    </table>
+    <%= will_paginate @runs, list_classes: %w[pagination justify-content-center], inner_window: 1 %>
+  </div>
+</div>

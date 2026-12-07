@@ -33,6 +33,7 @@ module Ses
                   when 'campaign' then campaign_target
                   when 'back_in_stock' then alert_target
                   when 'order_confirmation' then order_confirmation_target
+                  when 'flow' then flow_target
                   end
     end
 
@@ -51,6 +52,11 @@ module Ses
     def order_confirmation_target
       delivery = client.order_confirmation_deliveries.find_by(id: event_tag('delivery_id'))
       { source: 'order_confirmation', order_confirmation_delivery: delivery } if delivery
+    end
+
+    def flow_target
+      delivery = FlowDelivery.find_by(id: event_tag('delivery_id'), client_id: client.id)
+      { source: 'flow', flow_delivery: delivery } if delivery
     end
 
     ORDER_CONFIRMATION_STATUS = { 'delivery' => 'delivered', 'open' => 'read', 'click' => 'read',

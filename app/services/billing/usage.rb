@@ -10,7 +10,8 @@ module Billing
     def count(channel, range)
       return email_scope(range).sum(:count) unless channel == 'whatsapp'
 
-      whatsapp_scope(range).count + campaign_whatsapp_scope(range).count + order_confirmation_whatsapp_scope(range).count
+      whatsapp_scope(range).count + campaign_whatsapp_scope(range).count + order_confirmation_whatsapp_scope(range).count +
+        flow_whatsapp_scope(range).count
     end
 
     # Mensagens de campanha pela API Oficial aceitas pela Meta (base da taxa da plataforma).
@@ -49,6 +50,9 @@ module Billing
                                                    .merge(order_confirmation_whatsapp_scope(first.beginning_of_day..)
                                                      .group(day_sql('order_confirmation_deliveries.sent_at')).count
                                                      .transform_keys(&:to_date)) { |_day, a, b| a + b }
+                                                   .merge(flow_whatsapp_scope(first.beginning_of_day..)
+                                                     .group(day_sql('flow_deliveries.sent_at')).count
+                                                     .transform_keys(&:to_date)) { |_day, a, b| a + b }
         else
           email_scope(first..).group(:day).sum(:count)
         end
@@ -77,6 +81,11 @@ module Billing
 
     def order_confirmation_whatsapp_scope(range)
       client.order_confirmation_deliveries.where(channel: 'whatsapp', sent_at: range)
+    end
+
+    # Mensagens dos funis pela API Oficial aceitas pela Meta.
+    def flow_whatsapp_scope(range)
+      FlowDelivery.where(client_id: client.id, channel: 'whatsapp', status: 'sent', sent_at: range)
     end
 
     def email_scope(range)

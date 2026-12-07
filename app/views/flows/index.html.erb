@@ -1,0 +1,90 @@
+<% title 'Funis' %>
+<% status_tags = { 'draft' => 'neutral', 'live' => 'success', 'paused' => 'warning' } %>
+<% money = ->(value) { number_to_currency(value, unit: 'R$', separator: ',', delimiter: '.', format: '%u %n') } %>
+
+<div class="clients-wrapper cx-page">
+  <% if @old_cart_recovery %>
+    <div class="flows-warning">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+      A recuperação de carrinho antiga (em Automações) também está ligada. Quem abandonar o checkout pode receber as
+      mensagens dela e as do funil.
+    </div>
+  <% end %>
+
+  <div class="clients-table-wrap">
+    <div class="clients-table-header">
+      <span class="clients-table-header__title"><i class="fa-solid fa-diagram-project"></i> Funis</span>
+      <div class="sg-header-actions">
+        <details class="flows-new">
+          <summary class="crm-btn crm-btn--primary"><i class="fa-solid fa-plus"></i> Criar funil</summary>
+          <div class="flows-new__menu">
+            <% [['cart', 'fa-cart-shopping', 'Carrinho abandonado', 'WhatsApp, e-mail e um lembrete diferente para quem abriu'],
+                ['welcome', 'fa-hand', 'Boas-vindas do segmento', 'Dois e-mails para quem entra num segmento'],
+                ['winback', 'fa-rotate-left', 'Reativação', 'E-mails e WhatsApp para clientes sumidos'],
+                ['blank', 'fa-file', 'Em branco', 'Monte do zero']].each do |key, icon, label, desc| %>
+              <%= button_to flows_path(preset: key), method: :post, class: 'flows-new__item' do %>
+                <i class="fa-solid <%= icon %>"></i>
+                <span><strong><%= label %></strong><small><%= desc %></small></span>
+              <% end %>
+            <% end %>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <table class="crm-table">
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>Gatilho</th>
+          <th>Status</th>
+          <th>No funil agora</th>
+          <th>Mensagens enviadas</th>
+          <th>Vendas (7 dias após envio)</th>
+          <th class="text-center">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @flows.each do |flow| %>
+          <% stats = @stats[flow.id] %>
+          <tr>
+            <td><%= link_to flow.name, edit_flow_path(flow), class: 'cx-link' %></td>
+            <td class="cx-muted" data-label="Gatilho">
+              <%= flow.trigger_label %><% if flow.segment_trigger? && flow.segment %>: <%= flow.segment.name %><% end %>
+            </td>
+            <td data-label="Status">
+              <span class="crm-tag crm-tag--<%= status_tags.fetch(flow.status) %>"><%= flow.status_label %></span>
+              <% if flow.test_mode? %><small class="cx-muted ec-sub">Modo teste</small><% end %>
+            </td>
+            <td data-label="No funil agora"><%= number_with_delimiter(stats['active'], delimiter: '.') %></td>
+            <td data-label="Mensagens enviadas"><%= number_with_delimiter(stats['sent'], delimiter: '.') %></td>
+            <td data-label="Vendas">
+              <span class="ec-cell"><%= stats['orders'] %> <small class="cx-muted ec-sub"><%= money.call(stats['revenue']) %></small></span>
+            </td>
+            <td class="text-center">
+              <div class="clients-table__actions">
+                <%= link_to edit_flow_path(flow), class: 'crm-btn clients-btn--icon', title: 'Editar' do %><i class="fa-solid fa-pen"></i><% end %>
+                <%= link_to runs_flow_path(flow), class: 'crm-btn clients-btn--icon', title: 'Pessoas no funil' do %><i class="fa-solid fa-users"></i><% end %>
+                <% if flow.live? %>
+                  <%= button_to pause_flow_path(flow), method: :post, class: 'crm-btn clients-btn--icon', title: 'Pausar' do %><i class="fa-solid fa-pause"></i><% end %>
+                <% end %>
+                <%= button_to duplicate_flow_path(flow), method: :post, class: 'crm-btn clients-btn--icon', title: 'Duplicar' do %><i class="fa-solid fa-copy"></i><% end %>
+                <%= button_to flow_path(flow), method: :delete, class: 'crm-btn clients-btn--icon clients-btn--danger', title: 'Excluir',
+                    form: { data: { confirm: "Excluir o funil \"#{flow.name}\"? Quem está nele para de receber as mensagens.", confirm_label: 'Excluir' } } do %>
+                  <i class="fa-solid fa-trash-can"></i>
+                <% end %>
+              </div>
+            </td>
+          </tr>
+        <% end %>
+        <% if @flows.empty? %>
+          <tr>
+            <td colspan="7" class="clients-table__empty">
+              Você ainda não criou nenhum funil. Clique em <strong>Criar funil</strong> e comece por um modelo pronto.
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</div>

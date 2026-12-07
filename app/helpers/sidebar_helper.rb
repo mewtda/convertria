@@ -84,6 +84,8 @@ module SidebarHelper
 
   def automations_group
     Group.new(label: 'Automações', desc: 'Mensagens que saem sozinhas', icon: 'fa-robot', items: [
+      nav_item('Funis', 'Sequências automáticas de e-mail e WhatsApp', 'fa-diagram-project', flows_path,
+               path_starts?(flows_path)),
       nav_item('Automações', 'Carrinho abandonado, rastreio e cashback', 'fa-robot', automations_path, path_starts?(automations_path)),
       nav_item('Personalizadas', 'Rotinas feitas sob medida para a sua loja', 'fa-wand-magic-sparkles', custom_automations_path,
                path_starts?(custom_automations_path)),

@@ -1,0 +1,6 @@
+<% title "Funil #{@flow.name}" %>
+<%= stylesheet_link_tag 'flows', media: 'all' %>
+<div id="flow-editor" class="flow-editor-root" data-props="<%= @props.to_json %>">
+  <div class="flow-editor-loading"><i class="fa-solid fa-spinner fa-spin"></i> Carregando o editor…</div>
+</div>
+<%= javascript_include_tag 'flows', defer: true %>

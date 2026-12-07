@@ -1,0 +1,22 @@
+// Funis: lista (o editor tem o próprio CSS em app/assets/builds/flows.css, gerado de app/javascript/flows).
+.flows-warning {
+  display: flex; gap: .5rem; align-items: center; margin-bottom: 1rem; padding: .75rem 1rem;
+  border: 1px solid var(--warning-border); border-radius: var(--radius); background: var(--warning-bg); color: var(--warning-fg);
+}
+
+.flows-new { position: relative; }
+.flows-new > summary { list-style: none; cursor: pointer; }
+.flows-new > summary::-webkit-details-marker { display: none; }
+.flows-new__menu {
+  position: absolute; right: 0; top: calc(100% + .4rem); z-index: 20; width: 320px; padding: .4rem;
+  background: var(--bg); border: 1px solid var(--outline); border-radius: var(--radius); box-shadow: var(--shadow-lg);
+  form { margin: 0; }
+}
+.flows-new__item {
+  display: flex; gap: .75rem; align-items: flex-start; width: 100%; padding: .6rem .7rem; text-align: left;
+  background: none; border: 0; border-radius: var(--radius); color: var(--fg); cursor: pointer;
+  &:hover { background: var(--hover); }
+  i { margin-top: .2rem; color: var(--primary); width: 1rem; text-align: center; }
+  strong { display: block; font-weight: 600; }
+  small { display: block; color: var(--fg-alt); }
+}
