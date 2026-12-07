@@ -43,7 +43,7 @@ class StoreIntegration
         description: 'Investimento do Google Ads ao lado do faturamento.',
         fields: %i[google_ads_customer_id],
         status: ->(c) { c.google_ads_connected_at.present? }),
-    new(key: 'tiny', name: 'Tiny ERP', category: 'ERP', icon: 'fa-boxes-stacked',
+    new(key: 'tiny', name: 'Tiny ERP', category: 'ERP', logo: 'logos/tiny.svg',
         description: 'Contas do Tiny por CNPJ: notas, estoque e transferências.',
         admin_only: true,
         status: ->(c) { c.tiny_accounts.any?(&:connected?) })

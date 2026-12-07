@@ -24,7 +24,7 @@
   background: #fff; border: 1px solid var(--outline); }
 .integ-logo img { width: 34px; height: 34px; object-fit: contain; }
 .integ-logo i { font-size: 24px; }
-.integ-logo--tiny { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+.integ-logo--tiny img { width: 44px; } // logo do Tiny/Olist é horizontal
 
 .integ-back { display: inline-flex; align-items: center; gap: .5rem; margin-bottom: 1rem; color: var(--fg-alt); font-weight: 600; text-decoration: none; }
 .integ-back:hover { color: var(--primary); }
