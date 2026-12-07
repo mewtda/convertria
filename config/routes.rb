@@ -1,7 +1,11 @@
 require 'sidekiq/web'
 
 Rails.application.routes.draw do
-  # A raiz abre a landing pública; o painel fica em /crm.
+  # Em app.convertria.com.br (só o painel) a raiz vai direto para o login; nos outros hosts
+  # abre a landing pública. O painel fica em /crm.
+  constraints(->(req) { req.host.start_with?('app.') }) do
+    get '/', to: redirect('/crm'), as: nil
+  end
   root to: 'home#index'
   get 'site', to: redirect('/')
 
