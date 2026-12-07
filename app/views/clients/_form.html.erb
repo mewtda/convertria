@@ -36,6 +36,7 @@
 
       <%# Status de cada integração (bolinha verde na aba quando configurada) %>
       <% shopify_configured = client.shopify_shop_url.present? && client.shopify_access_token.present? %>
+      <% nuvemshop_configured = client.nuvemshop_configured? %>
       <% whatsapp_cloud_configured = client.whatsapp_cloud_configured? %>
       <% whatsapp_configured = client.whatsapp_ready? %>
       <% meta_configured = client.meta_access_token.present? && client.meta_ad_account_id.present? %>
@@ -54,6 +55,11 @@
           <span class="cform-logo cform-logo--shopify"><i class="fa-brands fa-shopify"></i></span>
           <span>Shopify</span>
           <span class="cform-tab__dot <%= shopify_configured ? 'cform-tab__dot--ok' : '' %>" title="<%= shopify_configured ? 'Configurado' : 'Pendente' %>"></span>
+        </button>
+        <button type="button" class="cform-tab" role="tab" data-tab="nuvemshop" aria-selected="false">
+          <span class="cform-logo cform-logo--nuvemshop"><i class="fa-solid fa-cloud"></i></span>
+          <span>Nuvemshop</span>
+          <span class="cform-tab__dot <%= nuvemshop_configured ? 'cform-tab__dot--ok' : '' %>" title="<%= nuvemshop_configured ? 'Conectada' : 'Pendente' %>"></span>
         </button>
         <button type="button" class="cform-tab" role="tab" data-tab="whatsapp" aria-selected="false">
           <span class="cform-logo cform-logo--whatsapp"><i class="fa-brands fa-whatsapp"></i></span>
@@ -289,6 +295,40 @@
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
                 </svg>
                 <span>Configure a URL e o Token para ativar a integração Shopify.</span>
+              </div>
+            <% end %>
+          <% end %>
+        </div>
+      </div>
+
+      <div class="cform-panel" role="tabpanel" data-panel="nuvemshop" hidden>
+        <div class="cform-section">
+          <div class="cform-field">
+            <%= form.label :nuvemshop_store_url, 'Endereço da loja Nuvemshop', class: 'crm-label' %>
+            <%= form.text_field :nuvemshop_store_url, class: 'crm-input', placeholder: 'sualoja.lojavirtualnuvem.com.br', disabled: read_only %>
+            <span class="cform-field__hint">Domínio do painel da loja, sem "https://" e sem "/admin" (ex.: shopaylla2.lojavirtualnuvem.com.br). Salve antes de conectar.</span>
+          </div>
+
+          <% if client.persisted? %>
+            <% if nuvemshop_configured %>
+              <div class="cform-alert cform-alert--success">
+                <span>
+                  Loja Nuvemshop <%= client.nuvemshop_store_id %> conectada
+                  <%= "em #{l(client.nuvemshop_connected_at, format: :short)}" if client.nuvemshop_connected_at %>.
+                  <%= client.nuvemshop_synced_at ? "Última sincronização: #{l(client.nuvemshop_synced_at, format: :short)}." : 'Importando pedidos, clientes e produtos…' %>
+                </span>
+              </div>
+            <% elsif !Nuvemshop::Oauth.configured? %>
+              <div class="cform-alert cform-alert--warning">
+                <span>O app da Nuvemshop ainda não está configurado no servidor (NUVEMSHOP_CLIENT_SECRET).</span>
+              </div>
+            <% end %>
+
+            <% if client.nuvemshop_store_url.present? && !read_only && Nuvemshop::Oauth.configured? %>
+              <div class="cform-field">
+                <%= link_to(nuvemshop_configured ? 'Reconectar Nuvemshop' : 'Conectar Nuvemshop', client_nuvemshop_auth_path(client),
+                            class: 'crm-btn crm-btn--primary', style: 'margin-top: 8px;') %>
+                <span class="cform-field__hint">Abre o painel da loja para autorizar o app "Mewtda CRM". Precisa estar logado na loja com permissão de Aplicativos.</span>
               </div>
             <% end %>
           <% end %>

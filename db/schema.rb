@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_03_160000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_06_120000) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -505,7 +505,13 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_03_160000) do
     t.string "billing_phone"
     t.string "cart_link_domain"
     t.datetime "inventory_synced_at"
+    t.string "nuvemshop_store_id"
+    t.text "nuvemshop_access_token"
+    t.datetime "nuvemshop_connected_at"
+    t.string "nuvemshop_store_url"
+    t.datetime "nuvemshop_synced_at"
     t.index ["cart_link_domain"], name: "index_clients_on_cart_link_domain", unique: true
+    t.index ["nuvemshop_store_id"], name: "index_clients_on_nuvemshop_store_id", unique: true, where: "(nuvemshop_store_id IS NOT NULL)"
     t.index ["shopify_shop_url"], name: "index_clients_on_shopify_shop_url", unique: true
     t.index ["slug"], name: "index_clients_on_slug", unique: true
   end

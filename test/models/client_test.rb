@@ -11,6 +11,13 @@ class ClientTest < ActiveSupport::TestCase
     assert_not client.ses_domain_verified?
   end
 
+  test 'stores a blank shopify_shop_url as nil so several clients without Shopify can coexist' do
+    build_client(shopify_shop_url: '').save!
+    second = build_client(shopify_shop_url: '  ')
+    second.save!
+    assert_nil second.shopify_shop_url
+  end
+
   test 'rejects an invalid email_sending_domain' do
     client = build_client(email_sending_domain: 'not a domain')
     assert_not client.valid?
