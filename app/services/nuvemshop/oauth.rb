@@ -35,7 +35,7 @@ module Nuvemshop
         headers: { 'Content-Type' => 'application/json' },
         timeout: 30
       )
-      data = response.parsed_response.is_a?(Hash) ? response.parsed_response : {}
+      data = parse_json(response.body)
       token = data['access_token']
       store_id = (data['user_id'] || data['store_id']).to_s
 
@@ -45,6 +45,14 @@ module Nuvemshop
       end
 
       { store_id:, access_token: token, scope: data['scope'] }
+    end
+
+    # O endpoint de token responde JSON com content-type text/html: o HTTParty não converte sozinho.
+    def parse_json(body)
+      parsed = JSON.parse(body.to_s)
+      parsed.is_a?(Hash) ? parsed : {}
+    rescue JSON::ParserError
+      {}
     end
 
     # Assinatura dos webhooks: HMAC-SHA256 (hex) do corpo cru com o Client Secret do app.

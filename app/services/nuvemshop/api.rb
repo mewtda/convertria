@@ -75,7 +75,17 @@ module Nuvemshop
                         status: response.code)
       end
 
-      response.parsed_response
+      parse(response)
+    end
+
+    # Mesmo cuidado do token: se a resposta vier sem content-type JSON, converte o corpo.
+    def parse(response)
+      parsed = response.parsed_response
+      return parsed unless parsed.is_a?(String)
+
+      parsed.strip.empty? ? nil : JSON.parse(parsed)
+    rescue JSON::ParserError
+      parsed
     end
 
     def retry_delay(response)
