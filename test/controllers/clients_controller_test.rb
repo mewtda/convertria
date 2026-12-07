@@ -13,22 +13,22 @@ class ClientsControllerTest < ActionDispatch::IntegrationTest
     )
   end
 
-  test 'the new client page opens with only the official WhatsApp API' do
+  test 'the new client page only asks for the basic data (integrations come after, in Integrações)' do
     sign_in build_admin
 
     get new_client_path
 
     assert_response :success
-    assert_select '#client_whatsapp_cloud_phone_number_id'
-    assert_select '#wan-section', count: 0
+    assert_select '#client_name'
+    assert_select '#client_whatsapp_cloud_phone_number_id', count: 0
     assert_no_match 'Evolution', response.body
   end
 
-  test 'the edit page shows the official WhatsApp API fields without QR numbers' do
+  test 'Integrações › WhatsApp shows the official API fields without QR numbers' do
     client = Client.create!(name: 'Loja Teste', email: "loja-#{SecureRandom.hex(4)}@example.com")
     sign_in build_admin
 
-    get edit_client_path(client)
+    get store_integration_path('whatsapp', client_id: client.id)
 
     assert_response :success
     assert_select '#client_whatsapp_cloud_business_account_id'
@@ -113,20 +113,5 @@ class ClientsControllerTest < ActionDispatch::IntegrationTest
     assert client.whatsapp_cloud_configured?
     assert_equal '1022', client.whatsapp_cloud_business_account_id
     assert_equal 'EAAG-token', client.whatsapp_cloud_access_token
-  end
-
-  test 'edit page splits integrations into tabs' do
-    admin = build_admin
-    client = Client.create!(name: 'Loja Teste', email: "loja-#{SecureRandom.hex(4)}@example.com")
-    sign_in admin
-
-    get edit_client_path(client)
-
-    assert_response :success
-    %w[geral shopify whatsapp meta google].each do |tab|
-      assert_select "[data-tab='#{tab}']"
-      assert_select "[data-panel='#{tab}']"
-    end
-    assert_match 'API Oficial do WhatsApp', response.body
   end
 end

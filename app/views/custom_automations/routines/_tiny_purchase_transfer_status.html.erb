@@ -27,7 +27,7 @@
       <% if info['refreshed_at'] %>Lista atualizada em <%= l(Time.zone.parse(info['refreshed_at']), format: '%d/%m/%Y %H:%M') %>.<% end %> <%= info['last_error'] %>
     <% else %>
       A conta 01 não está conectada à API v3, então as ordens não chegam sozinhas. <%= account&.connection_error %>
-      <% if current_user.admin? %><%= link_to 'Abrir a aba Tiny do cliente', edit_client_path(@client, anchor: 'tiny') %><% end %>
+      <% if current_user.admin? %><%= link_to 'Abrir Integrações › Tiny', store_integration_path('tiny', client_id: @client.id) %><% end %>
     <% end %>
   </p>
   <% if transfers.empty? %>

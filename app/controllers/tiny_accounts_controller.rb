@@ -64,6 +64,6 @@ class TinyAccountsController < ApplicationController
     params.require(:tiny_account).permit(:name, :cnpj, :api_token, :app_client_id, :app_client_secret)
   end
 
-  def tab_path(client) = edit_client_path(client, anchor: 'tiny')
+  def tab_path(client) = store_integration_path('tiny', client_id: client.id)
   def verifier = Rails.application.message_verifier(:tiny_oauth_state)
 end

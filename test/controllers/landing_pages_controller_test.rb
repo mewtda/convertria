@@ -82,8 +82,8 @@ class LandingPagesControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'sf-token', @client.reload.shopify_storefront_token
   end
 
-  test 'the settings page shows the Storefront API token field' do
-    get edit_settings_path
+  test 'Integrações › Shopify shows the Storefront API token field' do
+    get store_integration_path('shopify')
 
     assert_response :success
     assert_match 'Token da Storefront API', response.body

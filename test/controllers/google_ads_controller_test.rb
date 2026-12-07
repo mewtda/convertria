@@ -53,7 +53,7 @@ class GoogleAdsControllerTest < ActionDispatch::IntegrationTest
       get google_ads_callback_url(code: 'auth-code', state: state)
     end
 
-    assert_redirected_to edit_client_path(client)
+    assert_redirected_to store_integration_path('google', client_id: client.id)
     client.reload
     assert_equal 'refresh-abc', client.google_ads_refresh_token
     assert client.google_ads_connected_at.present?
@@ -103,7 +103,7 @@ class GoogleAdsControllerTest < ActionDispatch::IntegrationTest
       get google_ads_callback_url(code: 'auth-code', state: state)
     end
 
-    assert_redirected_to edit_settings_path
+    assert_redirected_to store_integration_path('google')
     client.reload
     assert_equal 'refresh-abc', client.google_ads_refresh_token
   end
@@ -130,7 +130,7 @@ class GoogleAdsControllerTest < ActionDispatch::IntegrationTest
 
     delete client_google_ads_disconnect_path(client)
 
-    assert_redirected_to edit_settings_path
+    assert_redirected_to store_integration_path('google')
     assert_nil client.reload.google_ads_refresh_token
   end
 
@@ -142,7 +142,7 @@ class GoogleAdsControllerTest < ActionDispatch::IntegrationTest
 
     delete client_google_ads_disconnect_path(client)
 
-    assert_redirected_to edit_client_path(client)
+    assert_redirected_to store_integration_path('google', client_id: client.id)
     client.reload
     assert_nil client.google_ads_refresh_token
     assert_nil client.google_ads_connected_at

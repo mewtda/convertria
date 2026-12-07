@@ -11,7 +11,7 @@ class NuvemshopAuthController < ApplicationController
 
   def auth
     if @client.nuvemshop_store_url.blank?
-      return redirect_to edit_client_path(@client), alert: 'Informe o endereço da loja Nuvemshop antes de conectar.'
+      return redirect_to store_integration_path('nuvemshop', client_id: @client.id), alert: 'Informe o endereço da loja Nuvemshop antes de conectar.'
     end
 
     state = verifier.generate(@client.id, expires_in: STATE_EXPIRY)
@@ -29,9 +29,9 @@ class NuvemshopAuthController < ApplicationController
                    nuvemshop_connected_at: Time.current)
     Nuvemshop::SyncJob.perform_later(client.id, full: true, webhook_url: nuvemshop_webhooks_url(protocol: 'https'))
 
-    redirect_to edit_client_path(client), notice: 'Nuvemshop conectada. Pedidos, clientes e produtos estão sendo importados.'
+    redirect_to store_integration_path('nuvemshop', client_id: client.id), notice: 'Nuvemshop conectada. Pedidos, clientes e produtos estão sendo importados.'
   rescue ActiveSupport::MessageVerifier::InvalidSignature
-    render plain: 'O link de conexão com a Nuvemshop expirou. Clique em Conectar de novo no cadastro do cliente.',
+    render plain: 'O link de conexão com a Nuvemshop expirou. Clique em Conectar de novo em Integrações › Nuvemshop.',
            status: :unprocessable_entity
   rescue Nuvemshop::Oauth::Error, Nuvemshop::Api::Error => e
     render plain: "Não foi possível conectar a Nuvemshop: #{e.message}", status: :unprocessable_entity

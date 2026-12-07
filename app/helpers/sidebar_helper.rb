@@ -107,7 +107,9 @@ module SidebarHelper
 
     active = [href, href.delete_suffix('/edit')].include?(request.path)
     Group.new(label: 'Conta', desc: 'Dados da loja e integrações', icon: 'fa-gear', items: [
-      nav_item('Configurações', 'Shopify, WhatsApp, e-mail e dados da loja', 'fa-sliders', href, active)
+      nav_item('Configurações', 'Dados da loja, plano e usuários', 'fa-sliders', href, active),
+      nav_item('Integrações', 'Shopify, Nuvemshop, WhatsApp, Meta Ads, Google Ads e Tiny', 'fa-plug',
+               store_integrations_path, path_starts?(store_integrations_path))
     ])
   end
 

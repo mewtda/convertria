@@ -39,7 +39,7 @@ class NuvemshopAuthControllerTest < ActionDispatch::IntegrationTest
       end
     end
 
-    assert_redirected_to edit_client_path(@client)
+    assert_redirected_to store_integration_path('nuvemshop', client_id: @client.id)
     @client.reload
     assert_equal '987654', @client.nuvemshop_store_id
     assert_equal 'tok', @client.nuvemshop_access_token
@@ -58,7 +58,7 @@ class NuvemshopAuthControllerTest < ActionDispatch::IntegrationTest
       end
     end
 
-    assert_redirected_to edit_client_path(@client)
+    assert_redirected_to store_integration_path('nuvemshop', client_id: @client.id)
     assert_equal '111', @client.reload.nuvemshop_store_id
   end
 

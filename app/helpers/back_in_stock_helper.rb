@@ -7,7 +7,7 @@ module BackInStockHelper
   end
 
   def site_url_settings_path(client)
-    current_user.admin? ? edit_client_path(client) : settings_affiliates_path
+    current_user.admin? ? store_integration_path('shopify', client_id: client.id) : settings_affiliates_path
   end
 
   def back_in_stock_status_label(status)

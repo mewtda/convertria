@@ -1,0 +1,26 @@
+<% title 'Integrações' %>
+<div class="integ-page">
+  <header class="integ-page__header">
+    <div>
+      <h1 class="integ-page__title">Integrações</h1>
+      <p class="integ-page__subtitle">Conecte a <b><%= @client.name %></b> às plataformas que a loja já usa. Clique num card para configurar.</p>
+    </div>
+  </header>
+
+  <% @integrations.group_by(&:category).each do |category, integrations| %>
+    <section class="integ-group">
+      <h2 class="integ-group__title"><%= category %></h2>
+      <div class="integ-grid">
+        <% integrations.each do |integration| %>
+          <% connected = integration.configured?(@client) %>
+          <%= link_to store_integration_path(integration, **client_scope), class: 'integ-card' do %>
+            <%= render 'store_integrations/logo', integration: integration %>
+            <span class="integ-card__name"><%= integration.name %></span>
+            <span class="integ-card__desc"><%= integration.description %></span>
+            <span class="integ-card__status <%= connected ? 'integ-card__status--ok' : '' %>"><%= connected ? 'Conectado' : 'Não configurado' %></span>
+          <% end %>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+</div>

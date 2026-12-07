@@ -11,7 +11,7 @@
         </div>
         <div>
           <h2 class="cform-card__title"><%= client.new_record? ? 'Criar Cliente' : 'Editar Cliente' %></h2>
-          <p class="cform-card__subtitle">Informações do cliente e integrações</p>
+          <p class="cform-card__subtitle">Dados da loja, plano e usuários</p>
         </div>
       </div>
 
@@ -33,63 +33,15 @@
         </div>
       <% end %>
 
-
-      <%# Status de cada integração (bolinha verde na aba quando configurada) %>
-      <% shopify_configured = client.shopify_shop_url.present? && client.shopify_access_token.present? %>
-      <% nuvemshop_configured = client.nuvemshop_configured? %>
-      <% whatsapp_cloud_configured = client.whatsapp_cloud_configured? %>
-      <% whatsapp_configured = client.whatsapp_ready? %>
-      <% meta_configured = client.meta_access_token.present? && client.meta_ad_account_id.present? %>
-      <% google_configured = client.google_ads_connected_at.present? %>
       <% show_users_tab = current_user.admin? && client.persisted? && client.users.any? %>
       <% show_plan_tab = current_user.admin? && local_assigns[:form_url].nil? %>
-      <% show_tiny_tab = show_plan_tab && client.persisted? %>
 
-      <%# Abas: cada integração na sua tela, em vez de tudo empilhado %>
+      <%# Abas: Geral e Usuários. As integrações ficam no menu Integrações (cards, como no Tiny). %>
       <div class="cform-tabs" role="tablist" data-cform-tabs>
         <button type="button" class="cform-tab" role="tab" data-tab="geral" aria-selected="false">
           <span class="cform-logo cform-logo--geral"><i class="fa-solid fa-store"></i></span>
           <span>Geral</span>
         </button>
-        <button type="button" class="cform-tab" role="tab" data-tab="shopify" aria-selected="false">
-          <span class="cform-logo cform-logo--shopify"><i class="fa-brands fa-shopify"></i></span>
-          <span>Shopify</span>
-          <span class="cform-tab__dot <%= shopify_configured ? 'cform-tab__dot--ok' : '' %>" title="<%= shopify_configured ? 'Configurado' : 'Pendente' %>"></span>
-        </button>
-        <button type="button" class="cform-tab" role="tab" data-tab="nuvemshop" aria-selected="false">
-          <span class="cform-logo cform-logo--nuvemshop"><i class="fa-solid fa-cloud"></i></span>
-          <span>Nuvemshop</span>
-          <span class="cform-tab__dot <%= nuvemshop_configured ? 'cform-tab__dot--ok' : '' %>" title="<%= nuvemshop_configured ? 'Conectada' : 'Pendente' %>"></span>
-        </button>
-        <button type="button" class="cform-tab" role="tab" data-tab="whatsapp" aria-selected="false">
-          <span class="cform-logo cform-logo--whatsapp"><i class="fa-brands fa-whatsapp"></i></span>
-          <span>WhatsApp</span>
-          <span class="cform-tab__dot <%= whatsapp_configured ? 'cform-tab__dot--ok' : '' %>" title="<%= whatsapp_configured ? 'Configurado' : 'Pendente' %>"></span>
-        </button>
-        <button type="button" class="cform-tab" role="tab" data-tab="meta" aria-selected="false">
-          <span class="cform-logo cform-logo--meta"><i class="fa-brands fa-meta"></i></span>
-          <span>Meta Ads</span>
-          <span class="cform-tab__dot <%= meta_configured ? 'cform-tab__dot--ok' : '' %>" title="<%= meta_configured ? 'Configurado' : 'Pendente' %>"></span>
-        </button>
-        <button type="button" class="cform-tab" role="tab" data-tab="google" aria-selected="false">
-          <span class="cform-logo cform-logo--google"><i class="fa-brands fa-google"></i></span>
-          <span>Google Ads</span>
-          <span class="cform-tab__dot <%= google_configured ? 'cform-tab__dot--ok' : '' %>" title="<%= google_configured ? 'Configurado' : 'Pendente' %>"></span>
-        </button>
-        <% if show_tiny_tab %>
-          <% tiny_ok = client.tiny_accounts.any?(&:connected?) %>
-          <button type="button" class="cform-tab" role="tab" data-tab="tiny" aria-selected="false">
-            <span class="cform-logo cform-logo--geral"><i class="fa-solid fa-boxes-stacked"></i></span>
-            <span>Tiny</span>
-            <span class="cform-tab__dot <%= tiny_ok ? 'cform-tab__dot--ok' : '' %>" title="<%= tiny_ok ? 'Conectado' : 'Pendente' %>"></span>
-          </button>
-        <% end %>
-        <% if show_plan_tab %>
-          <button type="button" class="cform-tab" role="tab" data-tab="plano" aria-selected="false">
-            <span class="cform-logo cform-logo--geral"><i class="fa-solid fa-gauge-high"></i></span>
-            <span>Plano e limites</span>
-          </button>
-        <% end %>
         <% if show_users_tab %>
           <button type="button" class="cform-tab" role="tab" data-tab="usuarios" aria-selected="false">
             <span class="cform-logo cform-logo--geral"><i class="fa-solid fa-users"></i></span>
@@ -99,61 +51,6 @@
       </div>
 
       <div class="cform-card__body">
-      <% if show_plan_tab %>
-        <div class="cform-panel" role="tabpanel" data-panel="plano" hidden>
-          <div class="cform-section">
-            <div class="cform-section__header"><i class="fa-solid fa-file-invoice-dollar"></i> Plano (aparece na Fatura do cliente)</div>
-            <div class="cform-row">
-              <div class="cform-field">
-                <%= form.label :plan_name, 'Nome do plano', class: 'crm-label' %>
-                <%= form.text_field :plan_name, class: 'crm-input', placeholder: 'Ex.: Pro', disabled: read_only %>
-              </div>
-              <div class="cform-field">
-                <%= form.label :plan_price, 'Valor mensal (R$)', class: 'crm-label' %>
-                <%= form.text_field :plan_price, class: 'crm-input', inputmode: 'decimal', placeholder: 'Ex.: 297,00', disabled: read_only,
-                                    value: (number_with_precision(client.plan_price, precision: 2, separator: ',', delimiter: '') if client.plan_price) %>
-              </div>
-            </div>
-            <div class="cform-row">
-              <div class="cform-field">
-                <%= form.label :billing_document, 'CPF/CNPJ para cobrança', class: 'crm-label' %>
-                <%= form.text_field :billing_document, class: 'crm-input', placeholder: 'Ex.: 12.345.678/0001-90', disabled: read_only %>
-                <span class="cform-field__hint">Com CPF/CNPJ preenchido, a Fatura do mês fechado vira uma cobrança no Asaas (Pix, boleto ou cartão), com vencimento em 5 dias.</span>
-              </div>
-            </div>
-            <div class="cform-row">
-              <div class="cform-field">
-                <%= form.label :billing_email, 'E-mail para cobrança', class: 'crm-label' %>
-                <%= form.email_field :billing_email, class: 'crm-input', placeholder: 'Ex.: financeiro@loja.com.br', disabled: read_only %>
-              </div>
-              <div class="cform-field">
-                <%= form.label :billing_phone, 'Celular para cobrança', class: 'crm-label' %>
-                <%= form.telephone_field :billing_phone, class: 'crm-input', placeholder: 'Ex.: (31) 99999-9999', disabled: read_only %>
-              </div>
-            </div>
-            <div class="cform-row">
-              <div class="cform-field">
-                <span class="cform-field__hint">Para onde o Asaas manda a cobrança (pode ser o financeiro da loja). Obrigatórios quando há CPF/CNPJ.</span>
-              </div>
-            </div>
-          </div>
-          <div class="cform-section">
-            <div class="cform-section__header"><i class="fa-solid fa-gauge-high"></i> Limites diários de envio</div>
-            <div class="cform-row">
-              <div class="cform-field">
-                <%= form.label :daily_whatsapp_limit, 'Mensagens de WhatsApp por dia', class: 'crm-label' %>
-                <%= form.number_field :daily_whatsapp_limit, class: 'crm-input', min: 1, placeholder: 'Sem limite', disabled: read_only %>
-              </div>
-              <div class="cform-field">
-                <%= form.label :daily_email_limit, 'E-mails por dia', class: 'crm-label' %>
-                <%= form.number_field :daily_email_limit, class: 'crm-input', min: 1, placeholder: 'Sem limite', disabled: read_only %>
-              </div>
-            </div>
-            <span class="cform-field__hint">Em branco = sem limite. Ao atingir o limite, os envios do dia param e o cliente vê o aviso em Minha conta › Meus limites.</span>
-          </div>
-        </div>
-      <% end %>
-
 
       <div class="cform-panel" role="tabpanel" data-panel="geral" hidden>
         <div class="cform-section">
@@ -208,222 +105,68 @@
             </div>
           <% end %>
         </div>
-      </div>
 
-      <div class="cform-panel" role="tabpanel" data-panel="shopify" hidden>
-        <div class="cform-section">
-          <div class="cform-field">
-            <%= form.label :shopify_shop_url, 'URL da Loja Shopify', class: 'crm-label' %>
-            <%= form.text_field :shopify_shop_url, class: 'crm-input', placeholder: 'sua-loja.myshopify.com', disabled: read_only %>
-            <span class="cform-field__hint">Domínio da loja, sem "https://" (ex.: dunas-beachwear.myshopify.com)</span>
-          </div>
-
-          <div class="cform-field">
-            <%= form.label :site_url, 'URL do Site', class: 'crm-label' %>
-            <%= form.url_field :site_url, class: 'crm-input', placeholder: 'https://www.sualoja.com.br', disabled: read_only %>
-            <span class="cform-field__hint">Endereço da loja no ar, com "https://". Usado nos links de afiliados e no De volta ao estoque.</span>
-          </div>
-
-          <div class="cform-field">
-            <%= form.label :cart_link_domain, 'Domínio de links do WhatsApp', class: 'crm-label' %>
-            <%= form.text_field :cart_link_domain, class: 'crm-input', placeholder: 'link.sualoja.com.br', disabled: read_only %>
-            <span class="cform-field__hint">Opcional. Subdomínio da loja apontado (CNAME) para o painel e adicionado no Heroku. O botão da recuperação de carrinho passa a mostrar esse domínio: no modelo da Meta, use <code><%= client.cart_link_base %>{{1}}</code>.</span>
-          </div>
-
-          <div class="cform-field">
-            <%= form.label :shopify_access_token, 'Token de Acesso', class: 'crm-label' %>
-            <div class="cform-field__input-wrapper">
-              <%= form.password_field :shopify_access_token, class: 'crm-input cform-field__input--password', placeholder: client.shopify_access_token.present? ? '••••••••••••••••' : 'shpat_xxxxxxxxxxxxxxxx', disabled: read_only, value: '' %>
-              <% if client.shopify_access_token.present? %>
-                <span class="crm-tag crm-tag--success">Configurado</span>
-              <% end %>
-            </div>
-            <span class="cform-field__hint">Preenchido automaticamente ao conectar via OAuth, ou cole manualmente um token de app customizado. Deixe em branco para manter o token atual.</span>
-          </div>
-
-          <div class="cform-field">
-            <%= form.label :shopify_storefront_token, 'Token da Storefront API', class: 'crm-label' %>
-            <div class="cform-field__input-wrapper">
-              <%= form.password_field :shopify_storefront_token, class: 'crm-input cform-field__input--password', placeholder: client.shopify_storefront_token.present? ? '••••••••••••••••' : 'Token público de acesso à Storefront API', disabled: read_only, value: '' %>
-              <% if client.shopify_storefront_token.present? %>
-                <span class="crm-tag crm-tag--success">Configurado</span>
-              <% end %>
-            </div>
-            <span class="cform-field__hint">Usado pelas landing pages para mostrar produtos e abrir o checkout. Na Shopify: app Headless (ou app customizado com acesso à Storefront API) → token público. Deixe em branco para manter o valor atual.</span>
-          </div>
-
-          <% if current_user.admin? %>
-            <div class="cform-field">
-              <%= form.label :shopify_api_key, 'Client ID do App Shopify', class: 'crm-label' %>
-              <%= form.text_field :shopify_api_key, class: 'crm-input', placeholder: 'Client ID do app criado no Partner Dashboard', disabled: read_only %>
-            </div>
-
-            <div class="cform-field">
-              <%= form.label :shopify_api_secret, 'Client Secret do App Shopify', class: 'crm-label' %>
-              <div class="cform-field__input-wrapper">
-                <%= form.password_field :shopify_api_secret, class: 'crm-input cform-field__input--password', placeholder: client.shopify_api_secret.present? ? '••••••••••••••••' : 'Client Secret do app', disabled: read_only, value: '' %>
-                <% if client.shopify_api_secret.present? %>
-                  <span class="crm-tag crm-tag--success">Configurado</span>
-                <% end %>
-              </div>
-              <span class="cform-field__hint">Deixe em branco para manter o valor atual. Cada cliente deve ter seu próprio app Shopify no Partner Dashboard.</span>
-            </div>
-
-            <% if client.persisted? && client.shopify_app_configured? %>
-              <div class="cform-field">
-                <span class="cform-field__hint">
-                  App URL a cadastrar no Partner Dashboard deste app: <code><%= client_shopify_auth_url(client) %></code>
-                </span>
-                <% if client.shopify_shop_url.present? %>
-                  <%= link_to 'Conectar via OAuth', client_shopify_auth_path(client, shop: client.shopify_shop_url), class: 'crm-btn crm-btn--primary', style: 'margin-top: 8px;' %>
-                <% end %>
-              </div>
-            <% end %>
-          <% end %>
-
-          <% if client.persisted? %>
-            <% if shopify_configured %>
-              <div class="cform-alert cform-alert--success">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>Integração Shopify configurada e pronta para uso.</span>
-              </div>
-            <% else %>
-              <div class="cform-alert cform-alert--warning">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-                </svg>
-                <span>Configure a URL e o Token para ativar a integração Shopify.</span>
-              </div>
-            <% end %>
-          <% end %>
-        </div>
-      </div>
-
-      <div class="cform-panel" role="tabpanel" data-panel="nuvemshop" hidden>
-        <div class="cform-section">
-          <div class="cform-field">
-            <%= form.label :nuvemshop_store_url, 'Endereço da loja Nuvemshop', class: 'crm-label' %>
-            <%= form.text_field :nuvemshop_store_url, class: 'crm-input', placeholder: 'sualoja.lojavirtualnuvem.com.br', disabled: read_only %>
-            <span class="cform-field__hint">Domínio do painel da loja, sem "https://" e sem "/admin" (ex.: shopaylla2.lojavirtualnuvem.com.br). Salve antes de conectar.</span>
-          </div>
-
-          <% if client.persisted? %>
-            <% if nuvemshop_configured %>
-              <div class="cform-alert cform-alert--success">
-                <span>
-                  Loja Nuvemshop <%= client.nuvemshop_store_id %> conectada
-                  <%= "em #{l(client.nuvemshop_connected_at, format: :short)}" if client.nuvemshop_connected_at %>.
-                  <%= client.nuvemshop_synced_at ? "Última sincronização: #{l(client.nuvemshop_synced_at, format: :short)}." : 'Importando pedidos, clientes e produtos…' %>
-                </span>
-              </div>
-            <% elsif !Nuvemshop::Oauth.configured? %>
-              <div class="cform-alert cform-alert--warning">
-                <span>O app da Nuvemshop ainda não está configurado no servidor (NUVEMSHOP_CLIENT_SECRET).</span>
-              </div>
-            <% end %>
-
-            <% if client.nuvemshop_store_url.present? && !read_only && Nuvemshop::Oauth.configured? %>
-              <div class="cform-field">
-                <%= link_to(nuvemshop_configured ? 'Reconectar Nuvemshop' : 'Conectar Nuvemshop', client_nuvemshop_auth_path(client),
-                            class: 'crm-btn crm-btn--primary', style: 'margin-top: 8px;') %>
-                <span class="cform-field__hint">Abre o painel da loja para autorizar o app "Mewtda CRM". Precisa estar logado na loja com permissão de Aplicativos.</span>
-              </div>
-            <% end %>
-          <% end %>
-        </div>
-      </div>
-
-      <div class="cform-panel" role="tabpanel" data-panel="whatsapp" hidden>
-        <div class="cform-provider">
-          <div class="cform-provider__header">
-            <span class="cform-logo cform-logo--whatsapp"><i class="fa-brands fa-whatsapp"></i></span>
-            <span class="cform-provider__title">API Oficial do WhatsApp (Cloud API)</span>
-            <span class="cform-accordion__status <%= whatsapp_cloud_configured ? 'cform-accordion__status--ok' : 'cform-accordion__status--pending' %>">
-              <%= whatsapp_cloud_configured ? 'Configurado' : 'Pendente' %>
-            </span>
-          </div>
-          <div class="cform-provider__body">
-            <div class="cform-field">
-              <%= form.label :whatsapp_cloud_phone_number_id, 'Phone Number ID', class: 'crm-label' %>
-              <%= form.text_field :whatsapp_cloud_phone_number_id, class: 'crm-input', placeholder: 'Ex.: 106540352242922', disabled: read_only %>
-              <span class="cform-field__hint">No Meta for Developers: seu app → WhatsApp → Configuração da API → "Identificação do número de telefone".</span>
-            </div>
-
+        <% if show_plan_tab %>
+          <div class="cform-section">
+            <div class="cform-section__header"><i class="fa-solid fa-file-invoice-dollar"></i> Plano (aparece na Fatura do cliente)</div>
             <div class="cform-row">
               <div class="cform-field">
-                <%= form.label :whatsapp_cloud_business_account_id, 'ID da Conta do WhatsApp Business (WABA)', class: 'crm-label' %>
-                <%= form.text_field :whatsapp_cloud_business_account_id, class: 'crm-input', placeholder: 'Ex.: 102290129340398', disabled: read_only %>
+                <%= form.label :plan_name, 'Nome do plano', class: 'crm-label' %>
+                <%= form.text_field :plan_name, class: 'crm-input', placeholder: 'Ex.: Pro', disabled: read_only %>
               </div>
               <div class="cform-field">
-                <%= form.label :whatsapp_cloud_access_token, 'Token de Acesso', class: 'crm-label' %>
-                <div class="cform-field__input-wrapper">
-                  <%= form.password_field :whatsapp_cloud_access_token, class: 'crm-input cform-field__input--password', placeholder: client.whatsapp_cloud_access_token.present? ? '••••••••••••••••' : 'Token permanente (System User)', disabled: read_only, value: '' %>
-                  <% if client.whatsapp_cloud_access_token.present? %>
-                    <span class="crm-tag crm-tag--success">Configurado</span>
-                  <% end %>
-                </div>
-                <span class="cform-field__hint">Deixe em branco para manter o token atual.</span>
+                <%= form.label :plan_price, 'Valor mensal (R$)', class: 'crm-label' %>
+                <%= form.text_field :plan_price, class: 'crm-input', inputmode: 'decimal', placeholder: 'Ex.: 297,00', disabled: read_only,
+                                    value: (number_with_precision(client.plan_price, precision: 2, separator: ',', delimiter: '') if client.plan_price) %>
               </div>
             </div>
-
-            <div class="cform-alert cform-alert--warning">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-              </svg>
-              <span>A API Oficial só permite iniciar conversa com modelos aprovados pela Meta (crie no Gerenciador do WhatsApp e importe em Modelos de WhatsApp).</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="cform-panel" role="tabpanel" data-panel="meta" hidden>
-        <div class="cform-section">
-          <div class="cform-row">
-            <div class="cform-field">
-              <%= form.label :meta_ad_account_id, 'ID da Conta de Anúncio', class: 'crm-label' %>
-              <%= form.text_field :meta_ad_account_id, class: 'crm-input', placeholder: 'act_1234567890', disabled: read_only %>
-            </div>
-            <div class="cform-field">
-              <%= form.label :meta_access_token, 'Token de Acesso', class: 'crm-label' %>
-              <div class="cform-field__input-wrapper">
-                <%= form.password_field :meta_access_token, class: 'crm-input cform-field__input--password', placeholder: client.meta_access_token.present? ? '••••••••••••••••' : 'Token de longa duração (System User)', disabled: read_only, value: '' %>
-                <% if client.meta_access_token.present? %>
-                  <span class="crm-tag crm-tag--success">Configurado</span>
-                <% end %>
+            <div class="cform-row">
+              <div class="cform-field">
+                <%= form.label :billing_document, 'CPF/CNPJ para cobrança', class: 'crm-label' %>
+                <%= form.text_field :billing_document, class: 'crm-input', placeholder: 'Ex.: 12.345.678/0001-90', disabled: read_only %>
+                <span class="cform-field__hint">Com CPF/CNPJ preenchido, a Fatura do mês fechado vira uma cobrança no Asaas (Pix, boleto ou cartão), com vencimento em 5 dias.</span>
               </div>
-              <span class="cform-field__hint">Deixe em branco para manter o token atual.</span>
+            </div>
+            <div class="cform-row">
+              <div class="cform-field">
+                <%= form.label :billing_email, 'E-mail para cobrança', class: 'crm-label' %>
+                <%= form.email_field :billing_email, class: 'crm-input', placeholder: 'Ex.: financeiro@loja.com.br', disabled: read_only %>
+              </div>
+              <div class="cform-field">
+                <%= form.label :billing_phone, 'Celular para cobrança', class: 'crm-label' %>
+                <%= form.telephone_field :billing_phone, class: 'crm-input', placeholder: 'Ex.: (31) 99999-9999', disabled: read_only %>
+              </div>
+            </div>
+            <div class="cform-row">
+              <div class="cform-field">
+                <span class="cform-field__hint">Para onde o Asaas manda a cobrança (pode ser o financeiro da loja). Obrigatórios quando há CPF/CNPJ.</span>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
-
-      <div class="cform-panel" role="tabpanel" data-panel="google" hidden>
-        <div class="cform-section">
-          <div class="cform-field">
-            <%= form.label :google_ads_customer_id, 'Customer ID', class: 'crm-label' %>
-            <%= form.text_field :google_ads_customer_id, class: 'crm-input', placeholder: '1234567890', disabled: read_only %>
-            <span class="cform-field__hint">ID de 10 dígitos da conta Google Ads do cliente, sem hífens.</span>
-          </div>
-
-          <% if client.persisted? %>
-            <% if google_configured %>
-              <div class="cform-alert cform-alert--success">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>Conectado em <%= l(client.google_ads_connected_at, format: '%d/%m/%Y %H:%M') %>.</span>
-                <button type="submit" form="google-ads-disconnect-form" class="crm-btn crm-btn--secondary" style="margin-left: auto;" onclick="return confirm('Tem certeza que deseja desconectar o Google Ads?');">Desconectar</button>
+          <div class="cform-section">
+            <div class="cform-section__header"><i class="fa-solid fa-gauge-high"></i> Limites diários de envio</div>
+            <div class="cform-row">
+              <div class="cform-field">
+                <%= form.label :daily_whatsapp_limit, 'Mensagens de WhatsApp por dia', class: 'crm-label' %>
+                <%= form.number_field :daily_whatsapp_limit, class: 'crm-input', min: 1, placeholder: 'Sem limite', disabled: read_only %>
               </div>
-            <% else %>
-              <%= link_to 'Conectar Google Ads', client_google_ads_connect_path(client), class: 'crm-btn crm-btn--primary' %>
-            <% end %>
+              <div class="cform-field">
+                <%= form.label :daily_email_limit, 'E-mails por dia', class: 'crm-label' %>
+                <%= form.number_field :daily_email_limit, class: 'crm-input', min: 1, placeholder: 'Sem limite', disabled: read_only %>
+              </div>
+            </div>
+            <span class="cform-field__hint">Em branco = sem limite. Ao atingir o limite, os envios do dia param e o cliente vê o aviso em Minha conta › Meus limites.</span>
+          </div>
+        <% end %>
+
+        <% if client.persisted? && local_assigns[:form_url].nil? %>
+          <%= link_to store_integrations_path(client_id: client.id), class: 'cform-integrations-link' do %>
+            <span class="cform-logo cform-logo--geral"><i class="fa-solid fa-plug"></i></span>
+            <span><b>Integrações</b><small>Shopify, Nuvemshop, WhatsApp, Meta Ads, Google Ads e Tiny ficam no menu Integrações.</small></span>
+            <i class="fa-solid fa-chevron-right"></i>
           <% end %>
-        </div>
+        <% end %>
       </div>
-
-      <%= render 'tiny_accounts/tab', client: client if show_tiny_tab %>
 
       <% if show_users_tab %>
       <div class="cform-panel" role="tabpanel" data-panel="usuarios" hidden>
@@ -479,12 +222,6 @@
     </div>
   </div>
 
-<% end %>
-
-<%= render 'tiny_accounts/tab_forms', client: client if current_user.admin? && local_assigns[:form_url].nil? && client.persisted? %>
-<% if client.persisted? && client.google_ads_connected_at.present? %>
-  <%= form_tag client_google_ads_disconnect_path(client), method: :delete, id: 'google-ads-disconnect-form', style: 'display: none;' do %>
-  <% end %>
 <% end %>
 
 <script>

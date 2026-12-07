@@ -232,6 +232,8 @@ Rails.application.routes.draw do
     post 'email_configuration/refresh', to: 'email_configurations#refresh_status', as: :refresh_email_configuration
 
     resource :settings, path: 'configuracoes', controller: 'settings', only: [:edit, :update]
+    # Menu Integrações: cards por plataforma e a tela de cada uma (Shopify, Nuvemshop, WhatsApp...).
+    resources :store_integrations, path: 'integracoes', only: %i[index show update], param: :provider
     resource :account, path: 'minha-conta', controller: 'account', only: [:edit, :update] do
       get :limits, path: 'limites'
       get :invoice, path: 'fatura'
