@@ -27,6 +27,13 @@ Rails.application.routes.draw do
   get 'novidades/:slug', to: 'order_confirmation_links#show', as: :order_confirmation_link, constraints: { slug: /[a-z0-9]+/ }
 
   post 'webhooks/ses', to: 'webhooks/ses#create'
+  # Loja Nuvemshop (app "Mewtda CRM"): retorno da instalação, avisos e os três webhooks da LGPD
+  # cadastrados no Portal de Parceiros.
+  get  'nuvemshop/callback', to: 'nuvemshop_auth#callback', as: :nuvemshop_callback
+  post 'webhooks/nuvemshop', to: 'webhooks/nuvemshop#create', as: :nuvemshop_webhooks
+  post 'webhooks/nuvemshop/store_redact', to: 'webhooks/nuvemshop#store_redact'
+  post 'webhooks/nuvemshop/customers_redact', to: 'webhooks/nuvemshop#customers_redact'
+  post 'webhooks/nuvemshop/customers_data_request', to: 'webhooks/nuvemshop#customers_data_request'
   # Webhook da API Oficial do WhatsApp: status das mensagens (entregue, lida, falhou).
   get  'webhooks/whatsapp', to: 'webhooks/whatsapp_cloud#verify', as: :whatsapp_cloud_webhook
   post 'webhooks/whatsapp', to: 'webhooks/whatsapp_cloud#create'
@@ -154,6 +161,7 @@ Rails.application.routes.draw do
 
     get 'clients/:id/shopify/auth', to: 'shopify_auth#auth', as: :client_shopify_auth
     get '/shopify/callback', to: 'shopify_auth#callback'
+    get 'clients/:id/nuvemshop/auth', to: 'nuvemshop_auth#auth', as: :client_nuvemshop_auth
 
     get    'clients/:id/google_ads/connect', to: 'google_ads#connect', as: :client_google_ads_connect
     get    'google_ads/callback', to: 'google_ads#callback', as: :google_ads_callback

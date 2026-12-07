@@ -74,3 +74,9 @@ tiny_refresh_tokens:
   cron: "40 * * * *"
   class: "Tiny::RefreshTokensJob"
   queue: default
+
+# Lojas Nuvemshop: o que mudou na última hora, além dos webhooks (Nuvemshop::Sync).
+nuvemshop_recent_sync:
+  cron: "17 * * * *"
+  class: "Nuvemshop::RecentSyncJob"
+  queue: default

@@ -64,11 +64,16 @@ class Client < ApplicationRecord
   LOGO_MAX_SIZE = 2.megabytes
 
   encrypts :meta_access_token, :google_ads_refresh_token, :shopify_api_secret, :shopify_storefront_token,
-           :whatsapp_cloud_access_token
+           :whatsapp_cloud_access_token, :nuvemshop_access_token
 
   before_validation :generate_slug, if: -> { slug.blank? && name.present? }
   # Domínio de links da recuperação de carrinho (ex.: link.fernandafarah.com.br): um CNAME da loja para o
   # painel, para o botão do WhatsApp mostrar o domínio da loja. Guardado só como host, sem https:// nem barra.
+  # Cliente sem Shopify (ex.: Nuvemshop) chega do formulário com a URL em branco: guarda nil, porque o
+  # índice único deixa vários NULL mas só um "".
+  normalizes :shopify_shop_url, with: ->(value) { value.to_s.strip.presence }
+  # Loja Nuvemshop guardada só como host (ex.: shopaylla2.lojavirtualnuvem.com.br), sem https:// nem /admin.
+  normalizes :nuvemshop_store_url, with: ->(value) { value.to_s.strip.downcase.sub(%r{\Ahttps?://}, '').split('/').first.presence }
   normalizes :cart_link_domain, with: ->(value) { value.to_s.strip.downcase.sub(%r{\Ahttps?://}, '').split('/').first.presence }
 
   validates :name, presence: true
@@ -110,6 +115,10 @@ class Client < ApplicationRecord
 
   def shopify_configured?
     shopify_shop_url.present? && shopify_access_token.present?
+  end
+
+  def nuvemshop_configured?
+    nuvemshop_store_id.present? && nuvemshop_access_token.present?
   end
 
   def shopify_admin_handle
