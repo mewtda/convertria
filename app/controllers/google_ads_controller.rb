@@ -68,7 +68,7 @@ class GoogleAdsController < ApplicationController
   end
 
   def settings_return_path(client)
-    current_user.admin? ? edit_client_path(client) : edit_settings_path
+    store_integration_path('google', **(current_user.admin? ? { client_id: client.id } : {}))
   end
 
   def connect_params(state)

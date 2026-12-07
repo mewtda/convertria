@@ -1,0 +1,33 @@
+<%# Campos da integração nuvemshop (tela em Integrações). Locais: form, client, read_only. %>
+<% nuvemshop_configured = client.nuvemshop_configured? %>
+<div class="cform-section">
+  <div class="cform-field">
+    <%= form.label :nuvemshop_store_url, 'Endereço da loja Nuvemshop', class: 'crm-label' %>
+    <%= form.text_field :nuvemshop_store_url, class: 'crm-input', placeholder: 'sualoja.lojavirtualnuvem.com.br', disabled: read_only %>
+    <span class="cform-field__hint">Domínio do painel da loja, sem "https://" e sem "/admin" (ex.: shopaylla2.lojavirtualnuvem.com.br). Salve antes de conectar.</span>
+  </div>
+
+  <% if client.persisted? %>
+    <% if nuvemshop_configured %>
+      <div class="cform-alert cform-alert--success">
+        <span>
+          Loja Nuvemshop <%= client.nuvemshop_store_id %> conectada
+          <%= "em #{l(client.nuvemshop_connected_at, format: :short)}" if client.nuvemshop_connected_at %>.
+          <%= client.nuvemshop_synced_at ? "Última sincronização: #{l(client.nuvemshop_synced_at, format: :short)}." : 'Importando pedidos, clientes e produtos…' %>
+        </span>
+      </div>
+    <% elsif !Nuvemshop::Oauth.configured? %>
+      <div class="cform-alert cform-alert--warning">
+        <span>O app da Nuvemshop ainda não está configurado no servidor (NUVEMSHOP_CLIENT_SECRET).</span>
+      </div>
+    <% end %>
+
+    <% if client.nuvemshop_store_url.present? && !read_only && Nuvemshop::Oauth.configured? %>
+      <div class="cform-field">
+        <%= link_to(nuvemshop_configured ? 'Reconectar Nuvemshop' : 'Conectar Nuvemshop', client_nuvemshop_auth_path(client),
+                    class: 'crm-btn crm-btn--primary', style: 'margin-top: 8px;') %>
+        <span class="cform-field__hint">Abre o painel da loja para autorizar o app "Mewtda CRM". Precisa estar logado na loja com permissão de Aplicativos.</span>
+      </div>
+    <% end %>
+  <% end %>
+</div>

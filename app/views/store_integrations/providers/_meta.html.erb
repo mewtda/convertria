@@ -1,0 +1,19 @@
+<%# Campos da integração meta (tela em Integrações). Locais: form, client, read_only. %>
+<div class="cform-section">
+  <div class="cform-row">
+    <div class="cform-field">
+      <%= form.label :meta_ad_account_id, 'ID da Conta de Anúncio', class: 'crm-label' %>
+      <%= form.text_field :meta_ad_account_id, class: 'crm-input', placeholder: 'act_1234567890', disabled: read_only %>
+    </div>
+    <div class="cform-field">
+      <%= form.label :meta_access_token, 'Token de Acesso', class: 'crm-label' %>
+      <div class="cform-field__input-wrapper">
+        <%= form.password_field :meta_access_token, class: 'crm-input cform-field__input--password', placeholder: client.meta_access_token.present? ? '••••••••••••••••' : 'Token de longa duração (System User)', disabled: read_only, value: '' %>
+        <% if client.meta_access_token.present? %>
+          <span class="crm-tag crm-tag--success">Configurado</span>
+        <% end %>
+      </div>
+      <span class="cform-field__hint">Deixe em branco para manter o token atual.</span>
+    </div>
+  </div>
+</div>

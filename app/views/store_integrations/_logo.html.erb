@@ -1,0 +1,8 @@
+<%# Logo da integração num quadrado (ou o ícone, quando não temos o logo). Local: integration. %>
+<span class="integ-logo integ-logo--<%= integration.key %>">
+  <% if integration.logo %>
+    <%= image_tag integration.logo, alt: '' %>
+  <% else %>
+    <i class="fa-solid <%= integration.icon %>"></i>
+  <% end %>
+</span>

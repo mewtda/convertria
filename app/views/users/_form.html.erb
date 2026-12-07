@@ -108,7 +108,7 @@
               </div>
             </div>
             <p class="users-form-page__section-hint">
-              Para editar as configurações Shopify, <%= link_to 'edite o cliente', edit_client_path(user.client), class: 'users-form-page__link' %>.
+              Para editar as configurações Shopify, <%= link_to 'abra Integrações › Shopify', store_integration_path('shopify', client_id: user.client.id), class: 'users-form-page__link' %>.
             </p>
           </div>
         <% end %>

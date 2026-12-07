@@ -1,0 +1,45 @@
+<% title @integration.name %>
+<% connected = @integration.configured?(@client) %>
+<div class="integ-page">
+  <%= link_to store_integrations_path(**client_scope), class: 'integ-back' do %>
+    <i class="fa-solid fa-arrow-left"></i> Integrações
+  <% end %>
+
+  <div class="cform-card integ-detail">
+    <div class="cform-card__header">
+      <%= render 'store_integrations/logo', integration: @integration %>
+      <div>
+        <h2 class="cform-card__title"><%= @integration.name %></h2>
+        <p class="cform-card__subtitle"><%= @integration.description %> · <%= @client.name %></p>
+      </div>
+      <span class="integ-card__status <%= connected ? 'integ-card__status--ok' : '' %>" style="margin-left: auto;"><%= connected ? 'Conectado' : 'Não configurado' %></span>
+    </div>
+
+    <% if @integration.client_form? %>
+      <%= form_for @client, as: :client, url: store_integration_path(@integration, **client_scope), method: :patch,
+                   html: { autocomplete: 'off' } do |form| %>
+        <% if @client.errors.any? %>
+          <div class="cform-errors"><div><strong>Corrija os erros abaixo:</strong>
+            <ul><% @client.errors.full_messages.each do |msg| %><li><%= msg %></li><% end %></ul></div></div>
+        <% end %>
+        <div class="cform-card__body">
+          <%= render "store_integrations/providers/#{@integration.key}", form: form, client: @client, read_only: false %>
+        </div>
+        <div class="cform-card__footer">
+          <%= link_to 'Voltar', store_integrations_path(**client_scope), class: 'crm-btn crm-btn--secondary' %>
+          <%= form.button 'Salvar', class: 'crm-btn crm-btn--primary', data: { disable_with: 'Salvando...' } %>
+        </div>
+      <% end %>
+    <% else %>
+      <div class="cform-card__body">
+        <%= render 'tiny_accounts/tab', client: @client %>
+      </div>
+    <% end %>
+  </div>
+</div>
+
+<%= render 'tiny_accounts/tab_forms', client: @client if @integration.key == 'tiny' %>
+<% if @integration.key == 'google' && @client.google_ads_connected_at.present? %>
+  <%= form_tag client_google_ads_disconnect_path(@client), method: :delete, id: 'google-ads-disconnect-form', style: 'display: none;' do %>
+  <% end %>
+<% end %>

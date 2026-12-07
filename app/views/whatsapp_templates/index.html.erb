@@ -10,8 +10,8 @@
       <div>
         <strong>A API Oficial do WhatsApp ainda não está configurada para esta loja.</strong>
         <p class="cx-muted">Os modelos vêm da conta do WhatsApp Business conectada. Para puxar os modelos e disparar
-          campanhas, informe o token, o ID do número e o ID da conta do WhatsApp Business nas configurações do cliente.
-          <% if current_user.admin? %><%= link_to 'Abrir configurações', edit_client_path(@client) %><% else %>Fale com o suporte Mewtda.<% end %></p>
+          campanhas, informe o token, o ID do número e o ID da conta do WhatsApp Business em Integrações › WhatsApp.
+          <% if current_user.admin? %><%= link_to 'Abrir Integrações › WhatsApp', store_integration_path('whatsapp', client_id: @client.id) %><% else %>Fale com o suporte Mewtda.<% end %></p>
       </div>
     </div>
   <% end %>
