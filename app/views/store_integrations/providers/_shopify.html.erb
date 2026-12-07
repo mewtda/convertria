@@ -1,90 +1,87 @@
-<%# Campos da integração shopify (tela em Integrações). Locais: form, client, read_only. %>
-<% shopify_configured = client.shopify_shop_url.present? && client.shopify_access_token.present? %>
-<div class="cform-section">
-  <div class="cform-field">
-    <%= form.label :shopify_shop_url, 'URL da Loja Shopify', class: 'crm-label' %>
-    <%= form.text_field :shopify_shop_url, class: 'crm-input', placeholder: 'sua-loja.myshopify.com', disabled: read_only %>
-    <span class="cform-field__hint">Domínio da loja, sem "https://" (ex.: dunas-beachwear.myshopify.com)</span>
+<%# Shopify: conectado / como conectar / opções / avançado (só equipe). Locais: form, client. %>
+<% connected = client.shopify_configured? %>
+<% if connected %>
+  <div class="integ-state integ-state--ok">
+    <i class="fa-solid fa-circle-check"></i>
+    <div><b>Loja conectada: <%= client.shopify_shop_url %></b>
+      <span>Pedidos, clientes, produtos e carrinhos abandonados chegam sozinhos no painel.</span></div>
   </div>
+<% end %>
 
-  <div class="cform-field">
-    <%= form.label :site_url, 'URL do Site', class: 'crm-label' %>
-    <%= form.url_field :site_url, class: 'crm-input', placeholder: 'https://www.sualoja.com.br', disabled: read_only %>
-    <span class="cform-field__hint">Endereço da loja no ar, com "https://". Usado nos links de afiliados e no De volta ao estoque.</span>
-  </div>
+<section class="integ-section">
+  <h3 class="integ-section__title"><%= connected ? 'Conexão' : 'Como conectar' %></h3>
+  <ol class="integ-steps">
+    <li>
+      <span class="integ-step__num">1</span>
+      <div class="integ-step__body">
+        <%= form.label :shopify_shop_url, 'Endereço da loja na Shopify', class: 'crm-label' %>
+        <%= form.text_field :shopify_shop_url, class: 'crm-input', placeholder: 'sualoja.myshopify.com' %>
+        <span class="cform-field__hint">No painel da Shopify, em Configurações › Domínios. É o que termina em <code>.myshopify.com</code>.</span>
+      </div>
+    </li>
+    <li>
+      <span class="integ-step__num">2</span>
+      <div class="integ-step__body">
+        <% if client.shopify_app_configured? %>
+          <b>Autorize o Convertria na Shopify</b>
+          <span class="cform-field__hint">Abre a Shopify para você aprovar o acesso. Entre como dono da loja.</span>
+          <%= form.button connected ? 'Salvar e reconectar' : 'Salvar e conectar', name: 'connect', value: '1', class: 'crm-btn crm-btn--primary integ-step__action' %>
+        <% else %>
+          <b>A equipe Convertria libera a conexão</b>
+          <span class="cform-field__hint">Salve o endereço e <%= link_to 'chame o suporte no WhatsApp', support_whatsapp_url, target: '_blank', rel: 'noopener' %>: ativamos a loja e avisamos quando estiver pronta.</span>
+        <% end %>
+      </div>
+    </li>
+  </ol>
+</section>
 
+<section class="integ-section">
+  <h3 class="integ-section__title">Opções</h3>
   <div class="cform-field">
-    <%= form.label :cart_link_domain, 'Domínio de links do WhatsApp', class: 'crm-label' %>
-    <%= form.text_field :cart_link_domain, class: 'crm-input', placeholder: 'link.sualoja.com.br', disabled: read_only %>
-    <span class="cform-field__hint">Opcional. Subdomínio da loja apontado (CNAME) para o painel e adicionado no Heroku. O botão da recuperação de carrinho passa a mostrar esse domínio: no modelo da Meta, use <code><%= client.cart_link_base %>{{1}}</code>.</span>
-  </div>
-
-  <div class="cform-field">
-    <%= form.label :shopify_access_token, 'Token de Acesso', class: 'crm-label' %>
+    <%= form.label :shopify_storefront_token, 'Produtos nas landing pages (opcional)', class: 'crm-label' %>
     <div class="cform-field__input-wrapper">
-      <%= form.password_field :shopify_access_token, class: 'crm-input cform-field__input--password', placeholder: client.shopify_access_token.present? ? '••••••••••••••••' : 'shpat_xxxxxxxxxxxxxxxx', disabled: read_only, value: '' %>
-      <% if client.shopify_access_token.present? %>
-        <span class="crm-tag crm-tag--success">Configurado</span>
-      <% end %>
+      <%= form.password_field :shopify_storefront_token, class: 'crm-input', value: '',
+                              placeholder: client.shopify_storefront_token.present? ? '•••••••••••• (salvo)' : 'Token público da Storefront API' %>
+      <% if client.shopify_storefront_token.present? %><span class="crm-tag crm-tag--success">Salvo</span><% end %>
     </div>
-    <span class="cform-field__hint">Preenchido automaticamente ao conectar via OAuth, ou cole manualmente um token de app customizado. Deixe em branco para manter o token atual.</span>
+    <span class="cform-field__hint">Só para mostrar produtos e abrir o checkout nas landing pages. Na Shopify: app Headless › token público. Em branco mantém o atual.</span>
   </div>
-
-  <div class="cform-field">
-    <%= form.label :shopify_storefront_token, 'Token da Storefront API', class: 'crm-label' %>
-    <div class="cform-field__input-wrapper">
-      <%= form.password_field :shopify_storefront_token, class: 'crm-input cform-field__input--password', placeholder: client.shopify_storefront_token.present? ? '••••••••••••••••' : 'Token público de acesso à Storefront API', disabled: read_only, value: '' %>
-      <% if client.shopify_storefront_token.present? %>
-        <span class="crm-tag crm-tag--success">Configurado</span>
-      <% end %>
-    </div>
-    <span class="cform-field__hint">Usado pelas landing pages para mostrar produtos e abrir o checkout. Na Shopify: app Headless (ou app customizado com acesso à Storefront API) → token público. Deixe em branco para manter o valor atual.</span>
-  </div>
-
   <% if current_user.admin? %>
     <div class="cform-field">
-      <%= form.label :shopify_api_key, 'Client ID do App Shopify', class: 'crm-label' %>
-      <%= form.text_field :shopify_api_key, class: 'crm-input', placeholder: 'Client ID do app criado no Partner Dashboard', disabled: read_only %>
+      <%= form.label :site_url, 'Endereço do site', class: 'crm-label' %>
+      <%= form.url_field :site_url, class: 'crm-input', placeholder: 'https://www.sualoja.com.br' %>
+      <span class="cform-field__hint">O site no ar, com "https://". Usado nos links de afiliados e no Avise-me.</span>
     </div>
+  <% end %>
+</section>
 
-    <div class="cform-field">
-      <%= form.label :shopify_api_secret, 'Client Secret do App Shopify', class: 'crm-label' %>
-      <div class="cform-field__input-wrapper">
-        <%= form.password_field :shopify_api_secret, class: 'crm-input cform-field__input--password', placeholder: client.shopify_api_secret.present? ? '••••••••••••••••' : 'Client Secret do app', disabled: read_only, value: '' %>
-        <% if client.shopify_api_secret.present? %>
-          <span class="crm-tag crm-tag--success">Configurado</span>
-        <% end %>
-      </div>
-      <span class="cform-field__hint">Deixe em branco para manter o valor atual. Cada cliente deve ter seu próprio app Shopify no Partner Dashboard.</span>
-    </div>
-
-    <% if client.persisted? && client.shopify_app_configured? %>
+<% if current_user.admin? %>
+  <details class="integ-advanced">
+    <summary><i class="fa-solid fa-screwdriver-wrench"></i> Avançado · só a equipe Convertria vê</summary>
+    <div class="cform-row">
       <div class="cform-field">
-        <span class="cform-field__hint">
-          App URL a cadastrar no Partner Dashboard deste app: <code><%= client_shopify_auth_url(client) %></code>
-        </span>
-        <% if client.shopify_shop_url.present? %>
-          <%= link_to 'Conectar via OAuth', client_shopify_auth_path(client, shop: client.shopify_shop_url), class: 'crm-btn crm-btn--primary', style: 'margin-top: 8px;' %>
-        <% end %>
+        <%= form.label :shopify_api_key, 'Client ID do app Shopify', class: 'crm-label' %>
+        <%= form.text_field :shopify_api_key, class: 'crm-input', placeholder: 'Do app no Partner Dashboard' %>
       </div>
+      <div class="cform-field">
+        <%= form.label :shopify_api_secret, 'Client Secret do app Shopify', class: 'crm-label' %>
+        <%= form.password_field :shopify_api_secret, class: 'crm-input', value: '',
+                                placeholder: client.shopify_api_secret.present? ? '•••••••••••• (salvo)' : 'Client Secret' %>
+      </div>
+    </div>
+    <% if client.persisted? && client.shopify_app_configured? %>
+      <span class="cform-field__hint">App URL para cadastrar no Partner Dashboard: <code><%= client_shopify_auth_url(client) %></code></span>
     <% end %>
-  <% end %>
-
-  <% if client.persisted? %>
-    <% if shopify_configured %>
-      <div class="cform-alert cform-alert--success">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        <span>Integração Shopify configurada e pronta para uso.</span>
-      </div>
-    <% else %>
-      <div class="cform-alert cform-alert--warning">
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-        </svg>
-        <span>Configure a URL e o Token para ativar a integração Shopify.</span>
-      </div>
-    <% end %>
-  <% end %>
-</div>
+    <div class="cform-field">
+      <%= form.label :shopify_access_token, 'Token de acesso manual', class: 'crm-label' %>
+      <%= form.password_field :shopify_access_token, class: 'crm-input', value: '',
+                              placeholder: client.shopify_access_token.present? ? '•••••••••••• (salvo)' : 'shpat_… (só para app customizado)' %>
+      <span class="cform-field__hint">A conexão do passo 2 preenche sozinho. Em branco mantém o atual.</span>
+    </div>
+    <div class="cform-field">
+      <%= form.label :cart_link_domain, 'Domínio dos links do WhatsApp', class: 'crm-label' %>
+      <%= form.text_field :cart_link_domain, class: 'crm-input', placeholder: 'link.sualoja.com.br' %>
+      <span class="cform-field__hint">Subdomínio da loja com CNAME para o painel e cadastrado no Heroku. No modelo da Meta: <code><%= client.cart_link_base %>{{1}}</code>.</span>
+    </div>
+  </details>
+<% end %>
