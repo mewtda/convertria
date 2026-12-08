@@ -26,6 +26,14 @@
 .integ-logo i { font-size: 24px; }
 .integ-logo--tiny img { width: 44px; } // logo do Tiny/Olist é horizontal
 
+// Aba Addons: cards só de visualização (sem link), com o selo "Em breve".
+.integ-page .pa-tabs { margin-bottom: 1.5rem; }
+.integ-addon { cursor: default; }
+.integ-addon:hover { border-color: var(--outline); box-shadow: none; transform: none; }
+.integ-logo--addon { background: var(--primary-tint); border-color: transparent; color: var(--primary); }
+.integ-card__status--soon { background: var(--primary-tint); color: var(--primary); }
+.integ-card__status--soon::before { background: var(--primary); }
+
 .integ-back { display: inline-flex; align-items: center; gap: .5rem; margin-bottom: 1rem; color: var(--fg-alt); font-weight: 600; text-decoration: none; }
 .integ-back:hover { color: var(--primary); }
 .integ-detail { max-width: 900px; }

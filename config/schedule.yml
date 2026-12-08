@@ -91,3 +91,9 @@ flows_enroll:
   cron: "*/5 * * * *"
   class: "Flows::EnrollJob"
   queue: default
+
+# Pré-venda: relê os pedidos recentes (caso algum webhook tenha falhado) e atualiza o aviso no tema.
+pre_sale_daily_reconcile:
+  cron: "15 4 * * * America/Sao_Paulo"
+  class: "PreSale::DailyReconcileJob"
+  queue: default

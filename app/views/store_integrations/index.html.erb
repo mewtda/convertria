@@ -3,24 +3,47 @@
   <header class="integ-page__header">
     <div>
       <h1 class="integ-page__title">Integrações</h1>
-      <p class="integ-page__subtitle">Conecte a <b><%= @client.name %></b> às plataformas que a loja já usa. Clique num card para configurar.</p>
+      <% if @tab == 'addons' %>
+        <p class="integ-page__subtitle">Módulos extras para a <b><%= @client.name %></b>.</p>
+      <% else %>
+        <p class="integ-page__subtitle">Conecte a <b><%= @client.name %></b> às plataformas que a loja já usa. Clique num card para configurar.</p>
+      <% end %>
     </div>
   </header>
 
-  <% @integrations.group_by(&:category).each do |category, integrations| %>
+  <%= render 'shared/page_tabs', current: @tab,
+             tabs: [['integracoes', 'Integrações', 'fa-plug'], ['addons', 'Addons', 'fa-puzzle-piece']],
+             path: ->(key) { store_integrations_path(aba: (key unless key == 'integracoes'), **client_scope) } %>
+
+  <% if @tab == 'addons' %>
     <section class="integ-group">
-      <h2 class="integ-group__title"><%= category %></h2>
       <div class="integ-grid">
-        <% integrations.each do |integration| %>
-          <% connected = integration.configured?(@client) %>
-          <%= link_to store_integration_path(integration, **client_scope), class: 'integ-card' do %>
-            <%= render 'store_integrations/logo', integration: integration %>
-            <span class="integ-card__name"><%= integration.name %></span>
-            <span class="integ-card__desc"><%= integration.description %></span>
-            <span class="integ-card__status <%= connected ? 'integ-card__status--ok' : '' %>"><%= connected ? 'Conectado' : 'Não configurado' %></span>
-          <% end %>
+        <% @addons.each do |addon| %>
+          <div class="integ-card integ-addon">
+            <span class="integ-logo integ-logo--addon"><i class="fa-solid <%= addon[:icon] %>"></i></span>
+            <span class="integ-card__name"><%= addon[:name] %></span>
+            <span class="integ-card__desc"><%= addon[:description] %></span>
+            <span class="integ-card__status <%= addon[:on] ? 'integ-card__status--ok' : 'integ-card__status--soon' %>"><%= addon[:status] %></span>
+          </div>
         <% end %>
       </div>
     </section>
+  <% else %>
+    <% @integrations.group_by(&:category).each do |category, integrations| %>
+      <section class="integ-group">
+        <h2 class="integ-group__title"><%= category %></h2>
+        <div class="integ-grid">
+          <% integrations.each do |integration| %>
+            <% connected = integration.configured?(@client) %>
+            <%= link_to store_integration_path(integration, **client_scope), class: 'integ-card' do %>
+              <%= render 'store_integrations/logo', integration: integration %>
+              <span class="integ-card__name"><%= integration.name %></span>
+              <span class="integ-card__desc"><%= integration.description %></span>
+              <span class="integ-card__status <%= connected ? 'integ-card__status--ok' : '' %>"><%= connected ? 'Conectado' : 'Não configurado' %></span>
+            <% end %>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
   <% end %>
 </div>

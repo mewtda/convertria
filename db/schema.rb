@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_07_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_08_120000) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -987,6 +987,49 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_07_120000) do
     t.index ["public_token"], name: "index_popups_on_public_token", unique: true
   end
 
+  create_table "pre_sale_order_items", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.bigint "pre_sale_variant_id"
+    t.bigint "shopify_order_id", null: false
+    t.bigint "shopify_line_item_id", null: false
+    t.string "order_name"
+    t.bigint "shopify_customer_id"
+    t.string "customer_name"
+    t.string "customer_email"
+    t.string "customer_phone"
+    t.bigint "shopify_variant_id", null: false
+    t.string "product_title"
+    t.string "variant_title"
+    t.integer "quantity", default: 1, null: false
+    t.date "arrives_on", null: false
+    t.datetime "ordered_at"
+    t.datetime "cancelled_at"
+    t.datetime "notified_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id", "shopify_line_item_id"], name: "idx_pre_sale_items_line_item", unique: true
+    t.index ["client_id", "shopify_order_id"], name: "idx_pre_sale_items_order"
+    t.index ["client_id"], name: "index_pre_sale_order_items_on_client_id"
+    t.index ["pre_sale_variant_id"], name: "index_pre_sale_order_items_on_pre_sale_variant_id"
+  end
+
+  create_table "pre_sale_variants", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.bigint "shopify_product_id", null: false
+    t.bigint "shopify_variant_id", null: false
+    t.string "product_title"
+    t.string "variant_title"
+    t.string "shopify_location_id"
+    t.integer "quantity", default: 0, null: false
+    t.integer "sold", default: 0, null: false
+    t.date "arrives_on", null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id", "shopify_variant_id"], name: "index_pre_sale_variants_on_client_id_and_shopify_variant_id", unique: true
+    t.index ["client_id"], name: "index_pre_sale_variants_on_client_id"
+  end
+
   create_table "products", force: :cascade do |t|
     t.string "sku"
     t.string "shopify_product_id"
@@ -1380,6 +1423,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_07_120000) do
   add_foreign_key "orders", "locations"
   add_foreign_key "popup_submissions", "popups"
   add_foreign_key "popups", "clients"
+  add_foreign_key "pre_sale_order_items", "clients"
+  add_foreign_key "pre_sale_order_items", "pre_sale_variants"
+  add_foreign_key "pre_sale_variants", "clients"
   add_foreign_key "products", "clients"
   add_foreign_key "refunds", "clients"
   add_foreign_key "refunds", "orders"

@@ -6,8 +6,12 @@ class StoreIntegrationsController < ApplicationController
 
   helper_method :client_scope
 
+  TABS = %w[integracoes addons].freeze
+
   def index
+    @tab = params[:aba].presence_in(TABS) || 'integracoes'
     @integrations = StoreIntegration.available_for(current_user)
+    @addons = addons
   end
 
   def show; end
@@ -57,6 +61,17 @@ class StoreIntegrationsController < ApplicationController
     when 'google'
       client_google_ads_connect_path(@client)
     end
+  end
+
+  # Aba Addons: módulos extras da loja, só para ver. A Pré-venda se configura no app da loja, dentro do admin da Shopify.
+  def addons
+    pre_sale_status = if @client.pre_sale_variants.active.exists? then ['Ativo', true]
+                      elsif @client.shopify_app_configured? then ['Disponível', false]
+                      else ['Em breve', false]
+                      end
+    [{ name: 'Pré-venda', icon: 'fa-hourglass-half', status: pre_sale_status[0], on: pre_sale_status[1],
+       description: 'Venda peças antes de chegarem, com quantidade limitada e aviso de "produção em X dias" na página do produto. ' \
+                    'Configure pelo app da loja no admin da Shopify.' }]
   end
 
   # Para a equipe Mewtda o link leva o cliente junto; quem é da loja não precisa.

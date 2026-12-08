@@ -31,6 +31,14 @@ Rails.application.routes.draw do
   get 'novidades/:slug', to: 'order_confirmation_links#show', as: :order_confirmation_link, constraints: { slug: /[a-z0-9]+/ }
 
   post 'webhooks/ses', to: 'webhooks/ses#create'
+  # App próprio da loja aberto dentro do admin da Shopify (Pré-venda) e os webhooks de pedido dele.
+  post 'webhooks/shopify', to: 'webhooks/shopify#create', as: :shopify_webhooks
+  scope 'shopify/app', controller: 'shopify/app', as: :shopify_app do
+    get    '/',                  action: :show
+    get    'estado',             action: :state, as: :state
+    get    'produtos/:id',       action: :product, as: :product
+    post   'produtos/:id',       action: :save, as: :save
+  end
   # Loja Nuvemshop (app "Mewtda CRM"): retorno da instalação, avisos e os três webhooks da LGPD
   # cadastrados no Portal de Parceiros.
   get  'nuvemshop/callback', to: 'nuvemshop_auth#callback', as: :nuvemshop_callback
