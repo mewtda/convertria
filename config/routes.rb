@@ -53,8 +53,12 @@ Rails.application.routes.draw do
       get  'planilha/:token', action: :download,     as: :download
     end
     scope 'de-volta-ao-estoque', controller: 'shopify/back_in_stock', as: :back_in_stock do
-      get  '/',               action: :page
-      get  'dados',           action: :data,        as: :data
+      get  '/',               action: :page, tab: 'painel'
+      get  'produtos',        action: :page, tab: 'produtos',  as: :products
+      get  'pedidos',         action: :page, tab: 'pedidos',   as: :requests
+      get  'avisos',          action: :page, tab: 'avisos',    as: :notifications
+      get  'receita',         action: :page, tab: 'receita',   as: :revenue
+      get  'dados/:report',   action: :data,        as: :data
       post 'ativo',           action: :toggle,      as: :toggle
       get  'exportar',        action: :export_link, as: :export_link
       get  'planilha/:token', action: :download,    as: :download
