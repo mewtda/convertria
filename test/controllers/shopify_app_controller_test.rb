@@ -146,7 +146,7 @@ class ShopifyAppControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
-  test 'back in stock module: page, data, pause/activate and spreadsheet' do
+  test 'back in stock module: report tabs, data, pause/activate and spreadsheets' do
     get shopify_app_back_in_stock_path(client_slug: @client.slug)
     assert_redirected_to shopify_app_path(client_slug: @client.slug), 'módulo desligado'
 
@@ -154,28 +154,56 @@ class ShopifyAppControllerTest < ActionDispatch::IntegrationTest
     get shopify_app_path(client_slug: @client.slug)
     assert_select "s-app-nav s-link[href='/shopify/apps/#{@client.slug}/de-volta-ao-estoque']", text: 'De volta ao estoque'
 
-    get shopify_app_back_in_stock_path(client_slug: @client.slug)
-    assert_response :success
+    %w[/ /produtos /pedidos /avisos /receita].each do |tab|
+      get "/shopify/apps/#{@client.slug}/de-volta-ao-estoque#{tab.delete_suffix('/')}"
+      assert_response :success
+      assert_select "s-button[href$='/crm/de-volta-ao-estoque#configuracoes']", minimum: 1
+    end
 
-    get shopify_app_back_in_stock_data_path(client_slug: @client.slug), headers: bearer
+    get shopify_app_back_in_stock_data_path(client_slug: @client.slug, report: 'painel'), headers: bearer
     assert_nil response.parsed_body['setting']
 
     post shopify_app_back_in_stock_toggle_path(client_slug: @client.slug), headers: bearer, as: :json, params: { active: true }
     assert_equal true, response.parsed_body['active']
     BackInStockAlert.create!(client: @client, shopify_product_id: 1, shopify_variant_id: 2, product_handle: 'p', product_title: 'Vestido',
                              variant_title: 'P', email: 'ana@example.com', price: 100, consented_at: Time.current)
+    notified = BackInStockAlert.create!(client: @client, shopify_product_id: 1, shopify_variant_id: 3, product_handle: 'p',
+                                        product_title: 'Vestido', variant_title: 'M', email: 'bia@example.com', price: 100,
+                                        consented_at: Time.current)
+    notified.update_columns(status: 'notified', notified_at: Time.current)
 
-    get shopify_app_back_in_stock_data_path(client_slug: @client.slug), headers: bearer
+    get shopify_app_back_in_stock_data_path(client_slug: @client.slug, report: 'painel'), headers: bearer
+    assert_response :success, response.body.first(3000)
     body = response.parsed_body
-    assert_equal [true, 1, 1, 'Vestido'], [body.dig('setting', 'active'), body.dig('waiting', 'people'), body.dig('totals', 'requests'), body.dig('top', 0, 'product')]
+    assert_equal [true, 1, 2, 'Vestido'], [body.dig('setting', 'active'), body.dig('waiting', 'people'), body.dig('totals', 'requests'), body.dig('top', 0, 'product')]
+
+    get shopify_app_back_in_stock_data_path(client_slug: @client.slug, report: 'produtos'), headers: bearer
+    assert_equal [1, 5], [response.parsed_body['rows'].size, response.parsed_body['age_buckets'].size]
+
+    get shopify_app_back_in_stock_data_path(client_slug: @client.slug, report: 'pedidos', status: 'notified'), headers: bearer
+    assert_equal ['bia@example.com'], response.parsed_body['rows'].pluck('email')
+    get shopify_app_back_in_stock_data_path(client_slug: @client.slug, report: 'pedidos', q: 'ana'), headers: bearer
+    assert_equal ['ana@example.com'], response.parsed_body['rows'].pluck('email')
+
+    get shopify_app_back_in_stock_data_path(client_slug: @client.slug, report: 'avisos'), headers: bearer
+    assert_equal [1, 1], [response.parsed_body.dig('rates', 'sent'), response.parsed_body['rows'].size]
+
+    get shopify_app_back_in_stock_data_path(client_slug: @client.slug, report: 'receita'), headers: bearer
+    assert_equal 0, response.parsed_body.dig('totals', 'purchases')
+
+    get shopify_app_back_in_stock_data_path(client_slug: @client.slug, report: 'x'), headers: bearer
+    assert_response :not_found
 
     post shopify_app_back_in_stock_toggle_path(client_slug: @client.slug), headers: bearer, as: :json, params: { active: false }
     assert_not @client.back_in_stock_setting.reload.active?
 
-    get shopify_app_back_in_stock_export_link_path(client_slug: @client.slug, periodo: '30d'), headers: bearer
-    get response.parsed_body['url']
-    assert_response :success
-    assert_equal Spreadsheets::Base::CONTENT_TYPE, response.media_type
+    %w[completo produtos pedidos avisos receita].each do |kind|
+      get shopify_app_back_in_stock_export_link_path(client_slug: @client.slug, report: kind, periodo: '30d'), headers: bearer
+      get response.parsed_body['url']
+      assert_response :success
+      assert_equal Spreadsheets::Base::CONTENT_TYPE, response.media_type
+      assert_includes response.headers['Content-Disposition'], "de_volta_ao_estoque_#{kind}_"
+    end
   end
 
   test 'order webhooks are accepted only with the store app signature' do

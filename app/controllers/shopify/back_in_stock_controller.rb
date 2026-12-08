@@ -1,37 +1,28 @@
 module Shopify
-  # Módulo "De volta ao estoque" do app da loja: ligar/pausar o "avise-me", números do período, quem está
-  # esperando e a planilha dos pedidos de aviso.
+  # Módulo "De volta ao estoque" do app da loja: ligar/pausar o "avise-me" e os relatórios (painel, produtos,
+  # pedidos de aviso, avisos enviados e receita), cada um com planilha. E-mail e aparência ficam no Convertria.
   class BackInStockController < AppBaseController
-    RECENT_LIMIT = 30
+    TABS = { 'painel' => 'Painel', 'produtos' => 'Produtos', 'pedidos' => 'Pedidos de aviso', 'avisos' => 'Avisos enviados',
+             'receita' => 'Receita' }.freeze
+    REPORTS = { 'painel' => :overview, 'produtos' => :products, 'pedidos' => :requests, 'avisos' => :notifications,
+                'receita' => :revenue }.freeze
 
     before_action :authenticate_session_token!, except: %i[page download]
     before_action -> { require_module!('de_volta_ao_estoque') }
 
-    def page; end
+    def page
+      @tab = params[:tab].presence_in(TABS.keys) || 'painel'
+    end
 
     def data
+      method = REPORTS[params[:report]] or return head(:not_found)
       setting = @client.back_in_stock_setting
       return render json: { setting: nil } unless setting
 
-      period = Campaigns::Period.from_params(params)
-      result = BackInStock::Performance.new(@client, period).call
-      alerts = @client.back_in_stock_alerts
-      render json: {
-        setting: { active: setting.active?, button_text: setting.button_text },
-        period: { key: period.key, label: period.label, presets: Campaigns::Period::PRESETS },
-        totals: result.totals.to_h.merge(revenue: result.totals.revenue.to_f),
-        funnel: result.funnel,
-        waiting: { people: alerts.pending.count, variants: alerts.pending.distinct.count(:shopify_variant_id),
-                   value: alerts.pending.sum(:price).to_f },
-        top: alerts.pending.grouped_by_variant('demand').limit(20).map do |g|
-          { product: g.product_title, variant: g.variant_title, sku: g.sku, image: g.image_url, people: g.alerts_count,
-            value: g.demand_value.to_f, since: g.first_requested_at&.iso8601 }
-        end,
-        recent: alerts.order(created_at: :desc).limit(RECENT_LIMIT).map do |a|
-          { product: a.product_title, variant: a.variant_title, email: a.email, phone: a.phone, status: a.status,
-            created_at: a.created_at.iso8601, notified_at: a.notified_at&.iso8601 }
-        end
-      }
+      report = BackInStock::AppReport.new(@client, report_params)
+      render json: { setting: { active: setting.active? },
+                     period: { key: report.period.key, label: report.period.label, presets: Campaigns::Period::PRESETS },
+                     **report.public_send(method) }
     end
 
     # Liga ou pausa o botão "avise-me" na loja. Sem configuração ainda, ligar cria com os textos padrão.
@@ -43,7 +34,8 @@ module Shopify
     end
 
     def export_link
-      token = verifier.generate({ 'client_id' => @client.id, 'periodo' => params.permit(:periodo, :de, :ate).to_h }, expires_in: 5.minutes)
+      kind = params[:report].presence_in(Spreadsheets::BackInStockReport::KINDS) || 'completo'
+      token = verifier.generate({ 'client_id' => @client.id, 'kind' => kind, 'params' => report_params.to_h }, expires_in: 5.minutes)
       render json: { url: shopify_app_back_in_stock_download_url(client_slug: @client.slug, token:) }
     end
 
@@ -51,13 +43,16 @@ module Shopify
       data = verifier.verify(params[:token])
       return head :not_found unless data['client_id'] == @client.id
 
-      sheet = Spreadsheets::BackInStockAlerts.new(@client, Campaigns::Period.from_params(data['periodo'].symbolize_keys))
+      report = BackInStock::AppReport.new(@client, data['params'].symbolize_keys)
+      sheet = Spreadsheets::BackInStockReport.new(report, data['kind'])
       send_data sheet.to_xlsx, filename: sheet.filename, type: sheet.content_type
     rescue ActiveSupport::MessageVerifier::InvalidSignature
       render plain: 'Link vencido. Gere a planilha de novo pelo app.', status: :gone
     end
 
     private
+
+    def report_params = params.permit(:periodo, :de, :ate, :status, :q, :ordem, :pagina)
 
     def verifier = Rails.application.message_verifier(:back_in_stock_export)
   end
