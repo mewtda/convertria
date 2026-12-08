@@ -33,11 +33,13 @@ Rails.application.routes.draw do
   post 'webhooks/ses', to: 'webhooks/ses#create'
   # App próprio da loja aberto dentro do admin da Shopify (Pré-venda) e os webhooks de pedido dele.
   post 'webhooks/shopify', to: 'webhooks/shopify#create', as: :shopify_webhooks
-  scope 'shopify/app', controller: 'shopify/app', as: :shopify_app do
-    get    '/',                  action: :show
-    get    'estado',             action: :state, as: :state
-    get    'produtos/:id',       action: :product, as: :product
-    post   'produtos/:id',       action: :save, as: :save
+  # Cada cliente tem o seu app: /shopify/apps/<slug> é o App URL dele, com os módulos que ele tem ligados.
+  get 'shopify/app', to: 'shopify/app#legacy', as: :shopify_app_legacy # endereço antigo: manda para o do cliente
+  scope 'shopify/apps/:client_slug', controller: 'shopify/app', as: :shopify_app do
+    get    '/',                            action: :show
+    get    'pre-venda/estado',             action: :state, as: :state
+    get    'pre-venda/produtos/:id',       action: :product, as: :product
+    post   'pre-venda/produtos/:id',       action: :save, as: :save
   end
   # Loja Nuvemshop (app "Mewtda CRM"): retorno da instalação, avisos e os três webhooks da LGPD
   # cadastrados no Portal de Parceiros.

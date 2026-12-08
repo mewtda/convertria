@@ -1,17 +1,25 @@
 module Shopify
-  # Tela do app próprio da loja dentro do admin da Shopify: a Pré-venda.
+  # App próprio de cada loja dentro do admin da Shopify. Cada cliente tem o seu (App URL /shopify/apps/<slug>)
+  # e a tela mostra só os módulos ligados para ele (Client#shopify_app_modules); hoje: Pré-venda.
   # A página em si não tem dados (só o Client ID público, para a App Bridge); tudo vem por fetch com o session
-  # token da App Bridge, conferido com o secret do app da loja (Shopify::SessionToken).
+  # token da App Bridge, conferido com o secret do app desse cliente (Shopify::SessionToken).
   class AppController < ActionController::Base
     layout 'shopify_app'
 
     skip_forgery_protection
-    before_action :authenticate_session_token!, except: :show
+    before_action :set_client, except: :legacy
+    before_action :authenticate_session_token!, except: %i[show legacy]
+    before_action -> { require_module!('pre_venda') }, only: %i[state product save]
     after_action :allow_shopify_frame
 
-    def show
-      @client = ::Client.find_by(shopify_shop_url: params[:shop].to_s.presence || '-')
-      render plain: 'Abra o app pelo admin da Shopify.', status: :not_found unless @client&.shopify_app_configured?
+    def show; end
+
+    # O App URL antigo (/shopify/app?shop=...) leva para o endereço do cliente, com os mesmos parâmetros.
+    def legacy
+      client = ::Client.find_by(shopify_shop_url: params[:shop].to_s.presence || '-')
+      return render plain: 'Abra o app pelo admin da Shopify.', status: :not_found unless client&.slug
+
+      redirect_to shopify_app_path(client_slug: client.slug, **request.query_parameters.symbolize_keys)
     end
 
     def state
@@ -37,11 +45,23 @@ module Shopify
 
     private
 
+    def set_client
+      @client = ::Client.find_by(slug: params[:client_slug])
+      render plain: 'App não encontrado.', status: :not_found unless @client&.shopify_app_configured?
+    end
+
+    # O token tem que ser do app deste cliente (o da URL).
     def authenticate_session_token!
-      @client, = Shopify::SessionToken.verify!(request.authorization.to_s[/\ABearer (.+)\z/, 1])
+      token_client, = Shopify::SessionToken.verify!(request.authorization.to_s[/\ABearer (.+)\z/, 1])
+      return head :unauthorized unless token_client == @client
+
       render json: { error: 'A loja ainda não está conectada ao Convertria.' }, status: :forbidden unless @client.shopify_configured?
     rescue Shopify::SessionToken::Invalid
       head :unauthorized
+    end
+
+    def require_module!(key)
+      render json: { error: 'Este módulo não está ativo para a sua loja.' }, status: :forbidden unless @client.shopify_app_module?(key)
     end
 
     def api = @api ||= PreSale::ShopifyApi.new(@client)
