@@ -1,0 +1,9 @@
+<%# locals: current (:products, :sales, :reports, :settings) %>
+<s-stack direction="inline" gap="small-200">
+  <% [[:products, 'Produtos', shopify_app_pre_sale_path(client_slug: @client.slug)],
+      [:sales, 'Vendas', shopify_app_pre_sale_sales_path(client_slug: @client.slug)],
+      [:reports, 'Relatórios', shopify_app_pre_sale_reports_path(client_slug: @client.slug)],
+      [:settings, 'Configurações', shopify_app_pre_sale_settings_path(client_slug: @client.slug)]].each do |key, label, href| %>
+    <s-button href="<%= href %>" variant="<%= key == current ? 'primary' : 'secondary' %>"><%= label %></s-button>
+  <% end %>
+</s-stack>

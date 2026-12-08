@@ -1,0 +1,85 @@
+<% content_for :title, 'Pré-venda · Vendas' %>
+<s-page heading="Pré-venda">
+  <s-button slot="primary-action" variant="primary" id="export">Exportar planilha</s-button>
+  <%= render 'tabs', current: :sales %>
+
+  <s-section heading="Filtros">
+    <s-grid gridTemplateColumns="repeat(auto-fit, minmax(170px, 1fr))" gap="base">
+      <s-date-field label="Pedidos de" id="f-de"></s-date-field>
+      <s-date-field label="até" id="f-ate"></s-date-field>
+      <s-select label="Produto" id="f-produto"><s-option value="">Todos</s-option></s-select>
+      <s-select label="Status" id="f-status">
+        <s-option value="validos">Válidos</s-option>
+        <s-option value="cancelados">Cancelados</s-option>
+        <s-option value="todos">Todos</s-option>
+      </s-select>
+      <s-date-field label="Data de envio" id="f-chegada"></s-date-field>
+    </s-grid>
+  </s-section>
+
+  <s-section heading="Itens vendidos em pré-venda">
+    <s-paragraph color="subdued" id="summary"></s-paragraph>
+    <div id="list"><s-spinner accessibilityLabel="Carregando"></s-spinner></div>
+  </s-section>
+  <%= render 'shopify/app/footer' %>
+</s-page>
+
+<script>
+  (() => {
+    const base = '<%= shopify_app_pre_sale_path(client_slug: @client.slug) %>';
+    const $ = (id) => document.getElementById(id);
+    let productsLoaded = false;
+
+    const filters = () => ({
+      de: $('f-de').value, ate: $('f-ate').value, produto: $('f-produto').value, status: $('f-status').value, chegada: $('f-chegada').value,
+    });
+
+    const render = (data) => {
+      const s = data.summary;
+      $('summary').textContent = `${s.unidades} unidades · ${s.pedidos} pedidos · ${s.clientes} clientes · ${CV.money(s.faturamento, s.moeda)}` +
+        (s.canceladas ? ` · ${s.canceladas} canceladas` : '');
+      if (!productsLoaded) {
+        $('f-produto').insertAdjacentHTML('beforeend', data.products.map((p) => `<s-option value="${p.id}">${CV.esc(p.title)}</s-option>`).join(''));
+        productsLoaded = true;
+      }
+      if (!data.items.length) {
+        $('list').innerHTML = '<s-paragraph color="subdued">Nenhuma venda em pré-venda com esses filtros.</s-paragraph>';
+        return;
+      }
+      $('list').innerHTML = `
+        ${data.truncated ? '<s-banner tone="info">Mostrando as 500 mais recentes. A planilha traz todas.</s-banner>' : ''}
+        <s-table>
+          <s-table-header-row>
+            <s-table-header listSlot="primary">Pedido</s-table-header>
+            <s-table-header>Data</s-table-header>
+            <s-table-header listSlot="secondary">Cliente</s-table-header>
+            <s-table-header>Produto</s-table-header>
+            <s-table-header format="numeric">Qtd.</s-table-header>
+            <s-table-header format="currency">Valor</s-table-header>
+            <s-table-header>Envio em</s-table-header>
+            <s-table-header>Status</s-table-header>
+          </s-table-header-row>
+          <s-table-body>
+            ${data.items.map((i) => `
+              <s-table-row>
+                <s-table-cell><s-link href="shopify://admin/orders/${i.order_id}" target="_top">${CV.esc(i.order_name)}</s-link></s-table-cell>
+                <s-table-cell>${CV.dateTime(i.ordered_at)}</s-table-cell>
+                <s-table-cell>${CV.esc(i.customer || i.email || '—')}${i.phone ? `<br><s-text color="subdued">${CV.esc(i.phone)}</s-text>` : ''}</s-table-cell>
+                <s-table-cell>${CV.esc(i.product)}<br><s-text color="subdued">${CV.esc(i.variant)}</s-text></s-table-cell>
+                <s-table-cell>${i.quantity}</s-table-cell>
+                <s-table-cell>${CV.money(i.total)}</s-table-cell>
+                <s-table-cell>${CV.br(i.arrives_on)}</s-table-cell>
+                <s-table-cell>${i.status === 'Cancelado' ? '<s-badge tone="critical">Cancelado</s-badge>' : '<s-badge tone="success">Válido</s-badge>'}</s-table-cell>
+              </s-table-row>`).join('')}
+          </s-table-body>
+        </s-table>`;
+    };
+
+    const load = () => CV.api(`${base}/dados/vendas?${CV.query(filters())}`).then(render)
+      .catch((e) => { $('list').innerHTML = `<s-banner tone="critical">${CV.esc(e.message)}</s-banner>`; });
+
+    ['f-de', 'f-ate', 'f-produto', 'f-status', 'f-chegada'].forEach((id) => $(id).addEventListener('change', load));
+    $('export').addEventListener('click', () => CV.download(`${base}/exportar`, { tipo: 'vendas', ...filters() }));
+    load();
+  })();
+</script>
