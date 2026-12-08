@@ -4,7 +4,7 @@
     <div>
       <h1 class="integ-page__title">Integrações</h1>
       <% if @tab == 'addons' %>
-        <p class="integ-page__subtitle">Módulos extras para a <b><%= @client.name %></b>.</p>
+        <p class="integ-page__subtitle">Módulos do app Shopify da <b><%= @client.name %></b>, que aparecem dentro do admin da Shopify.</p>
       <% else %>
         <p class="integ-page__subtitle">Conecte a <b><%= @client.name %></b> às plataformas que a loja já usa. Clique num card para configurar.</p>
       <% end %>
@@ -24,6 +24,12 @@
             <span class="integ-card__name"><%= addon[:name] %></span>
             <span class="integ-card__desc"><%= addon[:description] %></span>
             <span class="integ-card__status <%= addon[:on] ? 'integ-card__status--ok' : 'integ-card__status--soon' %>"><%= addon[:status] %></span>
+            <% if addon[:toggle] %>
+              <%= button_to addon[:on] ? 'Desativar' : 'Ativar',
+                            toggle_store_addon_path(addon[:key], active: !addon[:on], **client_scope),
+                            method: :patch, class: "crm-btn #{addon[:on] ? 'crm-btn--secondary' : 'crm-btn--primary'} integ-addon__toggle",
+                            form: { class: 'integ-addon__form' } %>
+            <% end %>
           </div>
         <% end %>
       </div>

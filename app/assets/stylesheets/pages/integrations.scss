@@ -81,3 +81,7 @@
 .integ-advanced[open] { padding-bottom: 1rem; }
 .integ-advanced summary { cursor: pointer; padding: .7rem 0; color: var(--fg-alt); font-weight: 600; font-size: .9rem; }
 .integ-advanced summary i { margin-right: .35rem; }
+
+// Addons: botão Ativar/Desativar (só a equipe Mewtda vê).
+.integ-addon__form { margin-top: .35rem; }
+.integ-addon__toggle { padding: .35rem .9rem; font-size: .82rem; }

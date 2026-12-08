@@ -52,6 +52,13 @@ Rails.application.routes.draw do
       get  'exportar',        action: :export_link,  as: :export_link
       get  'planilha/:token', action: :download,     as: :download
     end
+    scope 'de-volta-ao-estoque', controller: 'shopify/back_in_stock', as: :back_in_stock do
+      get  '/',               action: :page
+      get  'dados',           action: :data,        as: :data
+      post 'ativo',           action: :toggle,      as: :toggle
+      get  'exportar',        action: :export_link, as: :export_link
+      get  'planilha/:token', action: :download,    as: :download
+    end
   end
   # Loja Nuvemshop (app "Mewtda CRM"): retorno da instalação, avisos e os três webhooks da LGPD
   # cadastrados no Portal de Parceiros.
@@ -264,6 +271,8 @@ Rails.application.routes.draw do
     resource :settings, path: 'configuracoes', controller: 'settings', only: [:edit, :update]
     # Menu Integrações: cards por plataforma e a tela de cada uma (Shopify, Nuvemshop, WhatsApp...).
     resources :store_integrations, path: 'integracoes', only: %i[index show update], param: :provider
+    # Addons: a equipe Mewtda liga e desliga os módulos do app Shopify de cada loja.
+    patch 'integracoes/addons/:module', to: 'store_integrations#toggle_addon', as: :toggle_store_addon
     resource :account, path: 'minha-conta', controller: 'account', only: [:edit, :update] do
       get :limits, path: 'limites'
       get :invoice, path: 'fatura'

@@ -1,0 +1,130 @@
+<% content_for :title, 'De volta ao estoque' %>
+<s-page heading="De volta ao estoque">
+  <s-button slot="primary-action" variant="primary" id="export">Exportar planilha</s-button>
+
+  <s-section>
+    <s-stack direction="inline" gap="base" alignItems="center" justifyContent="space-between">
+      <s-stack gap="small-300">
+        <s-stack direction="inline" gap="small-200" alignItems="center">
+          <s-heading>Botão “avise-me” na loja</s-heading>
+          <s-badge id="status-badge">…</s-badge>
+        </s-stack>
+        <s-text color="subdued">Nos produtos esgotados, o cliente deixa o e-mail e recebe um aviso quando a peça volta ao estoque.</s-text>
+      </s-stack>
+      <s-button id="toggle" hidden></s-button>
+    </s-stack>
+  </s-section>
+
+  <div id="content">
+    <s-section><s-spinner accessibilityLabel="Carregando"></s-spinner></s-section>
+  </div>
+  <%= render 'shopify/app/footer' %>
+</s-page>
+
+<script>
+  (() => {
+    const base = '<%= shopify_app_back_in_stock_path(client_slug: @client.slug) %>';
+    const $ = (id) => document.getElementById(id);
+    let period = '30d';
+    let active = false;
+
+    const metric = (label, value) => `
+      <s-box padding="base" background="subdued" borderRadius="base">
+        <s-stack gap="small-300"><s-text color="subdued">${label}</s-text><s-heading>${value}</s-heading></s-stack>
+      </s-box>`;
+    const statusBadge = { pending: '<s-badge tone="warning">Esperando</s-badge>', notified: '<s-badge tone="success">Avisado</s-badge>', cancelled: '<s-badge>Cancelado</s-badge>' };
+
+    const setActive = (value) => {
+      active = value;
+      $('status-badge').setAttribute('tone', active ? 'success' : 'warning');
+      $('status-badge').textContent = active ? 'Ativo' : 'Pausado';
+      $('toggle').textContent = active ? 'Pausar' : 'Ativar';
+      $('toggle').setAttribute('variant', active ? 'secondary' : 'primary');
+      $('toggle').hidden = false;
+    };
+
+    const render = (d) => {
+      if (!d.setting) {
+        $('status-badge').textContent = 'Desligado';
+        $('toggle').textContent = 'Ativar';
+        $('toggle').setAttribute('variant', 'primary');
+        $('toggle').hidden = false;
+        $('content').innerHTML = '<s-section><s-paragraph>O “De volta ao estoque” ainda não está ligado nesta loja. Clique em Ativar; a equipe Convertria instala o botão no tema.</s-paragraph></s-section>';
+        return;
+      }
+      setActive(d.setting.active);
+      const t = d.totals;
+      $('content').innerHTML = `
+        <s-section heading="Resultados">
+          <s-stack gap="base">
+            <s-select label="Período" id="period">${Object.entries(d.period.presets).map(([k, v]) => `<s-option value="${k}" ${k === d.period.key ? 'selected' : ''}>${CV.esc(v)}</s-option>`).join('')}</s-select>
+            <s-grid gridTemplateColumns="repeat(auto-fit, minmax(150px, 1fr))" gap="base">
+              ${metric('Pedidos de aviso', t.requests)}${metric('Avisos enviados', t.notified)}${metric('Compras depois do aviso', t.purchases)}
+              ${metric('Faturamento', CV.money(t.revenue))}${metric('Esperando agora', `${d.waiting.people} pessoas`)}${metric('Valor esperando', CV.money(d.waiting.value))}
+            </s-grid>
+          </s-stack>
+        </s-section>
+        <s-section heading="Mais esperados">
+          ${d.top.length ? `
+            <s-table>
+              <s-table-header-row>
+                <s-table-header listSlot="primary">Produto</s-table-header>
+                <s-table-header>Variante</s-table-header>
+                <s-table-header format="numeric">Pessoas esperando</s-table-header>
+                <s-table-header format="currency">Valor</s-table-header>
+                <s-table-header>Desde</s-table-header>
+              </s-table-header-row>
+              <s-table-body>
+                ${d.top.map((g) => `
+                  <s-table-row>
+                    <s-table-cell>${CV.esc(g.product)}</s-table-cell>
+                    <s-table-cell>${CV.esc(g.variant)}${g.sku ? `<br><s-text color="subdued">${CV.esc(g.sku)}</s-text>` : ''}</s-table-cell>
+                    <s-table-cell>${g.people}</s-table-cell>
+                    <s-table-cell>${CV.money(g.value)}</s-table-cell>
+                    <s-table-cell>${CV.br(g.since)}</s-table-cell>
+                  </s-table-row>`).join('')}
+              </s-table-body>
+            </s-table>` : '<s-paragraph color="subdued">Ninguém esperando por enquanto.</s-paragraph>'}
+        </s-section>
+        <s-section heading="Pedidos de aviso recentes">
+          ${d.recent.length ? `
+            <s-table>
+              <s-table-header-row>
+                <s-table-header listSlot="primary">Cliente</s-table-header>
+                <s-table-header>Produto</s-table-header>
+                <s-table-header>Pedido em</s-table-header>
+                <s-table-header>Status</s-table-header>
+              </s-table-header-row>
+              <s-table-body>
+                ${d.recent.map((a) => `
+                  <s-table-row>
+                    <s-table-cell>${CV.esc(a.email)}${a.phone ? `<br><s-text color="subdued">${CV.esc(a.phone)}</s-text>` : ''}</s-table-cell>
+                    <s-table-cell>${CV.esc(a.product)}<br><s-text color="subdued">${CV.esc(a.variant)}</s-text></s-table-cell>
+                    <s-table-cell>${CV.dateTime(a.created_at)}</s-table-cell>
+                    <s-table-cell>${statusBadge[a.status] || CV.esc(a.status)}</s-table-cell>
+                  </s-table-row>`).join('')}
+              </s-table-body>
+            </s-table>` : '<s-paragraph color="subdued">Nenhum pedido de aviso ainda.</s-paragraph>'}
+        </s-section>`;
+      $('period').addEventListener('change', (e) => { period = e.target.value; load(); });
+    };
+
+    const load = () => CV.api(`${base}/dados?periodo=${period}`).then(render)
+      .catch((e) => { $('content').innerHTML = `<s-section><s-banner tone="critical">${CV.esc(e.message)}</s-banner></s-section>`; });
+
+    $('toggle').addEventListener('click', async () => {
+      $('toggle').loading = true;
+      try {
+        const d = await CV.api(`${base}/ativo`, { method: 'POST', body: JSON.stringify({ active: !active }) });
+        shopify.toast.show(d.active ? 'Botão “avise-me” ativado' : 'Botão “avise-me” pausado');
+        load();
+      } catch (e) {
+        shopify.toast.show(e.message, { isError: true });
+      } finally {
+        $('toggle').loading = false;
+      }
+    });
+    $('export').addEventListener('click', () => CV.download(`${base}/exportar`, { periodo: period }));
+    load();
+  })();
+</script>

@@ -63,16 +63,40 @@ class StoreIntegrationsController < ApplicationController
     end
   end
 
-  # Aba Addons: módulos extras da loja, só para ver. A Pré-venda se configura no app da loja, dentro do admin da Shopify.
+  # Aba Addons: os módulos do app Shopify da loja (Client::SHOPIFY_APP_MODULES). Só lojas Shopify com app próprio
+  # podem ter; a equipe Mewtda liga e desliga, quem é da loja só vê.
+  ADDON_INFO = {
+    'pre_venda' => { icon: 'fa-hourglass-half',
+                     description: 'Venda peças antes de existirem, com quantidade limitada e aviso de envio na página do produto.' },
+    'de_volta_ao_estoque' => { icon: 'fa-bell',
+                               description: 'Botão “avise-me” nos esgotados, com quem está esperando e as vendas depois do aviso.' }
+  }.freeze
+
   def addons
-    pre_sale_status = if @client.pre_sale_variants.active.exists? then ['Ativo', true]
-                      elsif @client.shopify_app_module?('pre_venda') then ['Disponível', false]
-                      else ['Em breve', false]
-                      end
-    [{ name: 'Pré-venda', icon: 'fa-hourglass-half', status: pre_sale_status[0], on: pre_sale_status[1],
-       description: 'Venda peças antes de chegarem, com quantidade limitada e aviso de "produção em X dias" na página do produto. ' \
-                    'Configure pelo app da loja no admin da Shopify.' }]
+    shopify_app = @client.shopify_app_configured? && @client.shopify_shop_url.present?
+    Client::SHOPIFY_APP_MODULES.map do |key, name|
+      on = @client.shopify_app_module?(key)
+      status = if !shopify_app then 'Só para lojas Shopify'
+               elsif on then 'Ativo'
+               else 'Desativado'
+               end
+      { key:, name:, on:, status:, toggle: shopify_app && current_user.admin?, **ADDON_INFO.fetch(key) }
+    end
   end
+
+  public
+
+  def toggle_addon
+    key = params[:module].presence_in(Client::SHOPIFY_APP_MODULES.keys)
+    return head(:forbidden) unless current_user.admin? && key && @client.shopify_app_configured?
+
+    modules = ActiveModel::Type::Boolean.new.cast(params[:active]) ? (@client.shopify_app_modules | [key]) : (@client.shopify_app_modules - [key])
+    @client.update!(shopify_app_modules: modules)
+    redirect_to store_integrations_path(aba: 'addons', **client_scope),
+                notice: "#{Client::SHOPIFY_APP_MODULES[key]} #{modules.include?(key) ? 'ativado' : 'desativado'} no app Shopify da loja."
+  end
+
+  private
 
   # Para a equipe Mewtda o link leva o cliente junto; quem é da loja não precisa.
   def client_scope = current_user.admin? ? { client_id: @client.id } : {}
