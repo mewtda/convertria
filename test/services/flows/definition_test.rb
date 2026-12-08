@@ -98,6 +98,32 @@ class Flows::DefinitionTest < ActiveSupport::TestCase
     assert_equal({ 'type' => 'email', 'next' => nil }, clean['steps']['s1'])
   end
 
+  test 'guarda o layout do quadro e as notas, limpando valores inválidos' do
+    clean = Flows::Definition.sanitize(
+      'start' => 's1', 'steps' => { 's1' => { 'type' => 'email', 'next' => nil } },
+      'layout' => { 'direction' => 'LR', 'offsets' => { 's1' => { 'x' => 120.4, 'y' => '-30', 'z' => 1 }, 'bad' => 'x' }, 'hack' => 1 },
+      'notes' => [
+        { 'id' => 'n1', 'x' => 10, 'y' => 20, 'width' => 260, 'height' => 140, 'text' => 'Lembrar do cupom', 'color' => 'blue', 'x2' => 1 },
+        { 'id' => 'n2', 'x' => 0, 'y' => 0, 'text' => 'a' * 5000, 'color' => 'roxo-neon', 'width' => 5, 'height' => 99_999 },
+        'lixo'
+      ]
+    )
+    assert_equal({ 'direction' => 'LR', 'offsets' => { 's1' => { 'x' => 120, 'y' => -30 } } }, clean['layout'])
+    assert_equal 2, clean['notes'].size
+    assert_equal({ 'id' => 'n1', 'x' => 10, 'y' => 20, 'width' => 260, 'height' => 140, 'text' => 'Lembrar do cupom', 'color' => 'blue' },
+                 clean['notes'][0])
+    assert_equal 2000, clean['notes'][1]['text'].size
+    assert_equal 'yellow', clean['notes'][1]['color']
+    assert_equal [120, 1200], clean['notes'][1].values_at('width', 'height')
+  end
+
+  test 'direção desconhecida vira vertical e um quadro só com notas é guardado' do
+    clean = Flows::Definition.sanitize('layout' => { 'direction' => 'XX' }, 'notes' => [{ 'id' => 'n1', 'text' => 'oi' }])
+    assert_equal 'TB', clean['layout']['direction']
+    assert_equal 'oi', clean['notes'][0]['text']
+    assert_empty Flows::Definition.new(clean).errors(@client, trigger_type: 'checkout_abandoned', strict: false)
+  end
+
   test 'percorre os passos e conta os envios' do
     steps = { s1: { type: 'split', condition: { kind: 'opened_email' }, yes: 's2', no: 's3' },
               s2: { type: 'email', email_template_id: @email.id, next: nil },

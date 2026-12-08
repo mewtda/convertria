@@ -58,6 +58,6 @@ test('inserir passo e localizar as ligações', () => {
   assert.ok(points.some((p) => p.parentId === 'c' && p.branch === 'no'));
   assert.ok(points.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)));
   const split = graph.nodes.find((n) => n.id === 'c');
-  assert.equal(split.draggable, false);
+  assert.equal(split.draggable, true, 'divisão se move no quadro (não na sequência)');
   assert.equal(graph.nodes.find((n) => n.id === 'a').draggable, true);
 });

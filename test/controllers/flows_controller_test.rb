@@ -126,6 +126,41 @@ class FlowsControllerTest < ActionDispatch::IntegrationTest
     assert_select 'td', /Ana Souza/
   end
 
+  test 'lista as pessoas em JSON para o painel do editor, com busca, filtro e contagem' do
+    flow = flow_record(@client, definition: @valid)
+    ana = flow.runs.create!(client: @client, email: 'ana@example.com', name: 'Ana Souza', phone: '5511999990000',
+                            entered_at: 1.hour.ago, current_step_id: 's1', next_run_at: 1.day.from_now)
+    ana.deliveries.create!(flow:, client: @client, step_id: 's0', channel: 'email', status: 'sent')
+    flow.runs.create!(client: @client, email: 'bia@example.com', name: 'Bia Lima', entered_at: 2.hours.ago,
+                      status: 'exited', exit_reason: 'Comprou', finished_at: Time.current)
+
+    get runs_flow_path(flow, format: :json)
+    assert_response :success
+    body = response.parsed_body
+    assert_equal({ 'all' => 2, 'active' => 1, 'completed' => 0, 'exited' => 1 }, body['counts'])
+    assert_equal ['Ana Souza', 'Bia Lima'], body['runs'].pluck('name')
+    first = body['runs'].first
+    assert_equal 's1', first['step_id']
+    assert_equal 'No funil', first['status_label']
+    assert_equal 1, first['sent']
+    assert first['step_label'].present?
+    assert_nil body['next_page']
+
+    get runs_flow_path(flow, format: :json, status: 'exited')
+    assert_equal ['Bia Lima'], response.parsed_body['runs'].pluck('name')
+    assert_equal 'Comprou', response.parsed_body['runs'].first['exit_reason']
+
+    get runs_flow_path(flow, format: :json, q: 'ANA@exa')
+    assert_equal ['Ana Souza'], response.parsed_body['runs'].pluck('name')
+  end
+
+  test 'o editor recebe o endereço da lista de pessoas em JSON' do
+    flow = flow_record(@client, definition: @valid)
+    get edit_flow_path(flow)
+    props = JSON.parse(css_select('#flow-editor').first['data-props'])
+    assert_equal runs_flow_path(flow, format: :json), props['urls']['runs_json']
+  end
+
   test 'avisa quando a recuperação de carrinho antiga também está ligada' do
     flow = flow_record(@client, definition: @valid)
     flow.activate!

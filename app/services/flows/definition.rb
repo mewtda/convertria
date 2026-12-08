@@ -21,6 +21,11 @@ module Flows
 
     STEP_KEYS = %w[type amount unit next yes no email_template_id whatsapp_template_id coupon_code].freeze
     CONDITION_KEYS = %w[kind segment_id value].freeze
+    DIRECTIONS = %w[TB LR].freeze
+    NOTE_COLORS = %w[yellow blue green pink purple gray].freeze
+    MAX_NOTES = 100
+    MAX_NOTE_TEXT = 2000
+    MAX_COORD = 100_000
 
     # Guarda só as chaves conhecidas (o editor manda a árvore inteira em JSON).
     def self.sanitize(raw)
@@ -32,13 +37,46 @@ module Flows
         step['condition'] = step['condition'].to_h.slice(*CONDITION_KEYS) if step.key?('condition')
         [id.to_s.first(40), step]
       end
-      return {} if clean.empty? && raw['start'].blank?
+      layout = sanitize_layout(raw['layout'])
+      notes = sanitize_notes(raw['notes'])
+      return {} if clean.empty? && raw['start'].blank? && layout.nil? && notes.empty?
 
       result = { 'start' => raw['start'].to_s.presence, 'steps' => clean }
       removed = sanitize_removed(raw['removed'])
       result['removed'] = removed if removed.any?
+      result['layout'] = layout if layout
+      result['notes'] = notes if notes.any?
       result
     end
+
+    # Só desenho do quadro (o motor ignora): direção (TB vertical, LR horizontal) e quanto cada caixa foi arrastada
+    # em relação à posição automática.
+    def self.sanitize_layout(raw)
+      return nil unless raw.is_a?(Hash)
+
+      offsets = raw['offsets'].is_a?(Hash) ? raw['offsets'] : {}
+      offsets = offsets.select { |_id, point| point.is_a?(Hash) }.first(300).to_h do |id, point|
+        [id.to_s.first(60), { 'x' => coord(point['x']), 'y' => coord(point['y']) }]
+      end
+      { 'direction' => DIRECTIONS.include?(raw['direction']) ? raw['direction'] : 'TB', 'offsets' => offsets }
+    end
+
+    # Notas (comentários) soltas no quadro.
+    def self.sanitize_notes(raw)
+      return [] unless raw.is_a?(Array)
+
+      raw.select { |note| note.is_a?(Hash) }.first(MAX_NOTES).map do |note|
+        {
+          'id' => note['id'].to_s.first(40).presence || SecureRandom.hex(4),
+          'x' => coord(note['x']), 'y' => coord(note['y']),
+          'width' => coord(note['width'] || 240).clamp(120, 1200), 'height' => coord(note['height'] || 140).clamp(60, 1200),
+          'text' => note['text'].to_s.first(MAX_NOTE_TEXT),
+          'color' => NOTE_COLORS.include?(note['color']) ? note['color'] : 'yellow'
+        }
+      end
+    end
+
+    def self.coord(value) = value.to_f.round.clamp(-MAX_COORD, MAX_COORD)
 
     # Passos apagados no editor: { id apagado => id que assumiu o lugar (ou nil = fim) }, para quem estava parado neles.
     def self.sanitize_removed(raw)
