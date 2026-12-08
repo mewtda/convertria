@@ -161,4 +161,40 @@ class StoreIntegrationsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to client_shopify_auth_path(client, shop: 'loja.myshopify.com')
     assert_equal 'loja.myshopify.com', client.reload.shopify_shop_url
   end
+
+  test 'the page has Integrações and Addons tabs, opening on Integrações' do
+    client = build_client
+    sign_in build_user(admin: true)
+
+    get store_integrations_path(client_id: client.id)
+
+    assert_response :success
+    assert_select '.pa-tab.is-active', text: /Integrações/
+    assert_select ".pa-tab[href='#{store_integrations_path(aba: 'addons', client_id: client.id)}']", text: /Addons/
+    assert_select '.integ-addon', count: 0
+  end
+
+  test 'the Addons tab shows Pré-venda for viewing only' do
+    client = build_client
+    sign_in build_user(client: client)
+
+    get store_integrations_path(aba: 'addons')
+
+    assert_response :success
+    assert_select '.pa-tab.is-active', text: /Addons/
+    assert_select 'a.integ-card', count: 0
+    assert_select 'div.integ-addon', 1 do
+      assert_select '.integ-card__name', text: 'Pré-venda'
+      assert_select '.integ-card__status', text: 'Em breve'
+      assert_select 'a, form, button', count: 0
+    end
+
+    client.update!(shopify_api_key: 'k', shopify_api_secret: 's')
+    get store_integrations_path(aba: 'addons')
+    assert_select '.integ-addon .integ-card__status', text: 'Disponível'
+
+    client.pre_sale_variants.create!(shopify_product_id: 1, shopify_variant_id: 2, quantity: 3, arrives_on: Date.current + 5)
+    get store_integrations_path(aba: 'addons')
+    assert_select '.integ-addon .integ-card__status--ok', text: 'Ativo'
+  end
 end

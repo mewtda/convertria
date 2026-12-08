@@ -8,8 +8,8 @@ module Shopify
       setup_session
     end
 
-    def query(graphql_query)
-      response = @client.query(query: graphql_query)
+    def query(graphql_query, variables: nil)
+      response = variables ? @client.query(query: graphql_query, variables:) : @client.query(query: graphql_query)
 
       unless response.body.is_a?(Hash)
         raise StandardError, 'Resposta inválida da API Shopify'

@@ -33,6 +33,8 @@ class Client < ApplicationRecord
   has_many :tiny_accounts, dependent: :destroy
   has_many :tiny_transfers, dependent: :delete_all
   has_many :custom_automation_settings, dependent: :delete_all
+  has_many :pre_sale_variants, dependent: :destroy
+  has_many :pre_sale_order_items, dependent: :delete_all
   has_one_attached :logo
 
   validates :plan_price, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
