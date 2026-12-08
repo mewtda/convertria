@@ -1,0 +1,186 @@
+<s-page heading="Pré-venda">
+  <s-button slot="primary-action" variant="primary" id="pick-product">Adicionar produto</s-button>
+
+  <s-section>
+    <s-paragraph>
+      Venda peças antes de elas chegarem. Escolha um produto e, em cada variante, diga quantas unidades aceita vender e
+      quando chegam. Essas unidades entram no estoque e a variante deixa de vender sem estoque. Na página do produto aparece
+      <s-text type="strong">“Pré-venda · produção em X dias”</s-text> acima do botão de comprar, e o pedido chega com a tag
+      <s-text type="strong">pré-venda</s-text>.
+    </s-paragraph>
+  </s-section>
+
+  <s-section heading="Editar produto" id="editor" hidden>
+    <s-stack gap="base">
+      <s-stack direction="inline" gap="base" alignItems="center">
+        <s-thumbnail id="editor-image" alt="" size="small"></s-thumbnail>
+        <s-heading id="editor-title"></s-heading>
+      </s-stack>
+      <s-select label="Local do estoque" id="editor-location" details="As unidades de pré-venda entram no estoque deste local."></s-select>
+      <s-table>
+        <s-table-header-row>
+          <s-table-header listSlot="primary">Variante</s-table-header>
+          <s-table-header>Pré-venda</s-table-header>
+          <s-table-header format="numeric">Quantidade</s-table-header>
+          <s-table-header>Chega em</s-table-header>
+          <s-table-header format="numeric">Vendidas</s-table-header>
+          <s-table-header format="numeric">Estoque no local</s-table-header>
+        </s-table-header-row>
+        <s-table-body id="editor-rows"></s-table-body>
+      </s-table>
+      <s-paragraph color="subdued">Desligar uma variante encerra a pré-venda dela e tira do estoque as unidades que não venderam.</s-paragraph>
+      <s-stack direction="inline" gap="base" justifyContent="end">
+        <s-button id="editor-cancel">Cancelar</s-button>
+        <s-button variant="primary" id="editor-save">Salvar</s-button>
+      </s-stack>
+    </s-stack>
+  </s-section>
+
+  <s-section heading="Produtos em pré-venda">
+    <div id="list"><s-spinner accessibilityLabel="Carregando"></s-spinner></div>
+  </s-section>
+</s-page>
+
+<script>
+  (() => {
+    const today = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD no fuso do navegador
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const br = (iso) => iso ? iso.split('-').reverse().join('/') : '';
+    let locations = [];
+    let current = null;
+
+    const api = async (path, options = {}) => {
+      const res = await fetch(`<%= shopify_app_path(client_slug: @client.slug) %>/pre-venda${path}`, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${await shopify.idToken()}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Não foi possível falar com o Convertria.');
+      return data;
+    };
+
+    const status = (v) => {
+      if (v.selling) return '<s-badge tone="success">Ativa</s-badge>';
+      if (v.sold >= v.quantity && v.quantity > 0) return '<s-badge>Esgotada</s-badge>';
+      return '<s-badge>Encerrada</s-badge>';
+    };
+
+    const renderList = (products) => {
+      if (!products.length) {
+        $('list').innerHTML = '<s-paragraph color="subdued">Nenhum produto em pré-venda ainda. Clique em “Adicionar produto”.</s-paragraph>';
+        return;
+      }
+      $('list').innerHTML = `
+        <s-table>
+          <s-table-header-row>
+            <s-table-header listSlot="primary">Produto</s-table-header>
+            <s-table-header>Variante</s-table-header>
+            <s-table-header format="numeric">Vendidas / quantidade</s-table-header>
+            <s-table-header>Chega em</s-table-header>
+            <s-table-header>Status</s-table-header>
+            <s-table-header></s-table-header>
+          </s-table-header-row>
+          <s-table-body>
+            ${products.flatMap((p) => p.variants.map((v, i) => `
+              <s-table-row>
+                <s-table-cell>${i === 0 ? esc(p.title) : ''}</s-table-cell>
+                <s-table-cell>${esc(v.title)}</s-table-cell>
+                <s-table-cell>${v.sold} / ${v.quantity}</s-table-cell>
+                <s-table-cell>${br(v.arrives_on)}</s-table-cell>
+                <s-table-cell>${status(v)}</s-table-cell>
+                <s-table-cell>${i === 0 ? `<s-button variant="tertiary" data-edit="${p.id}">Editar</s-button>` : ''}</s-table-cell>
+              </s-table-row>`)).join('')}
+          </s-table-body>
+        </s-table>`;
+    };
+
+    const openEditor = async (productId) => {
+      shopify.loading(true);
+      try {
+        current = await api(`/produtos/${productId}`);
+      } catch (e) {
+        shopify.toast.show(e.message, { isError: true });
+        return;
+      } finally {
+        shopify.loading(false);
+      }
+      $('editor-title').textContent = current.title;
+      $('editor-image').setAttribute('src', current.image || '');
+      const usedLocation = current.variants.find((v) => v.pre_sale?.location_id)?.pre_sale.location_id;
+      $('editor-location').innerHTML = locations.map((l) => `<s-option value="${esc(l.id)}">${esc(l.name)}</s-option>`).join('');
+      $('editor-location').value = usedLocation || locations[0]?.id || '';
+      $('editor-rows').innerHTML = current.variants.map((v) => {
+        const pre = v.pre_sale;
+        const on = pre?.active;
+        return `
+          <s-table-row data-variant="${v.id}">
+            <s-table-cell>${esc(v.title)}${v.sku ? `<br><s-text color="subdued">${esc(v.sku)}</s-text>` : ''}</s-table-cell>
+            <s-table-cell><s-checkbox label="Ativa" data-field="active" ${on ? 'checked' : ''}></s-checkbox></s-table-cell>
+            <s-table-cell><s-number-field label="Quantidade" labelAccessibilityVisibility="exclusive" data-field="quantity" min="${pre?.sold || 1}" step="1" value="${on ? pre.quantity : ''}"></s-number-field></s-table-cell>
+            <s-table-cell><s-date-field label="Chega em" labelAccessibilityVisibility="exclusive" data-field="arrives_on" allow="${today}--" value="${on ? pre.arrives_on : ''}"></s-date-field></s-table-cell>
+            <s-table-cell>${pre ? pre.sold : 0}</s-table-cell>
+            <s-table-cell data-stock></s-table-cell>
+          </s-table-row>`;
+      }).join('');
+      updateStock();
+      $('editor').hidden = false;
+      $('editor').scrollIntoView({ behavior: 'smooth' });
+    };
+
+    const updateStock = () => {
+      if (!current) return;
+      const location = $('editor-location').value;
+      current.variants.forEach((v) => {
+        const cell = document.querySelector(`[data-variant="${v.id}"] [data-stock]`);
+        if (cell) cell.textContent = v.available[location] ?? 0;
+      });
+    };
+
+    const closeEditor = () => {
+      current = null;
+      $('editor').hidden = true;
+    };
+
+    const save = async () => {
+      const items = current.variants.map((v) => {
+        const row = document.querySelector(`[data-variant="${v.id}"]`);
+        const field = (name) => row.querySelector(`[data-field="${name}"]`);
+        return { variant_id: v.id, active: field('active').checked, quantity: field('quantity').value, arrives_on: field('arrives_on').value };
+      }).filter((item, i) => item.active || current.variants[i].pre_sale);
+      if (!items.length) {
+        shopify.toast.show('Ligue a pré-venda em pelo menos uma variante.', { isError: true });
+        return;
+      }
+      $('editor-save').loading = true;
+      try {
+        const data = await api(`/produtos/${current.id}`, {
+          method: 'POST', body: JSON.stringify({ location_id: $('editor-location').value, items }),
+        });
+        renderList(data.products);
+        closeEditor();
+        shopify.toast.show('Pré-venda salva');
+      } catch (e) {
+        shopify.toast.show(e.message, { isError: true });
+      } finally {
+        $('editor-save').loading = false;
+      }
+    };
+
+    $('pick-product').addEventListener('click', async () => {
+      const picked = await shopify.resourcePicker({ type: 'product', action: 'select', multiple: false, filter: { variants: false } });
+      if (picked?.length) openEditor(picked[0].id.split('/').pop());
+    });
+    $('list').addEventListener('click', (e) => {
+      const button = e.target.closest('[data-edit]');
+      if (button) openEditor(button.dataset.edit);
+    });
+    $('editor-location').addEventListener('change', updateStock);
+    $('editor-cancel').addEventListener('click', closeEditor);
+    $('editor-save').addEventListener('click', save);
+
+    api('/estado')
+      .then((data) => { locations = data.locations; renderList(data.products); })
+      .catch((e) => { $('list').innerHTML = `<s-banner tone="critical">${esc(e.message)}</s-banner>`; });
+  })();
+</script>

@@ -189,7 +189,7 @@ class StoreIntegrationsControllerTest < ActionDispatch::IntegrationTest
       assert_select 'a, form, button', count: 0
     end
 
-    client.update!(shopify_api_key: 'k', shopify_api_secret: 's')
+    client.update!(shopify_app_modules: %w[pre_venda])
     get store_integrations_path(aba: 'addons')
     assert_select '.integ-addon .integ-card__status', text: 'Disponível'
 

@@ -139,6 +139,11 @@ class Client < ApplicationRecord
     shopify_shop_url.present? && shopify_storefront_token.present?
   end
 
+  # Módulos do app próprio da loja no admin da Shopify (Shopify::AppController). Cada cliente liga os seus.
+  SHOPIFY_APP_MODULES = { 'pre_venda' => 'Pré-venda' }.freeze
+
+  def shopify_app_module?(key) = shopify_app_modules.include?(key.to_s)
+
   def shopify_app_configured?
     shopify_api_key.present? && shopify_api_secret.present?
   end

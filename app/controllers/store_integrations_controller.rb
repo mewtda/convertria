@@ -66,7 +66,7 @@ class StoreIntegrationsController < ApplicationController
   # Aba Addons: módulos extras da loja, só para ver. A Pré-venda se configura no app da loja, dentro do admin da Shopify.
   def addons
     pre_sale_status = if @client.pre_sale_variants.active.exists? then ['Ativo', true]
-                      elsif @client.shopify_app_configured? then ['Disponível', false]
+                      elsif @client.shopify_app_module?('pre_venda') then ['Disponível', false]
                       else ['Em breve', false]
                       end
     [{ name: 'Pré-venda', icon: 'fa-hourglass-half', status: pre_sale_status[0], on: pre_sale_status[1],
