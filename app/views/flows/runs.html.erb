@@ -1,11 +1,4 @@
 <% title "Pessoas no funil #{@flow.name}" %>
-<% step_label = lambda do |id|
-     step = @definition.step(id)
-     next 'Fim' if id.nil?
-     next 'Passo removido' unless step
-     { 'delay' => "Esperando #{step['amount']} #{Flows::Definition::UNITS[step['unit']]}(s)", 'email' => 'E-mail', 'whatsapp' => 'WhatsApp',
-       'split' => 'Divisão', 'trigger_split' => 'Divisão pelo carrinho' }.fetch(step['type'], step['type'])
-   end %>
 
 <div class="clients-wrapper cx-page">
   <div class="clients-table-wrap">
@@ -46,7 +39,7 @@
             </td>
             <td class="cx-muted">
               <% if run.active? %>
-                <span class="ec-cell"><%= step_label.call(run.current_step_id) %>
+                <span class="ec-cell"><%= flow_step_label(@definition, run.current_step_id) %>
                   <% if run.next_run_at && run.next_run_at > Time.current %><small class="ec-sub">até <%= l(run.next_run_at, format: '%d/%m às %H:%M') %></small><% end %></span>
               <% else %>
                 —

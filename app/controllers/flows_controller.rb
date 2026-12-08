@@ -59,11 +59,39 @@ class FlowsController < ApplicationController
     @status = params[:status].presence_in(FlowRun::STATUSES.keys)
     scope = @flow.runs.includes(:deliveries).order(entered_at: :desc)
     scope = scope.where(status: @status) if @status
+    if (term = params[:q].to_s.strip.first(80)).present?
+      like = "%#{FlowRun.sanitize_sql_like(term)}%"
+      scope = scope.where('flow_runs.name ILIKE :like OR flow_runs.email ILIKE :like OR flow_runs.phone ILIKE :like', like:)
+    end
     @runs = scope.paginate(page: params[:page], per_page: 50)
     @definition = @flow.parsed_definition
+    respond_to do |format|
+      format.html
+      format.json { render json: runs_json }
+    end
   end
 
   private
+
+  # Lista do painel "Pessoas" do editor.
+  def runs_json
+    counts = @flow.runs.group(:status).count
+    {
+      counts: { 'all' => counts.values.sum }.merge(FlowRun::STATUSES.keys.index_with { |status| counts.fetch(status, 0) }),
+      next_page: @runs.next_page,
+      runs: @runs.map do |run|
+        by_status = run.deliveries.group_by(&:status).transform_values(&:size)
+        {
+          id: run.id, name: run.name, email: run.email, phone: run.phone, status: run.status, status_label: run.status_label,
+          exit_reason: run.exit_reason, entered_at: run.entered_at&.iso8601, finished_at: run.finished_at&.iso8601,
+          step_id: run.active? ? run.current_step_id : nil,
+          step_label: run.active? ? FlowsHelper.step_label(@definition, run.current_step_id) : nil,
+          next_run_at: run.active? && run.next_run_at&.future? ? run.next_run_at.iso8601 : nil,
+          sent: by_status.fetch('sent', 0), failed: by_status['failed'].to_i + by_status['blocked'].to_i
+        }
+      end
+    }
+  end
 
   def require_client!
     redirect_to crm_path, alert: 'Nenhum cliente selecionado.' unless @client
@@ -111,7 +139,7 @@ class FlowsController < ApplicationController
       stats: { steps: Flows::Stats.new(@flow).by_step, totals: Flows::Stats.new(@flow).totals },
       urls: {
         update: flow_path(@flow), activate: activate_flow_path(@flow), pause: pause_flow_path(@flow),
-        runs: runs_flow_path(@flow), index: flows_path, email_templates: email_templates_path,
+        runs: runs_flow_path(@flow), runs_json: runs_flow_path(@flow, format: :json), index: flows_path, email_templates: email_templates_path,
         whatsapp_templates: whatsapp_templates_path, segments: segments_path
       }
     }
