@@ -146,6 +146,38 @@ class ShopifyAppControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  test 'back in stock module: page, data, pause/activate and spreadsheet' do
+    get shopify_app_back_in_stock_path(client_slug: @client.slug)
+    assert_redirected_to shopify_app_path(client_slug: @client.slug), 'módulo desligado'
+
+    @client.update!(shopify_app_modules: %w[pre_venda de_volta_ao_estoque])
+    get shopify_app_path(client_slug: @client.slug)
+    assert_select "s-app-nav s-link[href='/shopify/apps/#{@client.slug}/de-volta-ao-estoque']", text: 'De volta ao estoque'
+
+    get shopify_app_back_in_stock_path(client_slug: @client.slug)
+    assert_response :success
+
+    get shopify_app_back_in_stock_data_path(client_slug: @client.slug), headers: bearer
+    assert_nil response.parsed_body['setting']
+
+    post shopify_app_back_in_stock_toggle_path(client_slug: @client.slug), headers: bearer, as: :json, params: { active: true }
+    assert_equal true, response.parsed_body['active']
+    BackInStockAlert.create!(client: @client, shopify_product_id: 1, shopify_variant_id: 2, product_handle: 'p', product_title: 'Vestido',
+                             variant_title: 'P', email: 'ana@example.com', price: 100, consented_at: Time.current)
+
+    get shopify_app_back_in_stock_data_path(client_slug: @client.slug), headers: bearer
+    body = response.parsed_body
+    assert_equal [true, 1, 1, 'Vestido'], [body.dig('setting', 'active'), body.dig('waiting', 'people'), body.dig('totals', 'requests'), body.dig('top', 0, 'product')]
+
+    post shopify_app_back_in_stock_toggle_path(client_slug: @client.slug), headers: bearer, as: :json, params: { active: false }
+    assert_not @client.back_in_stock_setting.reload.active?
+
+    get shopify_app_back_in_stock_export_link_path(client_slug: @client.slug, periodo: '30d'), headers: bearer
+    get response.parsed_body['url']
+    assert_response :success
+    assert_equal Spreadsheets::Base::CONTENT_TYPE, response.media_type
+  end
+
   test 'order webhooks are accepted only with the store app signature' do
     body = { id: 1, line_items: [] }.to_json
     headers = { 'X-Shopify-Shop-Domain' => @client.shopify_shop_url, 'X-Shopify-Topic' => 'orders/create', 'Content-Type' => 'application/json' }

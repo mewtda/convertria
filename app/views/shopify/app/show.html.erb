@@ -1,8 +1,9 @@
 <% content_for :title, @client.name %>
 <s-page heading="ConvertriaCRM">
   <s-section heading="Módulos da sua loja">
-    <% if @client.shopify_app_module?('pre_venda') %>
+    <% if @client.shopify_app_modules.any? %>
       <s-grid gridTemplateColumns="repeat(auto-fit, minmax(260px, 1fr))" gap="base">
+        <% if @client.shopify_app_module?('pre_venda') %>
         <s-box padding="base" border="base" borderRadius="base">
           <s-stack gap="base">
             <s-stack direction="inline" gap="small-200" alignItems="center">
@@ -14,6 +15,20 @@
             <s-button href="<%= shopify_app_pre_sale_path(client_slug: @client.slug) %>" variant="primary">Abrir Pré-venda</s-button>
           </s-stack>
         </s-box>
+        <% end %>
+        <% if @client.shopify_app_module?('de_volta_ao_estoque') %>
+        <s-box padding="base" border="base" borderRadius="base">
+          <s-stack gap="base">
+            <s-stack direction="inline" gap="small-200" alignItems="center">
+              <s-heading>De volta ao estoque</s-heading>
+              <% setting = @client.back_in_stock_setting %>
+              <s-badge tone="<%= setting&.active? ? 'success' : 'warning' %>"><%= setting&.active? ? 'Ativo' : 'Pausado' %></s-badge>
+            </s-stack>
+            <s-paragraph color="subdued">Botão “avise-me” nos produtos esgotados: veja quem está esperando e quanto vendeu depois do aviso.</s-paragraph>
+            <s-button href="<%= shopify_app_back_in_stock_path(client_slug: @client.slug) %>" variant="primary">Abrir De volta ao estoque</s-button>
+          </s-stack>
+        </s-box>
+        <% end %>
       </s-grid>
     <% else %>
       <s-paragraph>Nenhum módulo está ativo no app da sua loja ainda. Fale com a equipe Convertria para ativar.</s-paragraph>

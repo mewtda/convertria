@@ -43,6 +43,9 @@
         <% if @client.shopify_app_module?('pre_venda') %>
           <s-link href="<%= shopify_app_pre_sale_path(client_slug: @client.slug) %>">Pré-venda</s-link>
         <% end %>
+        <% if @client.shopify_app_module?('de_volta_ao_estoque') %>
+          <s-link href="<%= shopify_app_back_in_stock_path(client_slug: @client.slug) %>">De volta ao estoque</s-link>
+        <% end %>
       </s-app-nav>
     <% end %>
     <%= yield %>

@@ -140,7 +140,7 @@ class Client < ApplicationRecord
   end
 
   # Módulos do app próprio da loja no admin da Shopify (Shopify::AppController). Cada cliente liga os seus.
-  SHOPIFY_APP_MODULES = { 'pre_venda' => 'Pré-venda' }.freeze
+  SHOPIFY_APP_MODULES = { 'pre_venda' => 'Pré-venda', 'de_volta_ao_estoque' => 'De volta ao estoque' }.freeze
 
   def shopify_app_module?(key) = shopify_app_modules.include?(key.to_s)
 

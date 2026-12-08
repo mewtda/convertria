@@ -174,8 +174,8 @@ class StoreIntegrationsControllerTest < ActionDispatch::IntegrationTest
     assert_select '.integ-addon', count: 0
   end
 
-  test 'the Addons tab shows Pré-venda for viewing only' do
-    client = build_client
+  test 'store users only see the Shopify app modules, without buttons' do
+    client = build_client(shopify_api_key: 'k', shopify_api_secret: 's', shopify_shop_url: 'loja-x.myshopify.com', shopify_app_modules: %w[pre_venda])
     sign_in build_user(client: client)
 
     get store_integrations_path(aba: 'addons')
@@ -183,18 +183,37 @@ class StoreIntegrationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select '.pa-tab.is-active', text: /Addons/
     assert_select 'a.integ-card', count: 0
-    assert_select 'div.integ-addon', 1 do
-      assert_select '.integ-card__name', text: 'Pré-venda'
-      assert_select '.integ-card__status', text: 'Em breve'
-      assert_select 'a, form, button', count: 0
+    assert_select 'div.integ-addon', 2
+    assert_select 'div.integ-addon', text: /Pré-venda/ do
+      assert_select '.integ-card__status--ok', text: 'Ativo'
+    end
+    assert_select 'div.integ-addon', text: /De volta ao estoque/ do
+      assert_select '.integ-card__status', text: 'Desativado'
+    end
+    assert_select 'div.integ-addon form, div.integ-addon button', count: 0
+  end
+
+  test 'the Mewtda team turns modules on and off, only for Shopify stores with their own app' do
+    client = build_client(shopify_api_key: 'k', shopify_api_secret: 's', shopify_shop_url: 'loja-y.myshopify.com')
+    other = build_client
+    sign_in build_user(admin: true)
+
+    patch toggle_store_addon_path('de_volta_ao_estoque', active: true, client_id: client.id)
+    assert_redirected_to store_integrations_path(aba: 'addons', client_id: client.id)
+    assert_equal %w[de_volta_ao_estoque], client.reload.shopify_app_modules
+
+    get store_integrations_path(aba: 'addons', client_id: client.id)
+    assert_select 'div.integ-addon', text: /De volta ao estoque/ do
+      assert_select 'button', text: 'Desativar'
     end
 
-    client.update!(shopify_app_modules: %w[pre_venda])
-    get store_integrations_path(aba: 'addons')
-    assert_select '.integ-addon .integ-card__status', text: 'Disponível'
+    patch toggle_store_addon_path('de_volta_ao_estoque', active: false, client_id: client.id)
+    assert_empty client.reload.shopify_app_modules
 
-    client.pre_sale_variants.create!(shopify_product_id: 1, shopify_variant_id: 2, quantity: 3, arrives_on: Date.current + 5)
-    get store_integrations_path(aba: 'addons')
-    assert_select '.integ-addon .integ-card__status--ok', text: 'Ativo'
+    patch toggle_store_addon_path('pre_venda', active: true, client_id: other.id)
+    assert_response :forbidden
+    get store_integrations_path(aba: 'addons', client_id: other.id)
+    assert_select '.integ-card__status', text: 'Só para lojas Shopify', count: 2
+    assert_select 'div.integ-addon button', count: 0
   end
 end
