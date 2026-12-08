@@ -4,11 +4,47 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="shopify-api-key" content="<%= @client&.shopify_api_key %>">
-    <title>Pré-venda</title>
+    <title><%= content_for(:title) || 'Convertria' %></title>
     <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
     <script src="https://cdn.shopify.com/shopifycloud/polaris.js"></script>
+    <script>
+      // Funções comuns das telas do app: fetch com o session token da App Bridge, formatação e planilhas.
+      window.CV = {
+        async api(url, options = {}) {
+          const res = await fetch(url, {
+            ...options,
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${await shopify.idToken()}` },
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'Não foi possível falar com o Convertria.');
+          return data;
+        },
+        esc: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]),
+        br: (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : ''),
+        dateTime: (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : ''),
+        money: (n, currency = 'BRL') => (n == null ? '' : Number(n).toLocaleString('pt-BR', { style: 'currency', currency })),
+        query: (form) => new URLSearchParams(Object.entries(form).filter(([, v]) => v !== '' && v != null)).toString(),
+        // A planilha abre numa aba nova, por um link assinado que vale 5 minutos.
+        async download(exportUrl, params) {
+          try {
+            const { url } = await CV.api(`${exportUrl}?${CV.query(params)}`);
+            window.open(url, '_blank');
+          } catch (e) {
+            shopify.toast.show(e.message, { isError: true });
+          }
+        },
+      };
+    </script>
   </head>
   <body>
+    <% if @client %>
+      <s-app-nav>
+        <s-link href="<%= shopify_app_path(client_slug: @client.slug) %>" rel="home">Início</s-link>
+        <% if @client.shopify_app_module?('pre_venda') %>
+          <s-link href="<%= shopify_app_pre_sale_path(client_slug: @client.slug) %>">Pré-venda</s-link>
+        <% end %>
+      </s-app-nav>
+    <% end %>
     <%= yield %>
   </body>
 </html>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_08_150000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_08_170000) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -511,6 +511,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_08_150000) do
     t.string "nuvemshop_store_url"
     t.datetime "nuvemshop_synced_at"
     t.string "shopify_app_modules", default: [], null: false, array: true
+    t.jsonb "pre_sale_settings", default: {}, null: false
     t.index ["cart_link_domain"], name: "index_clients_on_cart_link_domain", unique: true
     t.index ["nuvemshop_store_id"], name: "index_clients_on_nuvemshop_store_id", unique: true, where: "(nuvemshop_store_id IS NOT NULL)"
     t.index ["shopify_shop_url"], name: "index_clients_on_shopify_shop_url", unique: true
@@ -1008,6 +1009,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_08_150000) do
     t.datetime "notified_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.decimal "total_price", precision: 12, scale: 2
+    t.string "currency"
     t.index ["client_id", "shopify_line_item_id"], name: "idx_pre_sale_items_line_item", unique: true
     t.index ["client_id", "shopify_order_id"], name: "idx_pre_sale_items_order"
     t.index ["client_id"], name: "index_pre_sale_order_items_on_client_id"

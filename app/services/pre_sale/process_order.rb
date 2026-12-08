@@ -35,7 +35,8 @@ module PreSale
           shopify_customer_id: @order.dig(:customer, :id), customer_name: @order.dig(:customer, :name),
           customer_email: @order.dig(:customer, :email), customer_phone: @order.dig(:customer, :phone),
           shopify_variant_id: item[:variant_id], product_title: item[:title], variant_title: item[:variant_title],
-          quantity: item[:quantity], arrives_on: config.arrives_on, ordered_at: @order[:created_at]
+          quantity: item[:quantity], arrives_on: config.arrives_on, ordered_at: @order[:created_at],
+          total_price: item[:total], currency: @order[:currency]
         )
       rescue ActiveRecord::RecordNotUnique
         nil

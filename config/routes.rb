@@ -35,11 +35,23 @@ Rails.application.routes.draw do
   post 'webhooks/shopify', to: 'webhooks/shopify#create', as: :shopify_webhooks
   # Cada cliente tem o seu app: /shopify/apps/<slug> é o App URL dele, com os módulos que ele tem ligados.
   get 'shopify/app', to: 'shopify/app#legacy', as: :shopify_app_legacy # endereço antigo: manda para o do cliente
-  scope 'shopify/apps/:client_slug', controller: 'shopify/app', as: :shopify_app do
-    get    '/',                            action: :show
-    get    'pre-venda/estado',             action: :state, as: :state
-    get    'pre-venda/produtos/:id',       action: :product, as: :product
-    post   'pre-venda/produtos/:id',       action: :save, as: :save
+  scope 'shopify/apps/:client_slug', as: :shopify_app do
+    get '/', controller: 'shopify/app', action: :show
+    scope 'pre-venda', controller: 'shopify/pre_sale', as: :pre_sale do
+      get  '/',               action: :products_page
+      get  'vendas',          action: :sales_page,   as: :sales
+      get  'relatorios',      action: :reports_page, as: :reports
+      get  'configuracoes',   action: :settings_page, as: :settings
+      get  'dados/configuracoes',  action: :settings_data, as: :settings_data
+      post 'dados/configuracoes',  action: :save_settings, as: :save_settings
+      get  'estado',          action: :state,        as: :state
+      get  'produtos/:id',    action: :product,      as: :product
+      post 'produtos/:id',    action: :save,         as: :save
+      get  'dados/vendas',    action: :sales_data,   as: :sales_data
+      get  'dados/relatorio', action: :report_data,  as: :report_data
+      get  'exportar',        action: :export_link,  as: :export_link
+      get  'planilha/:token', action: :download,     as: :download
+    end
   end
   # Loja Nuvemshop (app "Mewtda CRM"): retorno da instalação, avisos e os três webhooks da LGPD
   # cadastrados no Portal de Parceiros.

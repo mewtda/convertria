@@ -144,6 +144,15 @@ class Client < ApplicationRecord
 
   def shopify_app_module?(key) = shopify_app_modules.include?(key.to_s)
 
+  # Textos da pré-venda (editáveis no app da loja). {dias} vira "8 dias"/"1 dia"; {data} vira a data de envio.
+  PRE_SALE_TEXT_DEFAULTS = {
+    'mensagem' => 'Pré Venda: Envio em {dias}',
+    'mensagem_hoje' => 'Pré Venda: Envio hoje',
+    'propriedade' => 'Envio em {data}'
+  }.freeze
+
+  def pre_sale_texts = PRE_SALE_TEXT_DEFAULTS.merge(pre_sale_settings.to_h.slice(*PRE_SALE_TEXT_DEFAULTS.keys).compact_blank)
+
   def shopify_app_configured?
     shopify_api_key.present? && shopify_api_secret.present?
   end

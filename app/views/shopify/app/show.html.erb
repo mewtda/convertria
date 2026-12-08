@@ -1,10 +1,23 @@
-<%# Cada cliente vê só os módulos ligados para ele (Client#shopify_app_modules). %>
-<% if @client.shopify_app_module?('pre_venda') %>
-  <%= render 'pre_venda' %>
-<% else %>
-  <s-page heading="<%= @client.name %>">
-    <s-section>
+<% content_for :title, @client.name %>
+<s-page heading="ConvertriaCRM">
+  <s-section heading="Módulos da sua loja">
+    <% if @client.shopify_app_module?('pre_venda') %>
+      <s-grid gridTemplateColumns="repeat(auto-fit, minmax(260px, 1fr))" gap="base">
+        <s-box padding="base" border="base" borderRadius="base">
+          <s-stack gap="base">
+            <s-stack direction="inline" gap="small-200" alignItems="center">
+              <s-heading>Pré-venda</s-heading>
+              <% active = @client.pre_sale_variants.active.count %>
+              <% if active.positive? %><s-badge tone="success"><%= active %> <%= active == 1 ? 'variante ativa' : 'variantes ativas' %></s-badge><% end %>
+            </s-stack>
+            <s-paragraph color="subdued">Venda peças antes de chegarem, acompanhe as vendas e exporte relatórios em planilha.</s-paragraph>
+            <s-button href="<%= shopify_app_pre_sale_path(client_slug: @client.slug) %>" variant="primary">Abrir Pré-venda</s-button>
+          </s-stack>
+        </s-box>
+      </s-grid>
+    <% else %>
       <s-paragraph>Nenhum módulo está ativo no app da sua loja ainda. Fale com a equipe Convertria para ativar.</s-paragraph>
-    </s-section>
-  </s-page>
-<% end %>
+    <% end %>
+  </s-section>
+  <%= render 'shopify/app/footer' %>
+</s-page>

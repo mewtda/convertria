@@ -94,6 +94,14 @@ module PreSale
       end
     end
 
+    # Textos da pré-venda no metafield da loja (convertria.pre_venda_textos), que o tema lê.
+    def write_shop_texts(texts)
+      shop_id = gql.query('{ shop { id } }').dig('shop', 'id')
+      mutate(<<~GQL, { metafields: [{ ownerId: shop_id, namespace: METAFIELD_NAMESPACE, key: 'pre_venda_textos', type: 'json', value: texts.to_json }] }, 'metafieldsSet')
+        mutation($metafields: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $metafields) { userErrors { field message } } }
+      GQL
+    end
+
     def add_order_tag(order_id, tag)
       mutate(<<~GQL, { id: gid('Order', order_id), tags: [tag] }, 'tagsAdd')
         mutation($id: ID!, $tags: [String!]!) { tagsAdd(id: $id, tags: $tags) { userErrors { field message } } }
@@ -128,7 +136,7 @@ module PreSale
                 id name createdAt cancelledAt email phone
                 customer { id firstName lastName defaultEmailAddress { emailAddress } defaultPhoneNumber { phoneNumber } }
                 lineItems(first: 100) {
-                  nodes { id quantity title variantTitle variant { id } customAttributes { key value } }
+                  nodes { id quantity title variantTitle variant { id } customAttributes { key value } discountedTotalSet { shopMoney { amount currencyCode } } }
                 }
               }
             }

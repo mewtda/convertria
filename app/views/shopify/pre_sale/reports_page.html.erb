@@ -1,0 +1,105 @@
+<% content_for :title, 'Pré-venda · Relatórios' %>
+<s-page heading="Pré-venda">
+  <s-button slot="primary-action" variant="primary" id="export">Exportar relatório</s-button>
+  <%= render 'tabs', current: :reports %>
+
+  <s-section heading="Período">
+    <s-grid gridTemplateColumns="repeat(auto-fit, minmax(170px, 1fr))" gap="base">
+      <s-date-field label="Pedidos de" id="f-de"></s-date-field>
+      <s-date-field label="até" id="f-ate"></s-date-field>
+      <s-select label="Produto" id="f-produto"><s-option value="">Todos</s-option></s-select>
+    </s-grid>
+  </s-section>
+
+  <s-section>
+    <s-grid gridTemplateColumns="repeat(auto-fit, minmax(150px, 1fr))" gap="base" id="metrics"></s-grid>
+  </s-section>
+
+  <s-section heading="Por variante">
+    <div id="variants"><s-spinner accessibilityLabel="Carregando"></s-spinner></div>
+  </s-section>
+
+  <s-section heading="Por data de envio">
+    <s-paragraph color="subdued">Quantas peças precisam estar prontas em cada data, e para quantos pedidos e clientes.</s-paragraph>
+    <div id="arrivals"></div>
+  </s-section>
+  <%= render 'shopify/app/footer' %>
+</s-page>
+
+<script>
+  (() => {
+    const base = '<%= shopify_app_pre_sale_path(client_slug: @client.slug) %>';
+    const $ = (id) => document.getElementById(id);
+    let productsLoaded = false;
+    const filters = () => ({ de: $('f-de').value, ate: $('f-ate').value, produto: $('f-produto').value });
+
+    const metric = (label, value) => `
+      <s-box padding="base" background="subdued" borderRadius="base">
+        <s-stack gap="small-300"><s-text color="subdued">${label}</s-text><s-heading>${value}</s-heading></s-stack>
+      </s-box>`;
+    const tone = { Ativa: 'success', Esgotada: 'warning', Chegou: 'info', Encerrada: 'neutral' };
+
+    const render = (data) => {
+      const s = data.summary;
+      if (!productsLoaded) {
+        $('f-produto').insertAdjacentHTML('beforeend', data.products.map((p) => `<s-option value="${p.id}">${CV.esc(p.title)}</s-option>`).join(''));
+        productsLoaded = true;
+      }
+      $('metrics').innerHTML = [
+        metric('Unidades vendidas', s.unidades), metric('Pedidos', s.pedidos), metric('Clientes', s.clientes),
+        metric('Faturamento', CV.money(s.faturamento, s.moeda)), metric('Canceladas', s.canceladas),
+      ].join('');
+
+      $('variants').innerHTML = data.by_variant.length ? `
+        <s-table>
+          <s-table-header-row>
+            <s-table-header listSlot="primary">Produto</s-table-header>
+            <s-table-header>Variante</s-table-header>
+            <s-table-header format="numeric">Vendidas / total</s-table-header>
+            <s-table-header format="numeric">Restantes</s-table-header>
+            <s-table-header format="numeric">No período</s-table-header>
+            <s-table-header format="currency">Faturamento</s-table-header>
+            <s-table-header>Envio em</s-table-header>
+            <s-table-header>Status</s-table-header>
+          </s-table-header-row>
+          <s-table-body>
+            ${data.by_variant.map((v) => `
+              <s-table-row>
+                <s-table-cell>${CV.esc(v.produto)}</s-table-cell>
+                <s-table-cell>${CV.esc(v.variante)}</s-table-cell>
+                <s-table-cell>${v.vendidas_total} / ${v.quantidade} (${v.percentual}%)</s-table-cell>
+                <s-table-cell>${v.restantes}</s-table-cell>
+                <s-table-cell>${v.vendidas_periodo}</s-table-cell>
+                <s-table-cell>${CV.money(v.faturamento, s.moeda)}</s-table-cell>
+                <s-table-cell>${CV.br(v.chega_em)}${v.dias >= 0 ? `<br><s-text color="subdued">em ${v.dias} ${v.dias === 1 ? 'dia' : 'dias'}</s-text>` : ''}</s-table-cell>
+                <s-table-cell><s-badge tone="${tone[v.status] || 'neutral'}">${v.status}</s-badge></s-table-cell>
+              </s-table-row>`).join('')}
+          </s-table-body>
+        </s-table>` : '<s-paragraph color="subdued">Nenhuma variante em pré-venda.</s-paragraph>';
+
+      $('arrivals').innerHTML = data.by_arrival.length ? `
+        <s-table>
+          <s-table-header-row>
+            <s-table-header listSlot="primary">Envio em</s-table-header>
+            <s-table-header format="numeric">Unidades</s-table-header>
+            <s-table-header format="numeric">Pedidos</s-table-header>
+            <s-table-header format="numeric">Clientes</s-table-header>
+          </s-table-header-row>
+          <s-table-body>
+            ${data.by_arrival.map((a) => `
+              <s-table-row>
+                <s-table-cell>${CV.br(a.chega_em)}</s-table-cell><s-table-cell>${a.unidades}</s-table-cell>
+                <s-table-cell>${a.pedidos}</s-table-cell><s-table-cell>${a.clientes}</s-table-cell>
+              </s-table-row>`).join('')}
+          </s-table-body>
+        </s-table>` : '<s-paragraph color="subdued">Nenhuma venda no período.</s-paragraph>';
+    };
+
+    const load = () => CV.api(`${base}/dados/relatorio?${CV.query(filters())}`).then(render)
+      .catch((e) => { $('variants').innerHTML = `<s-banner tone="critical">${CV.esc(e.message)}</s-banner>`; });
+
+    ['f-de', 'f-ate', 'f-produto'].forEach((id) => $(id).addEventListener('change', load));
+    $('export').addEventListener('click', () => CV.download(`${base}/exportar`, { tipo: 'relatorio', ...filters() }));
+    load();
+  })();
+</script>

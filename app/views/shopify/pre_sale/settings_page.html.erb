@@ -1,0 +1,64 @@
+<% content_for :title, 'Pré-venda · Configurações' %>
+<s-page heading="Pré-venda">
+  <s-button slot="primary-action" variant="primary" id="save">Salvar</s-button>
+  <%= render 'tabs', current: :settings %>
+
+  <s-section heading="Mensagem na página do produto">
+    <s-stack gap="base">
+      <s-paragraph color="subdued">
+        Aparece acima do botão de comprar nas variantes em pré-venda. Use <s-text type="strong">{dias}</s-text> onde entra a contagem
+        (“8 dias”, “1 dia”). Ela diminui sozinha a cada dia até a data de envio.
+      </s-paragraph>
+      <s-text-field label="Mensagem" id="t-mensagem" maxLength="120"></s-text-field>
+      <s-text-field label="Mensagem no dia do envio" id="t-mensagem_hoje" maxLength="120"></s-text-field>
+    </s-stack>
+  </s-section>
+
+  <s-section heading="Texto no carrinho e no pedido">
+    <s-stack gap="base">
+      <s-paragraph color="subdued">
+        Vai junto com o item, como “Pré-venda: …”, no carrinho, no checkout e no pedido. Use <s-text type="strong">{data}</s-text> para a data de envio.
+      </s-paragraph>
+      <s-text-field label="Texto" id="t-propriedade" maxLength="120"></s-text-field>
+    </s-stack>
+  </s-section>
+
+  <s-section heading="Prévia">
+    <s-stack gap="small-200">
+      <s-box padding="base" border="base" borderRadius="base"><s-text type="strong" id="preview-msg"></s-text></s-box>
+      <s-text color="subdued" id="preview-prop"></s-text>
+    </s-stack>
+  </s-section>
+  <%= render 'shopify/app/footer' %>
+</s-page>
+
+<script>
+  (() => {
+    const base = '<%= shopify_app_pre_sale_path(client_slug: @client.slug) %>';
+    const $ = (id) => document.getElementById(id);
+    const keys = ['mensagem', 'mensagem_hoje', 'propriedade'];
+    const example = new Date(Date.now() + 8 * 864e5).toLocaleDateString('pt-BR');
+
+    const preview = () => {
+      $('preview-msg').textContent = ($('t-mensagem').value || '').replace('{dias}', '8 dias');
+      $('preview-prop').textContent = `No pedido: Pré-venda: ${($('t-propriedade').value || '').replace('{data}', example)}`;
+    };
+    const fill = (texts) => { keys.forEach((k) => { $(`t-${k}`).value = texts[k]; }); preview(); };
+
+    keys.forEach((k) => $(`t-${k}`).addEventListener('input', preview));
+    $('save').addEventListener('click', async () => {
+      $('save').loading = true;
+      try {
+        const texts = Object.fromEntries(keys.map((k) => [k, $(`t-${k}`).value]));
+        const data = await CV.api(`${base}/dados/configuracoes`, { method: 'POST', body: JSON.stringify({ texts }) });
+        fill(data.texts);
+        shopify.toast.show('Textos salvos. A loja já mostra o novo texto.');
+      } catch (e) {
+        shopify.toast.show(e.message, { isError: true });
+      } finally {
+        $('save').loading = false;
+      }
+    });
+    CV.api(`${base}/dados/configuracoes`).then((d) => fill(d.texts)).catch((e) => shopify.toast.show(e.message, { isError: true }));
+  })();
+</script>

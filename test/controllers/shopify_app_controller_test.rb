@@ -21,7 +21,8 @@ class ShopifyAppControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "meta[name='shopify-api-key'][content='#{@client.shopify_api_key}']"
-    assert_match "/shopify/apps/#{@client.slug}/pre-venda", response.body
+    assert_select "s-app-nav s-link[href='/shopify/apps/#{@client.slug}/pre-venda']", text: 'Pré-venda'
+    assert_match 'Conhecer a Convertria', response.body
     assert_match "frame-ancestors https://#{@client.shopify_shop_url} https://admin.shopify.com", response.headers['Content-Security-Policy']
     assert_nil response.headers['X-Frame-Options']
 
@@ -35,7 +36,8 @@ class ShopifyAppControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_match 'Nenhum módulo está ativo', response.body
-    get shopify_app_state_path(client_slug: @client.slug), headers: bearer
+    assert_select "s-app-nav s-link[href*='pre-venda']", count: 0
+    get shopify_app_pre_sale_state_path(client_slug: @client.slug), headers: bearer
     assert_response :forbidden
   end
 
@@ -46,22 +48,22 @@ class ShopifyAppControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'data needs a valid session token from this client app' do
-    get shopify_app_state_path(client_slug: @client.slug)
+    get shopify_app_pre_sale_state_path(client_slug: @client.slug)
     assert_response :unauthorized
 
-    get shopify_app_state_path(client_slug: @client.slug), headers: bearer(secret: 'outro')
+    get shopify_app_pre_sale_state_path(client_slug: @client.slug), headers: bearer(secret: 'outro')
     assert_response :unauthorized
 
     other = Client.create!(name: 'Outra', email: "outra-#{SecureRandom.hex(4)}@example.com", shopify_shop_url: "outra-#{SecureRandom.hex(3)}.myshopify.com",
                            shopify_api_key: "key-#{SecureRandom.hex(4)}", shopify_api_secret: 'x', shopify_access_token: 'y', shopify_app_modules: %w[pre_venda])
-    get shopify_app_state_path(client_slug: other.slug), headers: bearer
+    get shopify_app_pre_sale_state_path(client_slug: other.slug), headers: bearer
     assert_response :unauthorized
   end
 
   test 'saving a product returns the pre-sale list' do
     fake = PreSale::FakeApi.new(id: 10, title: 'Vestido', variants: [{ id: 101, title: 'P', inventory_item_id: 'i1', tracked: true, available: {} }])
     PreSale::ShopifyApi.stub(:new, fake) do
-      post shopify_app_save_path(client_slug: @client.slug, id: 10), headers: bearer, as: :json,
+      post shopify_app_pre_sale_save_path(client_slug: @client.slug, id: 10), headers: bearer, as: :json,
                                       params: { location_id: 'gid://shopify/Location/1', items: [{ variant_id: 101, quantity: 4, arrives_on: (Date.current + 5).iso8601, active: true }] }
     end
 
@@ -69,6 +71,79 @@ class ShopifyAppControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'Vestido', response.parsed_body.dig('products', 0, 'title')
     assert_equal [[101, 'gid://shopify/Location/1', 4]], fake.adjustments
     assert_equal [shopify_webhooks_url], fake.webhooks
+  end
+
+  def item(**attrs)
+    @client.pre_sale_order_items.create!({ shopify_order_id: 900, shopify_line_item_id: SecureRandom.random_number(10**9), order_name: '#1001',
+                                           customer_name: 'Ana', customer_email: 'ana@example.com', shopify_variant_id: 101, product_title: 'Vestido',
+                                           variant_title: 'P', quantity: 2, total_price: 300, currency: 'BRL', arrives_on: Date.current + 8,
+                                           ordered_at: Time.current }.merge(attrs))
+  end
+
+  test 'the Pré-venda pages open with tabs and the Convertria banner' do
+    %i[shopify_app_pre_sale_path shopify_app_pre_sale_sales_path shopify_app_pre_sale_reports_path shopify_app_pre_sale_settings_path].each do |helper|
+      get send(helper, client_slug: @client.slug)
+
+      assert_response :success
+      assert_select "s-button[href='#{shopify_app_pre_sale_reports_path(client_slug: @client.slug)}']", text: 'Relatórios'
+      assert_match 'Conhecer a Convertria', response.body
+    end
+  end
+
+  test 'sales and report data follow the filters' do
+    @client.pre_sale_variants.create!(shopify_product_id: 10, shopify_variant_id: 101, product_title: 'Vestido', variant_title: 'P',
+                                      quantity: 5, sold: 2, arrives_on: Date.current + 8)
+    item
+    item(shopify_order_id: 901, quantity: 1, cancelled_at: Time.current)
+
+    get shopify_app_pre_sale_sales_data_path(client_slug: @client.slug), headers: bearer
+    body = response.parsed_body
+    assert_equal [1, 2, 300.0, 1], [body['items'].size, body.dig('summary', 'unidades'), body.dig('summary', 'faturamento'), body.dig('summary', 'canceladas')]
+
+    get shopify_app_pre_sale_sales_data_path(client_slug: @client.slug, status: 'todos'), headers: bearer
+    assert_equal 2, response.parsed_body['items'].size
+
+    get shopify_app_pre_sale_report_data_path(client_slug: @client.slug), headers: bearer
+    body = response.parsed_body
+    assert_equal [2, 3, 'Ativa'], body['by_variant'].first.values_at('vendidas_periodo', 'restantes', 'status')
+    assert_equal [{ 'chega_em' => (Date.current + 8).iso8601, 'unidades' => 2, 'pedidos' => 1, 'clientes' => 1 }], body['by_arrival']
+  end
+
+  test 'spreadsheets download by a signed link of the same client' do
+    item
+    get shopify_app_pre_sale_export_link_path(client_slug: @client.slug, tipo: 'vendas'), headers: bearer
+    url = response.parsed_body['url']
+
+    get url
+    assert_response :success
+    assert_equal Spreadsheets::Base::CONTENT_TYPE, response.media_type
+    assert_match 'pre_venda_vendas_', response.headers['Content-Disposition']
+
+    get shopify_app_pre_sale_export_link_path(client_slug: @client.slug, tipo: 'relatorio'), headers: bearer
+    get response.parsed_body['url']
+    assert_response :success
+
+    get shopify_app_pre_sale_download_path(client_slug: @client.slug, token: 'falso')
+    assert_response :gone
+  end
+
+  test 'texts are saved in Convertria and in the shop metafield' do
+    fake = PreSale::FakeApi.new({})
+    def fake.write_shop_texts(texts) = (@shop_texts = texts)
+    def fake.shop_texts = @shop_texts
+
+    get shopify_app_pre_sale_settings_data_path(client_slug: @client.slug), headers: bearer
+    assert_equal 'Pré Venda: Envio em {dias}', response.parsed_body.dig('texts', 'mensagem')
+
+    PreSale::ShopifyApi.stub(:new, fake) do
+      post shopify_app_pre_sale_save_settings_path(client_slug: @client.slug), headers: bearer, as: :json,
+                                                    params: { texts: { mensagem: 'Pré Venda: envio em {dias}!', mensagem_hoje: '', propriedade: 'Envio {data}' } }
+    end
+    assert_response :success
+    assert_equal({ 'mensagem' => 'Pré Venda: envio em {dias}!', 'mensagem_hoje' => 'Pré Venda: Envio hoje', 'propriedade' => 'Envio {data}' }, fake.shop_texts)
+
+    post shopify_app_pre_sale_save_settings_path(client_slug: @client.slug), headers: bearer, as: :json, params: { texts: { mensagem: 'sem dias' } }
+    assert_response :unprocessable_entity
   end
 
   test 'order webhooks are accepted only with the store app signature' do
