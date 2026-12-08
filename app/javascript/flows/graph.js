@@ -82,6 +82,49 @@ export function deleteStep(definition, id) {
   return def;
 }
 
+// Move um passo (que não seja divisão) para a ligação parent→branch. Quem está parado nele continua nele.
+// Devolve null quando não há o que mover (divisão, ou soltou no mesmo lugar).
+export function moveStep(definition, id, parentId, branch) {
+  const def = normalize(definition);
+  const step = def.steps[id];
+  if (!step || isSplit(step) || parentId === id) return null;
+  const current = parentId === TRIGGER ? def.start : def.steps[parentId]?.[branch];
+  if (current === id) return null;
+
+  const replacement = step.next || null;
+  if (def.start === id) def.start = replacement;
+  Object.keys(def.steps).forEach((key) => {
+    branches(def.steps[key]).forEach(([b, next]) => {
+      if (next === id) def.steps[key] = { ...def.steps[key], [b]: replacement };
+    });
+  });
+
+  const target = parentId === TRIGGER ? def.start : def.steps[parentId][branch];
+  def.steps[id] = { ...step, next: target || null };
+  if (parentId === TRIGGER) def.start = id;
+  else def.steps[parentId] = { ...def.steps[parentId], [branch]: id };
+  return def;
+}
+
+// Pontos das ligações (onde fica o "+"), para saber onde um passo arrastado foi solto.
+export function slots(graph) {
+  const byId = Object.fromEntries(graph.nodes.map((node) => [node.id, node]));
+  const dims = (node) => SIZES[node.type === 'trigger' ? 'trigger' : node.type === 'end' ? 'end' : 'step'];
+  return graph.edges.map((edge) => {
+    const source = byId[edge.source];
+    const target = byId[edge.target];
+    const [sw, sh] = dims(source);
+    const [tw] = dims(target);
+    const offset = edge.sourceHandle === 'yes' ? 0.3 : edge.sourceHandle === 'no' ? 0.7 : 0.5;
+    const sx = source.position.x + sw * offset;
+    const sy = source.position.y + sh;
+    const tx = target.position.x + tw / 2;
+    const ty = target.position.y;
+    return { key: edge.id, parentId: edge.data.parentId, branch: edge.data.branch, source: edge.source, target: edge.target,
+      x: (sx + tx) / 2, y: (sy + ty) / 2 };
+  });
+}
+
 export function updateStep(definition, id, changes) {
   const def = normalize(definition);
   def.steps[id] = { ...def.steps[id], ...changes };
@@ -156,7 +199,8 @@ function layout(nodes, edges) {
   place(TRIGGER, 0, 0);
   return {
     nodes: nodes.filter((node) => positions[node.id]).map((node) => ({
-      ...node, position: positions[node.id], style: { width: size(node)[0] }, draggable: false, connectable: false,
+      ...node, position: positions[node.id], style: { width: size(node)[0] }, connectable: false,
+      draggable: node.type === 'step',
     })),
     edges,
   };

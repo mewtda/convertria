@@ -20,6 +20,7 @@
   },
   "scripts": {
     "build": "esbuild $(ls app/javascript/*.js app/javascript/*.jsx | grep -v /application.js) --bundle --sourcemap --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --outdir=app/assets/builds",
-    "build:css": "sass ./app/assets/stylesheets/admin.scss --no-source-map --load-path=node_modules"
+    "build:css": "sass ./app/assets/stylesheets/admin.scss --no-source-map --load-path=node_modules",
+    "test:js": "node --test test/javascript/*.test.mjs"
   }
 }

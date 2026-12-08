@@ -96,3 +96,17 @@
 /* O "+" e o menu ficam por cima das caixas. */
 .fl-canvas .react-flow__edgelabel-renderer { z-index: 5; }
 .fl-canvas .react-flow__controls-button svg { fill: var(--fg); }
+
+/* Excluir direto na caixa, arrastar para mudar de lugar, desfazer. */
+.fl-node__delete { margin-left: auto; border: 0; background: none; color: var(--fg-alt); cursor: pointer; padding: .1rem .3rem;
+  border-radius: var(--radius); opacity: 0; transition: opacity .15s; }
+.fl-node:hover .fl-node__delete, .fl-node.is-selected .fl-node__delete { opacity: 1; }
+.fl-node__delete:hover { color: var(--danger-fg); background: var(--danger-bg); }
+.fl-node__grip { color: var(--outline-strong); cursor: grab; font-size: .75rem; }
+.react-flow__node.draggable { cursor: grab; }
+.react-flow__node.is-dragging { cursor: grabbing; opacity: .85; z-index: 1000 !important; }
+.react-flow__node.is-dragging .fl-node { box-shadow: var(--shadow-lg); transform: rotate(-1deg); }
+.fl-edge.is-drop { stroke: var(--primary) !important; stroke-width: 2.5 !important; }
+.fl-insert__btn.is-drop { background: var(--primary); border-color: var(--primary); color: #fff; transform: scale(1.35); }
+.fl-message--info { background: var(--info-bg); color: var(--info-fg); }
+.fl-message__undo { margin-left: .6rem; border: 0; background: none; color: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
