@@ -67,6 +67,8 @@ module CustomAutomations
     # ---- 1. nota de saída na 01 (sem emitir)
 
     def create_note
+      raise Error, FernandaFarahTransferNote::NATUREZA_MISSING unless FernandaFarahTransferNote.natureza_id
+
       check_companies
       items = build_items
       @transfer.update!(items:, note_total: items.sum { |i| (i['quantity'].to_d * i['unit_value'].to_d).round(2) })
@@ -129,7 +131,7 @@ module CustomAutomations
     def payload(items)
       now = Time.current.in_time_zone(TIME_ZONE)
       { 'nota_fiscal' => {
-        'tipo' => 'S', 'natureza_operacao' => FernandaFarahTransferNote::NATUREZA_OPERACAO,
+        'tipo' => 'S', 'id_natureza_operacao' => FernandaFarahTransferNote.natureza_id,
         'data_emissao' => now.strftime('%d/%m/%Y'), 'data_entrada_saida' => now.strftime('%d/%m/%Y'),
         'hora_entrada_saida' => now.strftime('%H:%M'), 'cliente' => recipient, 'frete_por_conta' => 'S', 'valor_frete' => '0',
         'finalidade' => '1', 'obs' => "Transferência referente à ordem de compra #{@transfer.order_number}.",

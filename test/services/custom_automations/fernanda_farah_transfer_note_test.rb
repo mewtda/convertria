@@ -43,6 +43,12 @@ class CustomAutomations::FernandaFarahTransferNoteTest < ActiveSupport::TestCase
                                           'unidade' => 'Un', 'origem' => '0', 'peso_bruto' => 0.3,
                                           'peso_liquido' => 0.3 }
                            })
+    @natureza = ENV.fetch(CustomAutomations::FernandaFarahTransferNote::NATUREZA_ID_ENV, nil)
+    ENV[CustomAutomations::FernandaFarahTransferNote::NATUREZA_ID_ENV] = '4242'
+  end
+
+  def teardown
+    ENV[CustomAutomations::FernandaFarahTransferNote::NATUREZA_ID_ENV] = @natureza
   end
 
   def order(name:, lines:, financial_status: 'paid', cancelled_at: nil, refunds: [])
@@ -78,7 +84,7 @@ class CustomAutomations::FernandaFarahTransferNoteTest < ActiveSupport::TestCase
     assert_equal '000123', @run.tiny_note_number
 
     nota = @matriz.created_payload['nota_fiscal']
-    assert_equal CustomAutomations::FernandaFarahTransferNote::NATUREZA_OPERACAO, nota['natureza_operacao']
+    assert_equal '4242', nota['id_natureza_operacao']
     assert_equal '20.203.489/0003-78', nota['cliente']['cpf_cnpj']
     assert_equal({ 'codigo' => 'SKU-A', 'quantidade' => '3', 'valor_unitario' => '65.33' },
                  nota['itens'].first['item'].slice('codigo', 'quantidade', 'valor_unitario'))
