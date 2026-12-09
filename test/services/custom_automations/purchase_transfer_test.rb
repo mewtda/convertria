@@ -39,7 +39,11 @@ class CustomAutomations::PurchaseTransferTest < ActiveSupport::TestCase
     @source = FakeTiny.new(SOURCE)
     @target = FakeTiny.new(TARGET)
     @source.xml = xml
+    @natureza = ENV.fetch(CustomAutomations::FernandaFarahTransferNote::NATUREZA_ID_ENV, nil)
+    ENV[CustomAutomations::FernandaFarahTransferNote::NATUREZA_ID_ENV] = '4242'
   end
+
+  teardown { ENV[CustomAutomations::FernandaFarahTransferNote::NATUREZA_ID_ENV] = @natureza }
 
   def xml(status: '100', dest: TARGET)
     "<nfeProc xmlns=\"http://www.portalfiscal.inf.br/nfe\"><NFe><infNFe><emit><CNPJ>#{SOURCE}</CNPJ></emit><dest><CNPJ>#{dest}</CNPJ></dest></infNFe></NFe>" \
@@ -63,6 +67,7 @@ class CustomAutomations::PurchaseTransferTest < ActiveSupport::TestCase
     assert_equal ['created', '10', 202], @transfer.values_at(:status, :out_note_id, :note_total)
     item = @source.calls.first[1].dig('nota_fiscal', 'itens', 0, 'item')
     assert_equal %w[SKU1 4 50.5], item.values_at('codigo', 'quantidade', 'valor_unitario')
+    assert_equal '4242', @source.calls.first[1].dig('nota_fiscal', 'id_natureza_operacao')
 
     step('emit')
     assert_equal 'emitted', @transfer.status
@@ -73,6 +78,14 @@ class CustomAutomations::PurchaseTransferTest < ActiveSupport::TestCase
     assert_enqueued_jobs(3, only: CustomAutomations::PurchaseTransferStockJob) { service.run('post_stock') }
     assert_equal 'completed', @transfer.reload.status
     assert_equal [[:import, xml], [:post, '20']], @target.calls
+  end
+
+  test 'sem a natureza de transferência cadastrada não cria a nota (sairia como venda)' do
+    ENV.delete(CustomAutomations::FernandaFarahTransferNote::NATUREZA_ID_ENV)
+    step('create_note')
+    assert_equal 'pending', @transfer.status
+    assert_match(/natureza de operação de transferência/, @transfer.error_message)
+    assert_empty @source.calls
   end
 
   test 'SKU que não existe na 03 para antes de criar a nota' do

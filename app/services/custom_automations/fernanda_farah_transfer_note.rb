@@ -9,7 +9,12 @@ module CustomAutomations
   # pra SEFAZ depois que alguém aprova pela tela.
   class FernandaFarahTransferNote
     KIND = 'fernanda_farah_transfer_note'.freeze
-    NATUREZA_OPERACAO = 'CFOP 5152 - Transferência de mercadoria adquirida ou recebida de terceiros'.freeze
+    # O CFOP dos itens vem da natureza de operação cadastrada no Tiny da 01. Só a descrição (texto livre, e esta
+    # passava do limite de 50 caracteres) não casa com nenhuma: o Tiny põe a natureza padrão, de venda.
+    # Por isso vai o id da natureza de transferência (CFOP 5152), configurado no Heroku.
+    NATUREZA_ID_ENV = 'FERNANDA_FARAH_TINY_TRANSFER_NATUREZA_ID'.freeze
+    NATUREZA_MISSING = "Falta a natureza de operação de transferência (CFOP 5152) do Tiny da 01 em #{NATUREZA_ID_ENV}: " \
+                       'sem ela a nota sairia como venda.'.freeze
     MAX_NFE_ITEMS = 990
     SHOP_TIME_ZONE = 'America/Sao_Paulo'.freeze
     # Sem o escopo read_all_orders a API da Shopify só devolve os últimos 60 dias.
@@ -21,6 +26,8 @@ module CustomAutomations
     def self.matriz_token
       ENV.fetch('FERNANDA_FARAH_TINY_MATRIZ_TOKEN', nil)
     end
+
+    def self.natureza_id = ENV.fetch(NATUREZA_ID_ENV, '').strip.presence
 
     def self.ecommerce_token
       ENV.fetch('FERNANDA_FARAH_TINY_ECOMMERCE_TOKEN', nil)
@@ -44,6 +51,8 @@ module CustomAutomations
       if items.size > MAX_NFE_ITEMS
         raise Error, "A nota teria #{items.size} itens — o limite da NF-e é #{MAX_NFE_ITEMS}."
       end
+
+      raise Error, NATUREZA_MISSING unless self.class.natureza_id
 
       warnings += enrich_from_tiny(items)
       @run.update!(items: items, warnings: warnings, orders_count: orders.size,
@@ -255,7 +264,7 @@ module CustomAutomations
       {
         'nota_fiscal' => {
           'tipo' => 'S',
-          'natureza_operacao' => NATUREZA_OPERACAO,
+          'id_natureza_operacao' => self.class.natureza_id,
           'data_emissao' => now.strftime('%d/%m/%Y'),
           'data_entrada_saida' => now.strftime('%d/%m/%Y'),
           'hora_entrada_saida' => now.strftime('%H:%M'),
