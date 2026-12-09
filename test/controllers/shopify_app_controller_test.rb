@@ -109,6 +109,36 @@ class ShopifyAppControllerTest < ActionDispatch::IntegrationTest
     assert_equal [{ 'chega_em' => (Date.current + 8).iso8601, 'unidades' => 2, 'pedidos' => 1, 'clientes' => 1 }], body['by_arrival']
   end
 
+  test 'a pre-sale order is marked as served or not served, with the tag on the Shopify order' do
+    item
+    item(shopify_order_id: 901, order_name: '#1002')
+    fake = PreSale::FakeApi.new({})
+
+    PreSale::ShopifyApi.stub(:new, fake) do
+      post shopify_app_pre_sale_set_outcome_path(client_slug: @client.slug, order_id: 900), headers: bearer, as: :json, params: { atendimento: 'atendido' }
+      assert_response :success
+
+      post shopify_app_pre_sale_set_outcome_path(client_slug: @client.slug, order_id: 901), headers: bearer, as: :json, params: { atendimento: 'nao_atendido' }
+      assert_response :unprocessable_entity
+      assert_match 'por que', response.parsed_body['error']
+
+      post shopify_app_pre_sale_set_outcome_path(client_slug: @client.slug, order_id: 901), headers: bearer, as: :json,
+                                                params: { atendimento: 'nao_atendido', justificativa: 'Fornecedor não entregou' }
+      assert_response :success
+    end
+
+    assert_equal [[900, 'pré-venda atendida'], [901, 'pré-venda não atendida']], fake.tags
+    assert_includes fake.removed_tags, [900, 'pré-venda não atendida']
+
+    get shopify_app_pre_sale_sales_data_path(client_slug: @client.slug, atendimento: 'nao_atendidos'), headers: bearer
+    body = response.parsed_body
+    assert_equal [['#1002', 'nao_atendido', 'Fornecedor não entregou']], body['items'].map { |i| i.values_at('order_name', 'outcome', 'outcome_note') }
+    assert_equal({ 'pendentes' => 0, 'atendidos' => 1, 'nao_atendidos' => 1 }, body.dig('summary', 'atendimento'))
+
+    post shopify_app_pre_sale_set_outcome_path(client_slug: @client.slug, order_id: 12_345), headers: bearer, as: :json, params: { atendimento: 'atendido' }
+    assert_response :unprocessable_entity
+  end
+
   test 'spreadsheets download by a signed link of the same client' do
     item
     get shopify_app_pre_sale_export_link_path(client_slug: @client.slug, tipo: 'vendas'), headers: bearer

@@ -14,6 +14,12 @@
         <s-option value="todos">Todos</s-option>
       </s-select>
       <s-date-field label="Data de envio" id="f-chegada"></s-date-field>
+      <s-select label="Atendimento" id="f-atendimento">
+        <s-option value="">Todos</s-option>
+        <s-option value="pendentes">Pendentes</s-option>
+        <s-option value="atendidos">Atendidos</s-option>
+        <s-option value="nao_atendidos">Não atendidos</s-option>
+      </s-select>
     </s-grid>
   </s-section>
 
@@ -24,6 +30,16 @@
   <%= render 'shopify/app/footer' %>
 </s-page>
 
+<s-modal id="not-served" heading="Pedido não atendido">
+  <s-stack gap="base">
+    <s-paragraph id="not-served-order"></s-paragraph>
+    <s-text-area label="Justificativa" id="not-served-note" rows="4" maxLength="500"
+                 details="Fica registrada no Convertria. O pedido recebe a tag “pré-venda não atendida” na Shopify."></s-text-area>
+  </s-stack>
+  <s-button slot="primary-action" variant="primary" tone="critical" id="not-served-save">Marcar como não atendido</s-button>
+  <s-button slot="secondary-actions" commandFor="not-served" command="--hide">Cancelar</s-button>
+</s-modal>
+
 <script>
   (() => {
     const base = '<%= shopify_app_pre_sale_path(client_slug: @client.slug) %>';
@@ -32,12 +48,28 @@
 
     const filters = () => ({
       de: $('f-de').value, ate: $('f-ate').value, produto: $('f-produto').value, status: $('f-status').value, chegada: $('f-chegada').value,
+      atendimento: $('f-atendimento').value,
     });
+
+    // Pendente: os dois botões. Decidido: o selo, a justificativa e o botão para mudar.
+    const outcomeCell = (i) => {
+      if (i.status === 'Cancelado') return '<s-text color="subdued">—</s-text>';
+      const buttons = (label) => `
+        <s-stack direction="inline" gap="small-200">
+          ${i.outcome === 'atendido' ? '' : `<s-button data-serve="${i.order_id}">${label || 'Atendido'}</s-button>`}
+          ${i.outcome === 'nao_atendido' ? '' : `<s-button tone="critical" data-not-serve="${i.order_id}" data-name="${CV.esc(i.order_name)}">Não atendido</s-button>`}
+        </s-stack>`;
+      if (!i.outcome) return buttons();
+      const badge = i.outcome === 'atendido' ? '<s-badge tone="success">Atendido</s-badge>' : '<s-badge tone="critical">Não atendido</s-badge>';
+      return `${badge}${i.outcome_note ? `<br><s-text color="subdued">${CV.esc(i.outcome_note)}</s-text>` : ''}
+        <br><s-text color="subdued">${CV.dateTime(i.outcome_at)}</s-text>${buttons('Mudar para atendido')}`;
+    };
 
     const render = (data) => {
       const s = data.summary;
       $('summary').textContent = `${s.unidades} unidades · ${s.pedidos} pedidos · ${s.clientes} clientes · ${CV.money(s.faturamento, s.moeda)}` +
-        (s.canceladas ? ` · ${s.canceladas} canceladas` : '');
+        (s.canceladas ? ` · ${s.canceladas} canceladas` : '') +
+        ` · Pedidos pendentes: ${s.atendimento.pendentes} · atendidos: ${s.atendimento.atendidos} · não atendidos: ${s.atendimento.nao_atendidos}`;
       if (!productsLoaded) {
         $('f-produto').insertAdjacentHTML('beforeend', data.products.map((p) => `<s-option value="${p.id}">${CV.esc(p.title)}</s-option>`).join(''));
         productsLoaded = true;
@@ -58,6 +90,7 @@
             <s-table-header format="currency">Valor</s-table-header>
             <s-table-header>Envio em</s-table-header>
             <s-table-header>Status</s-table-header>
+            <s-table-header>Atendimento</s-table-header>
           </s-table-header-row>
           <s-table-body>
             ${data.items.map((i) => `
@@ -70,6 +103,7 @@
                 <s-table-cell>${CV.money(i.total)}</s-table-cell>
                 <s-table-cell>${CV.br(i.arrives_on)}</s-table-cell>
                 <s-table-cell>${i.status === 'Cancelado' ? '<s-badge tone="critical">Cancelado</s-badge>' : '<s-badge tone="success">Válido</s-badge>'}</s-table-cell>
+                <s-table-cell>${outcomeCell(i)}</s-table-cell>
               </s-table-row>`).join('')}
           </s-table-body>
         </s-table>`;
@@ -78,7 +112,35 @@
     const load = () => CV.api(`${base}/dados/vendas?${CV.query(filters())}`).then(render)
       .catch((e) => { $('list').innerHTML = `<s-banner tone="critical">${CV.esc(e.message)}</s-banner>`; });
 
-    ['f-de', 'f-ate', 'f-produto', 'f-status', 'f-chegada'].forEach((id) => $(id).addEventListener('change', load));
+    const setOutcome = (orderId, body) => CV.api(`${base}/pedidos/${orderId}/atendimento`, { method: 'POST', body: JSON.stringify(body) })
+      .then(() => { shopify.toast.show(body.atendimento === 'atendido' ? 'Pedido marcado como atendido.' : 'Pedido marcado como não atendido.'); return load(); });
+
+    let pendingOrder = null;
+    $('list').addEventListener('click', (e) => {
+      const serve = e.target.closest('[data-serve]');
+      const notServe = e.target.closest('[data-not-serve]');
+      if (serve) {
+        serve.loading = true;
+        setOutcome(serve.dataset.serve, { atendimento: 'atendido' }).catch((err) => { serve.loading = false; shopify.toast.show(err.message, { isError: true }); });
+      } else if (notServe) {
+        pendingOrder = notServe.dataset.notServe;
+        $('not-served-order').textContent = `Pedido ${notServe.dataset.name}: todos os itens de pré-venda dele.`;
+        $('not-served-note').value = '';
+        $('not-served').showOverlay();
+      }
+    });
+    $('not-served-save').addEventListener('click', () => {
+      const justificativa = $('not-served-note').value.trim();
+      if (!justificativa) { $('not-served-note').error = 'Escreva a justificativa.'; return; }
+      $('not-served-note').error = '';
+      $('not-served-save').loading = true;
+      setOutcome(pendingOrder, { atendimento: 'nao_atendido', justificativa })
+        .then(() => $('not-served').hideOverlay())
+        .catch((err) => shopify.toast.show(err.message, { isError: true }))
+        .finally(() => { $('not-served-save').loading = false; });
+    });
+
+    ['f-de', 'f-ate', 'f-produto', 'f-status', 'f-chegada', 'f-atendimento'].forEach((id) => $(id).addEventListener('change', load));
     $('export').addEventListener('click', () => CV.download(`${base}/exportar`, { tipo: 'vendas', ...filters() }));
     load();
   })();
