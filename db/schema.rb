@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_08_190000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_09_120000) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -1011,6 +1011,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_08_190000) do
     t.datetime "updated_at", null: false
     t.decimal "total_price", precision: 12, scale: 2
     t.string "currency"
+    t.string "outcome"
+    t.text "outcome_note"
+    t.datetime "outcome_at"
     t.index ["client_id", "shopify_line_item_id"], name: "idx_pre_sale_items_line_item", unique: true
     t.index ["client_id", "shopify_order_id"], name: "idx_pre_sale_items_order"
     t.index ["client_id"], name: "index_pre_sale_order_items_on_client_id"

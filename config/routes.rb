@@ -48,6 +48,7 @@ Rails.application.routes.draw do
       get  'produtos/:id',    action: :product,      as: :product
       post 'produtos/:id',    action: :save,         as: :save
       get  'dados/vendas',    action: :sales_data,   as: :sales_data
+      post 'pedidos/:order_id/atendimento', action: :set_outcome, as: :set_outcome
       get  'dados/relatorio', action: :report_data,  as: :report_data
       get  'exportar',        action: :export_link,  as: :export_link
       get  'planilha/:token', action: :download,     as: :download

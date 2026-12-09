@@ -108,6 +108,12 @@ module PreSale
       GQL
     end
 
+    def remove_order_tag(order_id, tag)
+      mutate(<<~GQL, { id: gid('Order', order_id), tags: [tag] }, 'tagsRemove')
+        mutation($id: ID!, $tags: [String!]!) { tagsRemove(id: $id, tags: $tags) { userErrors { field message } } }
+      GQL
+    end
+
     # Assina orders/create e orders/cancelled no endereço dado, sem duplicar o que já existe.
     def ensure_order_webhooks(callback_url)
       data = gql.query(<<~GQL)

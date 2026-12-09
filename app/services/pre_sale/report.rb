@@ -1,8 +1,9 @@
 module PreSale
   # Números da pré-venda de uma loja, com filtros: período do pedido (de/ate), produto, status do item
-  # (validos/cancelados/todos) e data de chegada. Usado nas telas de Vendas e Relatórios e nas planilhas.
+  # (validos/cancelados/todos), data de chegada e atendimento (pendentes/atendidos/nao_atendidos). Usado nas telas de Vendas e Relatórios e nas planilhas.
   class Report
     STATUSES = %w[validos cancelados todos].freeze
+    OUTCOME_FILTERS = { 'pendentes' => nil, 'atendidos' => 'atendido', 'nao_atendidos' => 'nao_atendido' }.freeze
 
     attr_reader :filters
 
@@ -11,7 +12,8 @@ module PreSale
       @filters = {
         de: parse_date(params[:de]), ate: parse_date(params[:ate]),
         produto: params[:produto].presence&.to_i, chegada: parse_date(params[:chegada]),
-        status: params[:status].presence_in(STATUSES) || 'validos'
+        status: params[:status].presence_in(STATUSES) || 'validos',
+        atendimento: params[:atendimento].presence_in(OUTCOME_FILTERS.keys)
       }
     end
 
@@ -22,13 +24,15 @@ module PreSale
       scope.order(ordered_at: :desc, id: :desc)
     end
 
-    # Todos os filtros menos o de status (os números separam válidos e cancelados).
-    def filtered_items
+    # Todos os filtros menos o de status (os números separam válidos e cancelados). Sem `by_outcome`, ignora
+    # também o de atendimento (para contar pendentes, atendidos e não atendidos).
+    def filtered_items(by_outcome: true)
       scope = @client.pre_sale_order_items
       scope = scope.where(ordered_at: @filters[:de].in_time_zone.beginning_of_day..) if @filters[:de]
       scope = scope.where(ordered_at: ..@filters[:ate].in_time_zone.end_of_day) if @filters[:ate]
       scope = scope.where(arrives_on: @filters[:chegada]) if @filters[:chegada]
       scope = scope.where(shopify_variant_id: variant_ids_of(@filters[:produto])) if @filters[:produto]
+      scope = scope.where(outcome: OUTCOME_FILTERS[@filters[:atendimento]]) if by_outcome && @filters[:atendimento]
       scope
     end
 
@@ -37,7 +41,8 @@ module PreSale
       { unidades: valid.sum(:quantity), pedidos: valid.distinct.count(:shopify_order_id),
         clientes: valid.distinct.count(Arel.sql('COALESCE(customer_email, shopify_customer_id::text)')),
         faturamento: valid.sum(:total_price).to_f, canceladas: filtered_items.where.not(cancelled_at: nil).sum(:quantity),
-        moeda: valid.where.not(currency: nil).pick(:currency) || 'BRL' }
+        moeda: valid.where.not(currency: nil).pick(:currency) || 'BRL',
+        atendimento: outcome_counts }
     end
 
     # Cada variante configurada, com o que vendeu dentro dos filtros.
@@ -69,6 +74,12 @@ module PreSale
     def self.status_label(item) = item.cancelled_at ? 'Cancelado' : 'Válido'
 
     private
+
+    # Pedidos válidos em cada situação de atendimento.
+    def outcome_counts
+      valid = filtered_items(by_outcome: false).where(cancelled_at: nil)
+      OUTCOME_FILTERS.transform_values { |outcome| valid.where(outcome:).distinct.count(:shopify_order_id) }
+    end
 
     def status_of(variant)
       return 'Ativa' if variant.selling?

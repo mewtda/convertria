@@ -62,6 +62,14 @@ module Shopify
       render json: { products: report.products, summary: report.summary, by_variant: report.by_variant, by_arrival: report.by_arrival }
     end
 
+    # Atendido ou não atendido (com justificativa): vale para o pedido todo e marca a tag no pedido da Shopify.
+    def set_outcome
+      result = PreSale::SetOutcome.call(@client, order_id: params[:order_id], outcome: params[:atendimento], note: params[:justificativa], api:)
+      return render json: { error: result.error }, status: :unprocessable_entity unless result.ok
+
+      render json: { ok: true }
+    end
+
     # A planilha abre numa aba nova (fora do iframe, sem session token): o link leva os filtros assinados e vale 5 minutos.
     def export_link
       kind = params[:tipo].presence_in(%w[vendas relatorio]) or return head(:bad_request)
@@ -86,7 +94,7 @@ module Shopify
 
     def verifier = Rails.application.message_verifier(:pre_sale_export)
 
-    def filter_params = params.permit(:de, :ate, :produto, :status, :chegada)
+    def filter_params = params.permit(:de, :ate, :produto, :status, :chegada, :atendimento)
 
     def products_json
       @client.pre_sale_variants.order(:product_title, :variant_title).group_by(&:shopify_product_id).map do |product_id, variants|
@@ -105,7 +113,8 @@ module Shopify
       { order_id: item.shopify_order_id, order_name: item.order_name, ordered_at: item.ordered_at&.iso8601,
         customer: item.customer_name, email: item.customer_email, phone: item.customer_phone,
         product: item.product_title, variant: item.variant_title, quantity: item.quantity, total: item.total_price&.to_f,
-        arrives_on: item.arrives_on.iso8601, status: PreSale::Report.status_label(item) }
+        arrives_on: item.arrives_on.iso8601, status: PreSale::Report.status_label(item),
+        outcome: item.outcome, outcome_note: item.outcome_note, outcome_at: item.outcome_at&.iso8601 }
     end
   end
 end
