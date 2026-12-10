@@ -28,7 +28,7 @@ class CustomAutomations::PurchaseTransferTest < ActiveSupport::TestCase
     def invoice_xml(_id) = xml
     def create_invoice(payload) = hit(:create, payload) || { 'id' => '10', 'numero' => '55' }
     def emit_invoice(id) = hit(:emit, id)
-    def import_invoice_xml(xml) = hit(:import, xml) || '20'
+    def import_supplier_xml(xml) = hit(:import, xml) || '20'
     def post_invoice_stock(id) = hit(:post, id)
   end
 
@@ -53,7 +53,7 @@ class CustomAutomations::PurchaseTransferTest < ActiveSupport::TestCase
   def service
     shopify = Object.new
     shopify.define_singleton_method(:query) { |_q| { 'productVariants' => { 'nodes' => [{ 'sku' => 'SKU1', 'inventoryQuantity' => 5 }] } } }
-    CustomAutomations::PurchaseTransfer.new(@transfer, source: @source, target: @target, orders: @orders, shopify:)
+    CustomAutomations::PurchaseTransfer.new(@transfer, source: @source, target: @target, orders: @orders, shopify:, notes: @target)
   end
 
   def step(name)

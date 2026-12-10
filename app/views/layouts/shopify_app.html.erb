@@ -46,6 +46,9 @@
         <% if @client.shopify_app_module?('de_volta_ao_estoque') %>
           <s-link href="<%= shopify_app_back_in_stock_path(client_slug: @client.slug) %>">De volta ao estoque</s-link>
         <% end %>
+        <% if @client.shopify_app_module?('notas_entrada') %>
+          <s-link href="<%= shopify_app_entry_notes_path(client_slug: @client.slug) %>">Notas de Entrada</s-link>
+        <% end %>
       </s-app-nav>
     <% end %>
     <%= yield %>

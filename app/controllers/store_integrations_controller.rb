@@ -69,7 +69,9 @@ class StoreIntegrationsController < ApplicationController
     'pre_venda' => { icon: 'fa-hourglass-half',
                      description: 'Venda peças antes de existirem, com quantidade limitada e aviso de envio na página do produto.' },
     'de_volta_ao_estoque' => { icon: 'fa-bell',
-                               description: 'Botão “avise-me” nos esgotados, com quem está esperando e as vendas depois do aviso.' }
+                               description: 'Botão “avise-me” nos esgotados, com quem está esperando e as vendas depois do aviso.' },
+    'notas_entrada' => { icon: 'fa-file-import',
+                         description: 'Transferências entre as filiais entram sozinhas no Tiny de destino; o estoque é lançado por um botão.' }
   }.freeze
 
   def addons

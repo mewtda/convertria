@@ -183,7 +183,8 @@ class StoreIntegrationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select '.pa-tab.is-active', text: /Addons/
     assert_select 'a.integ-card', count: 0
-    assert_select 'div.integ-addon', 2
+    assert_select 'div.integ-addon', 3
+    assert_select 'div.integ-addon', text: /Notas de Entrada/
     assert_select 'div.integ-addon', text: /Pré-venda/ do
       assert_select '.integ-card__status--ok', text: 'Ativo'
     end
@@ -213,7 +214,7 @@ class StoreIntegrationsControllerTest < ActionDispatch::IntegrationTest
     patch toggle_store_addon_path('pre_venda', active: true, client_id: other.id)
     assert_response :forbidden
     get store_integrations_path(aba: 'addons', client_id: other.id)
-    assert_select '.integ-card__status', text: 'Só para lojas Shopify', count: 2
+    assert_select '.integ-card__status', text: 'Só para lojas Shopify', count: 3
     assert_select 'div.integ-addon button', count: 0
   end
 end

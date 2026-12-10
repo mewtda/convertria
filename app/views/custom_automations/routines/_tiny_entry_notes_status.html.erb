@@ -1,0 +1,84 @@
+<% entry = CustomAutomations::EntryNote %>
+<% notes = @client.tiny_entry_notes.visible.includes(:source_account, :tiny_account).recent.limit(100).to_a %>
+<% skipped = @client.tiny_entry_notes.where(status: 'skipped').count %>
+<% info = CustomAutomationSetting.find_by(client: @client, kind:)&.settings || {} %>
+<% money = ->(v) { number_to_currency(v, unit: 'R$ ', separator: ',', delimiter: '.') } %>
+<% match_tags = { 'found' => 'success', 'created' => 'success', 'missing' => 'info', 'conflict' => 'warning' } %>
+<% time = ->(iso) { iso.present? ? l(Time.zone.parse(iso), format: '%d/%m/%Y %H:%M') : nil } %>
+<div class="crm-card custom-automations-history">
+  <h2 class="custom-automations-history__title">Notas entre 01 e 03</h2>
+  <p class="custom-automations-history__empty">
+    <% if info['started_at'] %>Acompanhando as notas emitidas desde <%= time.call(info['started_at']) %>.<% else %>A rotina ainda não rodou: ela começa a acompanhar as notas emitidas a partir da primeira vez que rodar.<% end %>
+    <% if info['refreshed_at'] %>Última verificação em <%= time.call(info['refreshed_at']) %>.<% end %>
+    <% if info['last_error'].present? %><br><span class="tiny-transfer__error"><%= info['last_error'] %></span><% end %>
+  </p>
+  <p class="custom-automations-history__empty">A entrada é feita sozinha; o estoque só entra quando você clica em <strong>Lançar estoque</strong>,
+    no <strong>depósito padrão</strong> da filial de destino.<%= " #{skipped} #{skipped == 1 ? 'nota entre as filiais ficou' : 'notas entre as filiais ficaram'} fora da regra (outra natureza ou anteriores ao início)." if skipped.positive? %></p>
+  <% if notes.empty? %>
+    <p class="custom-automations-history__empty">Nenhuma transferência encontrada ainda.</p>
+  <% else %>
+    <div class="custom-automations-table-wrap">
+      <table class="crm-table">
+        <thead><tr><th>Nota</th><th>Origem → destino</th><th class="text-right">Valor</th><th>Produtos</th><th>Entrada</th><th>Situação</th><th></th></tr></thead>
+        <tbody>
+          <% notes.each do |n| %>
+            <% step = entry.next_step(n) %>
+            <tr>
+              <td><%= n.number %>/<%= n.series %><br><small><%= n.issued_at && l(n.issued_at, format: '%d/%m/%Y %H:%M') %></small></td>
+              <td><%= n.route %></td>
+              <td class="text-right"><%= money.call(n.total) %></td>
+              <td><%= n.items.size %> itens
+                <% counts = n.items.group_by { |i| i['match'] }.transform_values(&:size) %>
+                <% summary = TinyEntryNote::MATCHES.filter_map { |key, label| "#{counts[key]} #{label.downcase}" if counts[key] } %>
+                <% if summary.any? %><br><small><%= summary.join(' · ') %></small><% end %></td>
+              <td><%= n.in_note_id ? "id #{n.in_note_id}" : '—' %></td>
+              <td><span class="crm-tag crm-tag--<%= n.tag_class %>"><%= n.status_label %></span>
+                <% if n.error_message.present? %><br><small class="tiny-transfer__error"><%= n.error_message %></small><% end %></td>
+              <td class="text-right">
+                <% if step %>
+                  <%= button_to step == 'import' && n.status == 'error' ? 'Tentar de novo' : entry::STEP_LABELS[step], run_tiny_entry_note_path(n, step:),
+                                class: 'crm-btn crm-btn--primary', onclick: "return confirm(#{entry::CONFIRMS[step].to_json})" %>
+                <% end %>
+                <% if n.status == 'conflict' %>
+                  <%= button_to 'Criar mesmo assim', run_tiny_entry_note_path(n, step: 'import', create_conflicts: '1'), class: 'crm-btn crm-btn--secondary',
+                                onclick: "return confirm('Você conferiu no Tiny que os produtos parecidos são outros? Eles serão cadastrados com o código do XML e a nota entra em seguida.')" %>
+                <% end %>
+                <% if n.status.in?(TinyEntryNote::IGNORABLE) %>
+                  <%= button_to n.status == 'ignored' ? 'Voltar para a lista' : 'Ignorar', ignore_tiny_entry_note_path(n), class: 'crm-btn crm-btn--secondary',
+                                onclick: n.status == 'ignored' ? nil : "return confirm('Ignorar esta nota? Use quando a entrada já foi feita à mão.')" %>
+                <% end %>
+                <% if n.needs_check? %>
+                  <%= form_with url: resolve_tiny_entry_note_path(n), class: 'tiny-transfer__resolve' do %>
+                    <% if n.status == 'check_importing' %><input type="text" name="note_id" inputmode="numeric" class="crm-input" placeholder="Id da nota no Tiny" aria-label="Id da nota no Tiny"><% end %>
+                    <button type="submit" name="done" value="1" class="crm-btn crm-btn--secondary">Já foi feito</button>
+                    <button type="submit" name="done" value="0" class="crm-btn crm-btn--secondary" onclick="return confirm('Você conferiu no Tiny que isto NÃO foi feito?')">Não foi feito</button>
+                  <% end %>
+                <% end %>
+              </td>
+            </tr>
+            <% if n.items.any? { |i| i['match'] } %>
+              <tr><td colspan="7">
+                <details <%= 'open' if n.status == 'conflict' %>>
+                  <summary>Produtos no Tiny da <%= n.tiny_account.name %></summary>
+                  <table class="crm-table">
+                    <thead><tr><th>Código</th><th>Descrição</th><th class="text-right">Qtde</th><th class="text-right">Valor un.</th><th>No Tiny</th></tr></thead>
+                    <tbody>
+                      <% n.items.each do |i| %>
+                        <tr><td><%= i['code'] %></td><td><%= i['name'] %></td><td class="text-right"><%= i['quantity'] %></td>
+                          <td class="text-right"><%= money.call(i['unit_value'].to_d) %></td>
+                          <td><span class="crm-tag crm-tag--<%= match_tags.fetch(i['match'], 'neutral') %>"><%= TinyEntryNote::MATCHES[i['match']] || '—' %></span>
+                            <% if i['tiny_id'] %><small>id <%= i['tiny_id'] %></small><% end %>
+                            <% if i['similar'] %><br><small><%= i['create_anyway'] ? 'Criado mesmo assim. Parecido: ' : 'Parecido: ' %><%= i['similar'] %></small><% end %></td></tr>
+                      <% end %>
+                    </tbody>
+                  </table>
+                </details>
+              </td></tr>
+            <% end %>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</div>
+<% if notes.any?(&:running?) %><script>setTimeout(function () { window.location.reload(); }, 5000);</script><% end %>

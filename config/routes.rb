@@ -53,6 +53,13 @@ Rails.application.routes.draw do
       get  'exportar',        action: :export_link,  as: :export_link
       get  'planilha/:token', action: :download,     as: :download
     end
+    scope 'notas-de-entrada', controller: 'shopify/entry_notes', as: :entry_notes do
+      get  '/',               action: :page
+      get  'dados',           action: :data,    as: :data
+      post ':id/passo/:step', action: :run,     as: :run
+      post ':id/conferencia', action: :resolve, as: :resolve
+      post ':id/ignorar',     action: :ignore,  as: :ignore
+    end
     scope 'de-volta-ao-estoque', controller: 'shopify/back_in_stock', as: :back_in_stock do
       get  '/',               action: :page, tab: 'painel'
       get  'produtos',        action: :page, tab: 'produtos',  as: :products
@@ -159,6 +166,14 @@ Rails.application.routes.draw do
         post :ignore
         post :resolve
         post :check_stock
+      end
+    end
+
+    resources :tiny_entry_notes, path: 'custom-automations/notas-de-entrada', only: [] do
+      member do
+        post 'passo/:step', action: :run, as: :run
+        post :resolve
+        post :ignore
       end
     end
 

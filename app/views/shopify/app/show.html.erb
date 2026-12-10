@@ -29,6 +29,15 @@
           </s-stack>
         </s-box>
         <% end %>
+        <% if @client.shopify_app_module?('notas_entrada') %>
+        <s-box padding="base" border="base" borderRadius="base">
+          <s-stack gap="base">
+            <s-heading>Notas de Entrada</s-heading>
+            <s-paragraph color="subdued">Transferências entre as filiais entram sozinhas no Tiny de destino. Confira cada nota e lance o estoque.</s-paragraph>
+            <s-button href="<%= shopify_app_entry_notes_path(client_slug: @client.slug) %>" variant="primary">Abrir Notas de Entrada</s-button>
+          </s-stack>
+        </s-box>
+        <% end %>
       </s-grid>
     <% else %>
       <s-paragraph>Nenhum módulo está ativo no app da sua loja ainda. Fale com a equipe Convertria para ativar.</s-paragraph>
