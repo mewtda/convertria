@@ -1,0 +1,141 @@
+<% content_for :title, 'Notas de Entrada' %>
+<s-page heading="Notas de Entrada">
+  <s-section>
+    <s-stack gap="small-200">
+      <s-paragraph>As notas de saída da 01 e da 03 são acompanhadas a cada 10 minutos. Transferência autorizada de uma para a outra, com a natureza
+        <s-text type="strong"><%= CustomAutomations::EntryNote::NATUREZA %></s-text>, entra sozinha na filial de destino: cada produto é pesquisado pelo
+        código e só é cadastrado se não existir. O estoque só entra quando você clica em <s-text type="strong">Lançar estoque</s-text>.</s-paragraph>
+      <s-text color="subdued" id="info"></s-text>
+    </s-stack>
+  </s-section>
+
+  <s-section heading="Notas">
+    <div id="notes"><s-spinner accessibilityLabel="Carregando"></s-spinner></div>
+  </s-section>
+  <%= render 'shopify/app/footer' %>
+</s-page>
+
+<script>
+  (() => {
+    const base = '<%= shopify_app_entry_notes_path(client_slug: @client.slug) %>';
+    const $ = (id) => document.getElementById(id);
+    const matchTones = { found: 'success', created: 'success', missing: 'info', conflict: 'warning' };
+    let data = null;
+    let armed = null; // botão que já recebeu o primeiro clique (o segundo confirma)
+    let timer = null;
+
+    const toast = (message, isError = false) => shopify.toast.show(message, { isError });
+
+    async function load() {
+      clearTimeout(timer);
+      try {
+        data = await CV.api(`${base}/dados`);
+      } catch (e) {
+        $('notes').innerHTML = `<s-banner tone="critical">${CV.esc(e.message)}</s-banner>`;
+        return;
+      }
+      $('info').textContent = [
+        data.started_at ? `Acompanhando as notas emitidas desde ${CV.dateTime(data.started_at)}.` : 'A rotina ainda não rodou.',
+        data.refreshed_at ? `Última verificação em ${CV.dateTime(data.refreshed_at)}.` : '',
+        data.last_error || '',
+      ].filter(Boolean).join(' ');
+      render();
+      if (data.notes.some((n) => n.running)) timer = setTimeout(load, 5000);
+    }
+
+    const summary = (n) => {
+      const counts = {};
+      n.items.forEach((i) => { if (i.match) counts[i.match_label] = (counts[i.match_label] || 0) + 1; });
+      return [`${n.items.length} itens`, ...Object.entries(counts).map(([label, c]) => `${c} ${label.toLowerCase()}`)].join(' · ');
+    };
+
+    const button = (label, action, n, opts = {}) =>
+      `<s-button data-action="${action}" data-id="${n.id}" ${opts.step ? `data-step="${opts.step}"` : ''} ${opts.extra || ''}
+        ${opts.confirm ? `data-confirm="${CV.esc(opts.confirm)}"` : ''} variant="${opts.variant || 'secondary'}">${CV.esc(label)}</s-button>`;
+
+    function actions(n) {
+      const out = [];
+      const step = n.next_step;
+      if (step) {
+        const label = step === 'import' && n.status === 'error' ? 'Tentar de novo' : data.labels[step];
+        out.push(button(label, 'run', n, { step, variant: 'primary', confirm: data.confirms[step] }));
+      }
+      if (n.status === 'conflict') {
+        out.push(button('Criar mesmo assim', 'run', n, { step: 'import', extra: 'data-conflicts="1"',
+          confirm: 'Você conferiu no Tiny que os produtos parecidos são outros? Eles serão cadastrados com o código do XML e a nota entra em seguida.' }));
+      }
+      if (n.ignorable) {
+        out.push(n.status === 'ignored' ? button('Voltar para a lista', 'ignore', n)
+          : button('Ignorar', 'ignore', n, { confirm: 'Ignorar esta nota? Use quando a entrada já foi feita à mão.' }));
+      }
+      if (n.needs_check) {
+        if (n.status === 'check_importing') out.push(`<s-text-field label="Id da nota no Tiny" labelAccessibilityVisibility="exclusive" placeholder="Id da nota no Tiny" id="note-id-${n.id}"></s-text-field>`);
+        out.push(button('Já foi feito', 'resolve', n, { extra: 'data-done="1"' }));
+        out.push(button('Não foi feito', 'resolve', n, { extra: 'data-done="0"', confirm: 'Você conferiu no Tiny que isto NÃO foi feito?' }));
+      }
+      return `<s-stack direction="inline" gap="small-200" alignItems="center">${out.join('')}</s-stack>`;
+    }
+
+    const items = (n) => `
+      <s-table>
+        <s-table-header-row><s-table-header listSlot="primary">Descrição</s-table-header><s-table-header>Código</s-table-header>
+          <s-table-header format="numeric">Qtde</s-table-header><s-table-header format="currency">Valor un.</s-table-header><s-table-header>No Tiny</s-table-header></s-table-header-row>
+        <s-table-body>${n.items.map((i) => `<s-table-row>
+          <s-table-cell>${CV.esc(i.name)}</s-table-cell><s-table-cell>${CV.esc(i.code)}</s-table-cell><s-table-cell>${CV.esc(i.quantity)}</s-table-cell>
+          <s-table-cell>${CV.money(i.unit_value)}</s-table-cell>
+          <s-table-cell><s-stack gap="none"><s-badge tone="${matchTones[i.match] || 'neutral'}">${CV.esc(i.match_label || '—')}</s-badge>
+            ${i.tiny_id ? `<s-text color="subdued">id ${CV.esc(i.tiny_id)}</s-text>` : ''}${i.similar ? `<s-text color="subdued">Parecido: ${CV.esc(i.similar)}</s-text>` : ''}</s-stack></s-table-cell>
+        </s-table-row>`).join('')}</s-table-body>
+      </s-table>`;
+
+    function render() {
+      if (!data.notes.length) {
+        $('notes').innerHTML = '<s-paragraph color="subdued">Nenhuma transferência encontrada ainda.</s-paragraph>';
+        return;
+      }
+      $('notes').innerHTML = `<s-stack gap="base">${data.notes.map((n) => `
+        <s-box padding="base" border="base" borderRadius="base">
+          <s-stack gap="small-200">
+            <s-stack direction="inline" gap="small-200" alignItems="center" justifyContent="space-between">
+              <s-stack direction="inline" gap="small-200" alignItems="center">
+                <s-heading>Nota ${CV.esc(n.number)}/${CV.esc(n.series)}</s-heading>
+                <s-badge tone="${n.tone === 'warning' ? 'warning' : n.tone === 'success' ? 'success' : n.tone === 'info' ? 'info' : 'neutral'}">${CV.esc(n.status_label)}</s-badge>
+              </s-stack>
+              ${actions(n)}
+            </s-stack>
+            <s-text color="subdued">${CV.esc(n.route)} · ${CV.dateTime(n.issued_at)} · ${CV.money(n.total)} · ${summary(n)}${n.in_note_id ? ` · entrada id ${CV.esc(n.in_note_id)}` : ''}</s-text>
+            ${n.error ? `<s-banner tone="warning">${CV.esc(n.error)}</s-banner>` : ''}
+            ${n.items.some((i) => i.match) ? `<details ${n.status === 'conflict' ? 'open' : ''}><summary>Produtos no Tiny de destino</summary>${items(n)}</details>` : ''}
+          </s-stack>
+        </s-box>`).join('')}</s-stack>`;
+    }
+
+    // Ações que mudam o Tiny pedem um segundo clique para confirmar.
+    $('notes').addEventListener('click', async (event) => {
+      const btn = event.target.closest('s-button[data-action]');
+      if (!btn) return;
+      if (btn.dataset.confirm && armed !== btn) {
+        armed = btn;
+        toast(`${btn.dataset.confirm} Clique de novo para confirmar.`);
+        return;
+      }
+      armed = null;
+      const { action, id } = btn.dataset;
+      const requests = {
+        run: () => [`${base}/${id}/passo/${btn.dataset.step}`, { method: 'POST', body: JSON.stringify({ create_conflicts: btn.dataset.conflicts === '1' }) }],
+        resolve: () => [`${base}/${id}/conferencia`, { method: 'POST', body: JSON.stringify({ done: btn.dataset.done === '1', note_id: $(`note-id-${id}`)?.value || '' }) }],
+        ignore: () => [`${base}/${id}/ignorar`, { method: 'POST', body: '{}' }],
+      };
+      btn.loading = true;
+      try {
+        const { message } = await CV.api(...requests[action]());
+        toast(message);
+      } catch (e) {
+        toast(e.message, true);
+      }
+      await load();
+    });
+
+    load();
+  })();
+</script>

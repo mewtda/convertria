@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_09_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_10_120100) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -1204,6 +1204,33 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_09_120000) do
     t.index ["client_id"], name: "index_tiny_accounts_on_client_id"
   end
 
+  create_table "tiny_entry_notes", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.bigint "source_account_id", null: false
+    t.string "source_note_id", null: false
+    t.bigint "tiny_account_id", null: false
+    t.string "access_key", null: false
+    t.string "number"
+    t.string "series"
+    t.string "natureza"
+    t.datetime "issued_at"
+    t.decimal "total", precision: 12, scale: 2
+    t.text "xml", null: false
+    t.jsonb "items", default: [], null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "step_started_at"
+    t.string "in_note_id"
+    t.datetime "stock_posted_at"
+    t.text "error_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id"], name: "index_tiny_entry_notes_on_client_id"
+    t.index ["source_account_id", "source_note_id"], name: "index_tiny_entry_notes_on_source_account_id_and_source_note_id", unique: true
+    t.index ["source_account_id"], name: "index_tiny_entry_notes_on_source_account_id"
+    t.index ["tiny_account_id", "access_key"], name: "index_tiny_entry_notes_on_tiny_account_id_and_access_key", unique: true
+    t.index ["tiny_account_id"], name: "index_tiny_entry_notes_on_tiny_account_id"
+  end
+
   create_table "tiny_transfers", force: :cascade do |t|
     t.bigint "client_id", null: false
     t.string "tiny_order_id", null: false
@@ -1447,6 +1474,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_09_120000) do
   add_foreign_key "size_chart_settings", "clients"
   add_foreign_key "size_charts", "clients"
   add_foreign_key "tiny_accounts", "clients"
+  add_foreign_key "tiny_entry_notes", "clients"
+  add_foreign_key "tiny_entry_notes", "tiny_accounts"
+  add_foreign_key "tiny_entry_notes", "tiny_accounts", column: "source_account_id"
   add_foreign_key "tiny_transfers", "clients"
   add_foreign_key "users", "clients"
   add_foreign_key "users", "profiles"

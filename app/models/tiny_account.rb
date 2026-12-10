@@ -4,6 +4,8 @@ class TinyAccount < ApplicationRecord
   SECRETS = %i[api_token app_client_secret].freeze
 
   belongs_to :client
+  has_many :entry_notes, class_name: 'TinyEntryNote', dependent: :delete_all
+  has_many :outgoing_entry_notes, class_name: 'TinyEntryNote', foreign_key: :source_account_id, dependent: :delete_all, inverse_of: :source_account
 
   encrypts :api_token, :app_client_secret, :access_token, :refresh_token
 

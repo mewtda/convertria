@@ -42,6 +42,42 @@ module CustomAutomations
       call('produto.obter.php', id: id)['produto']
     end
 
+    # Produtos (pais, variações e simples) que o Tiny acha pela pesquisa ("contém", no nome ou no código) ou pelo GTIN.
+    def search_products(term = nil, gtin: nil)
+      params = gtin ? { pesquisa: '', gtin: } : { pesquisa: term }
+      Array(call('produtos.pesquisa.php', allow_empty: true, **params)['produtos']).map { |p| p['produto'] }
+    end
+
+    # Cadastra um produto simples. Devolve o id.
+    def create_product(attributes)
+      payload = { 'produtos' => [{ 'produto' => { 'sequencia' => '1', 'situacao' => 'A', 'tipo' => 'P', 'classe_produto' => 'S' }.merge(attributes) }] }
+      result = call('produto.incluir.php', produto: payload.to_json)
+      registro = records(result).first || {}
+      raise Error, format_errors(registro['erros']) if registro['status'] != 'OK'
+
+      registro['id'].to_s
+    end
+
+    def invoice(id)
+      call('nota.fiscal.obter.php', id:)['nota_fiscal']
+    end
+
+    # Nota de entrada já incluída com este número e série, vinda deste CNPJ. Devolve o id ou nil.
+    def find_entry_invoice(number:, series:, issuer_cnpj:)
+      result = call('notas.fiscais.pesquisa.php', allow_empty: true, numero: number.to_i.to_s)
+      Array(result['notas_fiscais']).map { |n| n['nota_fiscal'] || n }.find do |n|
+        n['tipo'] == 'E' && n['serie'].to_s == series.to_s && n['numero'].to_i == number.to_i &&
+          n.dig('cliente', 'cpf_cnpj').to_s.gsub(/\D/, '') == issuer_cnpj
+      end&.dig('id')&.to_s
+    end
+
+    # Uma página (100) das notas de saída emitidas desde `since`. Retorna [notas, numero_paginas].
+    # Os nomes que valem são dataInicial e tipoNota: com data_inicial (o da documentação nova) o Tiny devolve o histórico inteiro.
+    def outgoing_invoices_page(since, page)
+      result = call('notas.fiscais.pesquisa.php', allow_empty: true, tipoNota: 'S', dataInicial: since.strftime('%d/%m/%Y'), pagina: page)
+      [Array(result['notas_fiscais'] || result['notas']).map { |n| n['nota_fiscal'] || n }, result['numero_paginas'].to_i]
+    end
+
     # Inclui a nota sem emitir — fica como "pendente" no Tiny até chamar emit_invoice.
     def create_invoice(payload)
       # Nota com centenas de itens: o Tiny leva bem mais de 60s pra responder e,
@@ -65,15 +101,6 @@ module CustomAutomations
       xml[%r{<nfeProc.*</nfeProc>}m] || raise(Error, 'O Tiny ainda não tem o XML autorizado desta nota.')
     rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError
       raise Error, 'O Tiny não respondeu ao pedido do XML. Tente de novo.'
-    end
-
-    # Inclui uma nota de entrada pelo XML, sem lançar estoque. Devolve o id (ou nil, se o Tiny não disser).
-    def import_invoice_xml(xml)
-      result = call('nota.fiscal.incluir.xml.php', timeout: INVOICE_TIMEOUT, xml:, lancar_estoque: 'N')
-      registro = records(result).first || result['registro'] || result
-      raise Error, format_errors(registro['erros']) if registro['status'] && registro['status'] != 'OK'
-
-      (registro['id'] || registro['idNotaFiscal'] || registro['id_nota_fiscal']).presence&.to_s
     end
 
     # Lança o estoque da nota no depósito padrão da conta.
@@ -121,7 +148,11 @@ module CustomAutomations
         response = HTTParty.post("#{BASE_URL}/#{endpoint}",
                                  body: params.merge(token: @token, formato: 'json'),
                                  timeout: timeout)
-        retorno = JSON.parse(response.body)['retorno'] || {}
+        retorno = begin
+          JSON.parse(response.body)['retorno'] || {}
+        rescue JSON::ParserError
+          raise UnclearResponse, "Tiny #{endpoint}: resposta inválida (#{response.code}: #{response.body.to_s.squish.first(150)})"
+        end
 
         return retorno if retorno['status'] == 'OK'
         return {} if allow_empty && retorno['codigo_erro'].to_s == NO_RECORDS
@@ -136,8 +167,6 @@ module CustomAutomations
         record_errors = records(retorno).flat_map { |r| Array(r['erros']) }
         raise Error, "Tiny #{endpoint}: #{format_errors(Array(retorno['erros']) + record_errors)}"
       end
-    rescue JSON::ParserError
-      raise UnclearResponse, "Tiny #{endpoint}: resposta inválida"
     end
 
     # Com um registro só, o Tiny devolve "registros" como objeto

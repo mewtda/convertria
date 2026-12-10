@@ -11,14 +11,15 @@ module CustomAutomations
     TIME_ZONE = 'America/Sao_Paulo'.freeze
     MAX_ITEMS = 990
     # Sem resposta clara: o Tiny pode ter feito o que pedimos.
-    UNCERTAIN = [Timeout::Error, SocketError, SystemCallError, EOFError, OpenSSL::SSL::SSLError, TinyApi::UnclearResponse].freeze
+    UNCERTAIN = [Timeout::Error, SocketError, SystemCallError, EOFError, OpenSSL::SSL::SSLError, TinyApi::UnclearResponse, Tiny::Notes::Unclear].freeze
 
     class Error < StandardError; end
     class Unclear < StandardError; end
 
     def self.token(client, cnpj, env) = client.tiny_accounts.find_by(cnpj:)&.api_token.presence || ENV.fetch(env, nil)
 
-    def initialize(transfer, source: nil, target: nil, orders: nil, shopify: nil)
+    def initialize(transfer, source: nil, target: nil, orders: nil, shopify: nil, notes: nil)
+      @notes = notes
       @transfer = transfer
       @client = transfer.client
       @source = source
@@ -39,7 +40,7 @@ module CustomAutomations
       @transfer.update!(status: "check_#{running}", error_message: e.message)
     rescue StandardError => e
       @transfer.update!(status: from, error_message: e.message.truncate(500))
-      raise unless [Error, TinyApi::Error, Tiny::PurchaseOrders::Error, Tiny::Oauth::Error].any? { |type| e.is_a?(type) }
+      raise unless [Error, TinyApi::Error, Tiny::PurchaseOrders::Error, Tiny::Oauth::Error, Tiny::Notes::Error].any? { |type| e.is_a?(type) }
     end
 
     def stock_snapshot
@@ -179,7 +180,7 @@ module CustomAutomations
     def import
       xml = authorized_xml
       @transfer.update!(stock_before: stock_snapshot)
-      id = unclear('A nota pode já ter entrado no Tiny da 03.') { target.import_invoice_xml(xml) }
+      id = unclear('A nota pode já ter entrado no Tiny da 03.') { notes.import_supplier_xml(xml) }
       raise Unclear, 'O Tiny aceitou o XML, mas não devolveu o id da nota de entrada.' if id.blank?
 
       @transfer.update!(status: 'imported', in_note_id: id)
@@ -211,6 +212,16 @@ module CustomAutomations
     def source = @source ||= TinyApi.new(self.class.token(@client, SOURCE_CNPJ, 'FERNANDA_FARAH_TINY_MATRIZ_TOKEN'))
     def target = @target ||= TinyApi.new(self.class.token(@client, TARGET_CNPJ, 'FERNANDA_FARAH_TINY_ECOMMERCE_TOKEN'))
     def shopify = @shopify ||= Shopify::Client.new(@client)
+
+    # Inclusão do XML na 03 pela API v3 (a v2 não tem mais).
+    def notes
+      @notes ||= begin
+        account = @client.tiny_accounts.find_by(cnpj: TARGET_CNPJ)
+        raise Error, 'Cadastre a conta 03 do Tiny no cliente.' unless account
+
+        Tiny::Notes.new(account)
+      end
+    end
 
     def orders
       @orders ||= begin

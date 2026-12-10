@@ -70,6 +70,20 @@ module CustomAutomations
         service: 'CustomAutomations::PurchaseTransferSync',
         status_partial: 'custom_automations/routines/tiny_purchase_transfer_status',
         client_keys: %w[fernandafarah]
+      },
+      # A entrada é sozinha; o estoque, por clique (TinyEntryNotesController). Também fica no app Shopify (módulo notas_entrada).
+      'tiny_entry_notes' => {
+        title: 'Notas de entrada entre 01 e 03',
+        tab_label: 'Notas de Entrada',
+        description: 'Acompanha as notas de saída da 01 e da 03. Transferência autorizada de uma para a outra, com a natureza ' \
+                     '"Transferência de Produto Acabado entre filial", entra sozinha na filial de destino pelo XML: cada ' \
+                     'produto é pesquisado pelo código e só é cadastrado se não existir mesmo. O estoque só entra pelo botão.',
+        icon: 'fa-solid fa-file-import',
+        frequency: 'A cada 10 minutos',
+        run_label: 'Verificar agora',
+        service: 'CustomAutomations::EntryNoteSync',
+        status_partial: 'custom_automations/routines/tiny_entry_notes_status',
+        client_keys: %w[fernandafarah]
       }
     }.freeze
 
