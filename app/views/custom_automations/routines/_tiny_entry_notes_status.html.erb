@@ -1,5 +1,6 @@
 <% entry = CustomAutomations::EntryNote %>
-<% notes = @client.tiny_entry_notes.visible.includes(:source_account, :tiny_account).recent.limit(100).to_a %>
+<% list = CustomAutomations::EntryNoteList.new(@client, params) %>
+<% notes = list.notes %>
 <% skipped = @client.tiny_entry_notes.where(status: 'skipped').count %>
 <% info = CustomAutomationSetting.find_by(client: @client, kind:)&.settings || {} %>
 <% money = ->(v) { number_to_currency(v, unit: 'R$ ', separator: ',', delimiter: '.') } %>
@@ -14,8 +15,14 @@
   </p>
   <p class="custom-automations-history__empty">A entrada é feita sozinha; o estoque só entra quando você clica em <strong>Lançar estoque</strong>,
     no <strong>depósito padrão</strong> da filial de destino.<%= " #{skipped} #{skipped == 1 ? 'nota entre as filiais ficou' : 'notas entre as filiais ficaram'} fora da regra (outra natureza ou anteriores ao início)." if skipped.positive? %></p>
+  <%= form_with url: custom_automations_path, method: :get, class: 'tiny-entry-notes__filter' do %>
+    <%= hidden_field_tag :tab, kind, id: nil %>
+    <%= select_tag :periodo, options_for_select(list.period_options.invert, list.period), id: nil, class: 'crm-input',
+                   aria: { label: 'Período' }, onchange: 'this.form.requestSubmit()' %>
+    <noscript><button type="submit" class="crm-btn crm-btn--secondary">Filtrar</button></noscript>
+  <% end %>
   <% if notes.empty? %>
-    <p class="custom-automations-history__empty">Nenhuma transferência encontrada ainda.</p>
+    <p class="custom-automations-history__empty"><%= list.period == CustomAutomations::EntryNoteList::DEFAULT ? 'Nenhuma transferência encontrada ainda.' : "Nenhuma nota em: #{list.period_label.downcase}." %></p>
   <% else %>
     <div class="custom-automations-table-wrap">
       <table class="crm-table">
@@ -38,6 +45,10 @@
                 <% if step %>
                   <%= button_to step == 'import' && n.status == 'error' ? 'Tentar de novo' : entry::STEP_LABELS[step], run_tiny_entry_note_path(n, step:),
                                 class: 'crm-btn crm-btn--primary', onclick: "return confirm(#{entry::CONFIRMS[step].to_json})" %>
+                <% end %>
+                <% if n.status == 'imported' %>
+                  <%= button_to 'Estoque já lançado', stock_posted_tiny_entry_note_path(n), class: 'crm-btn crm-btn--secondary',
+                                onclick: "return confirm('O estoque desta nota já foi lançado no Tiny? A nota fica concluída e o estoque não é lançado de novo.')" %>
                 <% end %>
                 <% if n.status == 'conflict' %>
                   <%= button_to 'Criar mesmo assim', run_tiny_entry_note_path(n, step: 'import', create_conflicts: '1'), class: 'crm-btn crm-btn--secondary',
@@ -78,6 +89,11 @@
           <% end %>
         </tbody>
       </table>
+    </div>
+    <div class="tiny-entry-notes__pager">
+      <% if list.page > 1 %><%= link_to 'Anterior', custom_automations_path(tab: kind, periodo: list.period, pagina: list.page - 1), class: 'crm-btn crm-btn--secondary' %><% end %>
+      <span>Página <%= list.page %> de <%= list.pages %> · <%= list.total %> <%= list.total == 1 ? 'nota' : 'notas' %></span>
+      <% if list.page < list.pages %><%= link_to 'Próxima', custom_automations_path(tab: kind, periodo: list.period, pagina: list.page + 1), class: 'crm-btn crm-btn--secondary' %><% end %>
     </div>
   <% end %>
 </div>

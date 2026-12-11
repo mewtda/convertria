@@ -4,17 +4,19 @@ module Shopify
   class EntryNotesController < AppBaseController
     before_action :authenticate_session_token!, except: :page
     before_action -> { require_module!('notas_entrada') }
-    before_action :set_note, only: %i[run resolve ignore]
+    before_action :set_note, only: %i[run resolve ignore stock_posted]
 
     def page; end
 
     def data
       entry = CustomAutomations::EntryNote
       setting = CustomAutomationSetting.find_by(client: @client, kind: entry::KIND)&.settings || {}
-      notes = @client.tiny_entry_notes.visible.includes(:source_account, :tiny_account).recent.limit(100)
+      list = CustomAutomations::EntryNoteList.new(@client, params.permit(:periodo, :pagina))
       render json: { natureza: entry::NATUREZA, labels: entry::STEP_LABELS, confirms: entry::CONFIRMS,
                      started_at: setting['started_at'], refreshed_at: setting['refreshed_at'], last_error: setting['last_error'],
-                     notes: notes.map { |n| entry.as_json(n) } }
+                     period: { key: list.period, label: list.period_label, options: list.period_options },
+                     page: list.page, pages: list.pages, total: list.total,
+                     notes: list.notes.map { |n| entry.as_json(n) } }
     end
 
     def run
@@ -34,6 +36,13 @@ module Shopify
     def ignore
       CustomAutomations::EntryNote.toggle_ignore(@note)
       render json: { message: 'Lista atualizada.' }
+    rescue CustomAutomations::EntryNote::Error => e
+      render json: { error: e.message }, status: :unprocessable_entity
+    end
+
+    def stock_posted
+      CustomAutomations::EntryNote.mark_stock_posted(@note)
+      render json: { message: "Nota #{@note.number}: concluída (estoque já lançado)." }
     rescue CustomAutomations::EntryNote::Error => e
       render json: { error: e.message }, status: :unprocessable_entity
     end

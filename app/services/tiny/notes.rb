@@ -22,8 +22,9 @@ module Tiny
       check_connected!
       Tempfile.create(['nota', '.xml']) do |file|
         file.binmode
-        file.write(xml)
+        file.write(with_declaration(xml))
         file.rewind
+        file.define_singleton_method(:content_type) { 'text/xml' }
         response = HTTParty.post("#{BASE}/notas/xml/fornecedor", timeout: TIMEOUT, headers: { 'Authorization' => "Bearer #{token}", 'Accept' => 'application/json' },
                                                                   body: { xml: file, lancarEstoque: 'N', lancarContas: 'N' })
         id = response.parsed_response.is_a?(Hash) && response.parsed_response['idNota']
@@ -37,6 +38,15 @@ module Tiny
     end
 
     private
+
+    DECLARATION = %(<?xml version="1.0" encoding="UTF-8"?>).freeze
+
+    # O Tiny confere o tipo pelo conteúdo do arquivo: o XML recortado do nfeProc, sem a declaração, passa por
+    # text/plain e é recusado. Tira BOM e espaços do começo e põe a declaração quando falta.
+    def with_declaration(xml)
+      xml = xml.to_s.dup.force_encoding('UTF-8').sub(/\A﻿?\s*/, '')
+      xml.start_with?('<?xml') ? xml : "#{DECLARATION}\n#{xml}"
+    end
 
     def error_message(response)
       body = response.parsed_response

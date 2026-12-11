@@ -59,6 +59,7 @@ Rails.application.routes.draw do
       post ':id/passo/:step', action: :run,     as: :run
       post ':id/conferencia', action: :resolve, as: :resolve
       post ':id/ignorar',     action: :ignore,  as: :ignore
+      post ':id/estoque-lancado', action: :stock_posted, as: :stock_posted
     end
     scope 'de-volta-ao-estoque', controller: 'shopify/back_in_stock', as: :back_in_stock do
       get  '/',               action: :page, tab: 'painel'
@@ -174,6 +175,7 @@ Rails.application.routes.draw do
         post 'passo/:step', action: :run, as: :run
         post :resolve
         post :ignore
+        post :stock_posted, path: 'estoque-lancado'
       end
     end
 
