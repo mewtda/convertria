@@ -23,13 +23,14 @@
     let data = null;
     let armed = null; // botão que já recebeu o primeiro clique (o segundo confirma)
     let timer = null;
+    const state = { periodo: 'all', pagina: 1 };
 
     const toast = (message, isError = false) => shopify.toast.show(message, { isError });
 
     async function load() {
       clearTimeout(timer);
       try {
-        data = await CV.api(`${base}/dados`);
+        data = await CV.api(`${base}/dados?${CV.query(state)}`);
       } catch (e) {
         $('notes').innerHTML = `<s-banner tone="critical">${CV.esc(e.message)}</s-banner>`;
         return;
@@ -60,6 +61,10 @@
         const label = step === 'import' && n.status === 'error' ? 'Tentar de novo' : data.labels[step];
         out.push(button(label, 'run', n, { step, variant: 'primary', confirm: data.confirms[step] }));
       }
+      if (n.stock_markable) {
+        out.push(button('Estoque já lançado', 'stock_posted', n,
+          { confirm: 'O estoque desta nota já foi lançado no Tiny? A nota fica concluída e o estoque não é lançado de novo.' }));
+      }
       if (n.status === 'conflict') {
         out.push(button('Criar mesmo assim', 'run', n, { step: 'import', extra: 'data-conflicts="1"',
           confirm: 'Você conferiu no Tiny que os produtos parecidos são outros? Eles serão cadastrados com o código do XML e a nota entra em seguida.' }));
@@ -88,12 +93,27 @@
         </s-table-row>`).join('')}</s-table-body>
       </s-table>`;
 
+    const periodSelect = () => `
+      <s-box maxInlineSize="280px">
+        <s-select label="Período" id="f-periodo">${Object.entries(data.period.options).map(([k, v]) =>
+          `<s-option value="${CV.esc(k)}" ${k === data.period.key ? 'selected' : ''}>${CV.esc(v)}</s-option>`).join('')}</s-select>
+      </s-box>`;
+
+    const pager = () => (data.pages > 1 ? `
+      <s-stack direction="inline" gap="small-200" alignItems="center" justifyContent="center">
+        <s-button data-page="${data.page - 1}" ${data.page <= 1 ? 'disabled' : ''}>Anterior</s-button>
+        <s-text color="subdued">Página ${data.page} de ${data.pages} · ${data.total} ${data.total === 1 ? 'nota' : 'notas'}</s-text>
+        <s-button data-page="${data.page + 1}" ${data.page >= data.pages ? 'disabled' : ''}>Próxima</s-button>
+      </s-stack>` : `<s-text color="subdued">${data.total} ${data.total === 1 ? 'nota' : 'notas'}</s-text>`);
+
     function render() {
       if (!data.notes.length) {
-        $('notes').innerHTML = '<s-paragraph color="subdued">Nenhuma transferência encontrada ainda.</s-paragraph>';
+        const empty = data.period.key === 'all' ? 'Nenhuma transferência encontrada ainda.' : `Nenhuma nota em: ${data.period.label.toLowerCase()}.`;
+        $('notes').innerHTML = `<s-stack gap="base">${periodSelect()}<s-paragraph color="subdued">${CV.esc(empty)}</s-paragraph></s-stack>`;
+        bindFilters();
         return;
       }
-      $('notes').innerHTML = `<s-stack gap="base">${data.notes.map((n) => `
+      $('notes').innerHTML = `<s-stack gap="base">${periodSelect()}${data.notes.map((n) => `
         <s-box padding="base" border="base" borderRadius="base">
           <s-stack gap="small-200">
             <s-stack direction="inline" gap="small-200" alignItems="center" justifyContent="space-between">
@@ -107,7 +127,16 @@
             ${n.error ? `<s-banner tone="warning">${CV.esc(n.error)}</s-banner>` : ''}
             ${n.items.some((i) => i.match) ? `<details ${n.status === 'conflict' ? 'open' : ''}><summary>Produtos no Tiny de destino</summary>${items(n)}</details>` : ''}
           </s-stack>
-        </s-box>`).join('')}</s-stack>`;
+        </s-box>`).join('')}${pager()}</s-stack>`;
+      bindFilters();
+    }
+
+    function bindFilters() {
+      $('f-periodo')?.addEventListener('change', (e) => { state.periodo = e.target.value; state.pagina = 1; load(); });
+      $('notes').querySelectorAll('s-button[data-page]').forEach((b) => b.addEventListener('click', () => {
+        state.pagina = Number(b.dataset.page);
+        load();
+      }));
     }
 
     // Ações que mudam o Tiny pedem um segundo clique para confirmar.
@@ -125,6 +154,7 @@
         run: () => [`${base}/${id}/passo/${btn.dataset.step}`, { method: 'POST', body: JSON.stringify({ create_conflicts: btn.dataset.conflicts === '1' }) }],
         resolve: () => [`${base}/${id}/conferencia`, { method: 'POST', body: JSON.stringify({ done: btn.dataset.done === '1', note_id: $(`note-id-${id}`)?.value || '' }) }],
         ignore: () => [`${base}/${id}/ignorar`, { method: 'POST', body: '{}' }],
+        stock_posted: () => [`${base}/${id}/estoque-lancado`, { method: 'POST', body: '{}' }],
       };
       btn.loading = true;
       try {

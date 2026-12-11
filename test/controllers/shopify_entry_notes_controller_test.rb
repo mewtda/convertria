@@ -40,6 +40,21 @@ class ShopifyEntryNotesControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'posting', @note.reload.status
   end
 
+  test 'filtro por período, páginas e estoque já lançado' do
+    @note.update!(issued_at: Time.zone.parse('2026-10-05 10:00'))
+    get path('_data', periodo: '7d'), headers: bearer
+    body = response.parsed_body
+    assert_equal [[], '7d', 1, 0], [body['notes'], body.dig('period', 'key'), body['pages'], body['total']]
+    assert_equal 'outubro de 2026', body.dig('period', 'options', '2026-10')
+
+    get path('_data', periodo: '2026-10'), headers: bearer
+    assert_equal [true], response.parsed_body['notes'].map { |n| n['stock_markable'] }
+
+    assert_no_enqueued_jobs { post path('_stock_posted', id: @note.id), headers: bearer, as: :json }
+    assert_response :success
+    assert_equal 'completed', @note.reload.status
+  end
+
   test 'sem o módulo ligado não abre' do
     @client.update!(shopify_app_modules: [])
     get path('_data'), headers: bearer

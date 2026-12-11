@@ -53,6 +53,13 @@ module CustomAutomations
       raise Error, 'Esta nota já mudou de situação. Atualize a lista.' if changed.zero?
     end
 
+    # O estoque da nota já foi lançado direto no Tiny: conclui sem lançar de novo.
+    def self.mark_stock_posted(note)
+      changed = TinyEntryNote.where(id: note.id, status: 'imported')
+                             .update_all(status: 'completed', stock_posted_at: Time.current, error_message: nil, updated_at: Time.current)
+      raise Error, 'Só dá para marcar o estoque de nota que já deu entrada e ainda não lançou o estoque.' if changed.zero?
+    end
+
     # Entrada feita à mão (ou que não deve ser feita): a rotina deixa a nota em paz. Clicar de novo devolve para a fila.
     def self.toggle_ignore(note)
       from, to = note.status == 'ignored' ? %w[ignored error] : [TinyEntryNote::IGNORABLE - ['ignored'], 'ignored']
@@ -68,6 +75,7 @@ module CustomAutomations
       { id: note.id, number: note.number, series: note.series, access_key: note.access_key, route: note.route, issued_at: note.issued_at,
         total: note.total, status: note.status, status_label: note.status_label, tone: note.tag_class, running: note.running?,
         needs_check: note.needs_check?, next_step: next_step(note), conflicts: note.conflicts.size, in_note_id: note.in_note_id,
+        stock_markable: note.status == 'imported',
         ignorable: note.status.in?(TinyEntryNote::IGNORABLE), error: note.error_message,
         items: note.items.map do |i|
           i.slice('code', 'name', 'quantity', 'unit_value', 'match', 'tiny_id', 'similar').merge('match_label' => TinyEntryNote::MATCHES[i['match']])

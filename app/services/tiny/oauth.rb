@@ -94,14 +94,23 @@ module Tiny
         "Diagnóstico: #{token_summary(token)}; www-authenticate=#{response.headers['www-authenticate'].to_s.truncate(120).presence || 'vazio'}."
     end
 
-    # Só dados que não dão acesso: emissor, destino, escopo, validade e os nomes (não os valores) dos demais campos.
+    # Só dados que não dão acesso: emissor, destino, escopo, validade, os papéis e o campo public do Tiny (dizem se o
+    # aplicativo saiu sem permissões) e os nomes (não os valores) dos demais campos.
     def token_summary(token)
       claims, = JWT.decode(token, nil, false)
       "emissor=#{claims['iss']}, destino=#{Array(claims['aud']).join('+').presence || 'vazio'}, " \
         "mesmo aplicativo=#{claims['azp'] == @account.app_client_id ? 'sim' : 'não'}, escopo=#{claims['scope']}, " \
-        "validade=#{claims['exp'].to_i - Time.current.to_i}s, campos=#{claims.keys.sort.join(',')}".truncate(900)
+        "validade=#{claims['exp'].to_i - Time.current.to_i}s, roles=#{claim_value(claims['roles'])}, " \
+        "public=#{claim_value(claims['public'])}, campos=#{claims.keys.sort.join(',')}".truncate(1500)
     rescue JWT::DecodeError
       'o acesso não é um JWT'
+    end
+
+    def claim_value(value)
+      return 'ausente' if value.nil?
+      return 'vazio' if value.respond_to?(:empty?) && value.empty?
+
+      (value.is_a?(String) ? value : value.to_json).truncate(400)
     end
   end
 end

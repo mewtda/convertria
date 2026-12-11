@@ -28,6 +28,13 @@ class TinyEntryNotesController < ApplicationController
     back(alert: e.message)
   end
 
+  def stock_posted
+    CustomAutomations::EntryNote.mark_stock_posted(@note)
+    back(notice: "Nota #{@note.number}: concluída (estoque já lançado).")
+  rescue CustomAutomations::EntryNote::Error => e
+    back(alert: e.message)
+  end
+
   private
 
   def require_automation!

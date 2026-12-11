@@ -37,6 +37,21 @@ class TinyEntryNotesControllerTest < ActionDispatch::IntegrationTest
     assert_match 'ainda não deu entrada', flash[:alert]
   end
 
+  test 'estoque já lançado conclui sem fila e o filtro por período esconde as notas de fora' do
+    assert_no_enqueued_jobs { post stock_posted_tiny_entry_note_path(@note) }
+    assert_equal 'completed', @note.reload.status
+    post stock_posted_tiny_entry_note_path(@note)
+    assert_match 'ainda não lançou o estoque', flash[:alert]
+
+    @note.update!(issued_at: Time.zone.parse('2026-10-05 10:00'))
+    get custom_automations_path(tab: 'tiny_entry_notes', periodo: '7d')
+    assert_response :success
+    assert_includes response.body, 'Nenhuma nota em: últimos 7 dias.'
+    get custom_automations_path(tab: 'tiny_entry_notes', periodo: '2026-10')
+    assert_includes response.body, '6531'
+    assert_includes response.body, 'Página 1 de 1 · 1 nota'
+  end
+
   test 'outro cliente não vê a aba' do
     @client.update!(name: 'Outra Loja')
     post run_tiny_entry_note_path(@note, step: 'post_stock')

@@ -175,6 +175,20 @@ class CustomAutomations::EntryNoteTest < ActiveSupport::TestCase
     assert_equal 'ignored', note.reload.status
   end
 
+  test 'estoque lançado à mão conclui a nota sem chamar o Tiny; só depois da entrada' do
+    sync
+    note = @client.tiny_entry_notes.sole
+    assert_raises(CustomAutomations::EntryNote::Error) { CustomAutomations::EntryNote.mark_stock_posted(note) }
+
+    step(note, 'import')
+    assert_equal 'imported', note.status
+    calls = @target.calls.size
+    travel_to(Time.zone.parse('2026-12-11 10:00')) { CustomAutomations::EntryNote.mark_stock_posted(note) }
+    assert_equal ['completed', Time.zone.parse('2026-12-11 10:00')], note.reload.values_at(:status, :stock_posted_at)
+    assert_equal calls, @target.calls.size
+    assert_raises(CustomAutomations::EntryNote::Error) { CustomAutomations::EntryNote.mark_stock_posted(note) }
+  end
+
   test 'entrada já feita não entra de novo; resposta sem clareza é resolvida pela pesquisa' do
     sync
     note = @client.tiny_entry_notes.sole

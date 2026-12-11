@@ -147,6 +147,9 @@
 .tiny-transfer__error { color: #dc2626; }
 .tiny-transfer__resolve { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 
+.tiny-entry-notes__filter { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; max-width: 280px; }
+.tiny-entry-notes__pager { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 12px; }
+
 .tiny-transfer__new {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
