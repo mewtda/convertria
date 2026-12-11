@@ -3,7 +3,8 @@ module CustomAutomations
   # (TinyEntryNote::STEPS):
   #   import     pesquisa cada item pelo código, cadastra só o que não existe mesmo e inclui a nota pelo XML, sem estoque.
   #              A rotina (EntryNoteSync) começa sozinha; produto parecido com outro código para tudo até alguém conferir.
-  #   post_stock lança o estoque da nota no depósito padrão do destino. Só por clique.
+  #   post_stock lança o estoque da nota no depósito padrão do destino. Por clique ou, com a chave "Lançar estoque
+  #              automaticamente" ligada, logo depois da entrada que a própria rotina fez.
   # O Tiny copia a natureza da operação do XML (natOp).
   class EntryNote
     KIND = 'tiny_entry_notes'.freeze
@@ -22,6 +23,16 @@ module CustomAutomations
 
     def self.token(account) = account.api_token.presence || ENV.fetch(TOKEN_ENVS[account.cnpj].to_s, nil).presence
     def self.normalize(text) = I18n.transliterate(text.to_s).downcase.squish
+
+    # Chave da tela: ligada, o estoque entra sozinho logo depois da entrada (nasce desligada).
+    def self.auto_stock?(client) = CustomAutomationSetting.find_by(client:, kind: KIND)&.settings&.fetch('auto_stock', false) == true
+
+    def self.toggle_auto_stock(client)
+      setting = CustomAutomationSetting.for(client, KIND)
+      on = !auto_stock?(client)
+      setting.update!(settings: setting.settings.merge('auto_stock' => on, 'auto_stock_changed_at' => Time.current.iso8601))
+      on
+    end
 
     # ---- ações da tela (CRM e app Shopify)
 
@@ -142,7 +153,19 @@ module CustomAutomations
       id = existing_entry if id.blank?
       raise Unclear, 'O Tiny aceitou o XML, mas não devolveu o id da nota de entrada.' if id.blank?
 
-      @note.update!(status: 'imported', in_note_id: id, error_message: natureza_warning(id))
+      warning = natureza_warning(id)
+      @note.update!(status: 'imported', in_note_id: id, error_message: warning)
+      auto_post_stock unless warning
+    end
+
+    # Só depois de uma entrada que esta rotina fez agora: entrada achada pronta no Tiny (feita à mão) pode já ter o estoque,
+    # e natureza diferente precisa ser trocada antes. O lançamento é um job à parte, com o mesmo claim do botão.
+    def auto_post_stock
+      return unless self.class.auto_stock?(@note.client)
+
+      self.class.start(@note, 'post_stock')
+    rescue Error
+      nil
     end
 
     def existing_entry

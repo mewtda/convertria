@@ -60,4 +60,11 @@ class ShopifyEntryNotesControllerTest < ActionDispatch::IntegrationTest
     get path('_data'), headers: bearer
     assert_response :forbidden
   end
+
+  test 'chave de lançamento automático do estoque pelo app' do
+    post path('_auto_stock'), headers: bearer, as: :json
+    assert_equal true, response.parsed_body['auto_stock']
+    get path('_data'), headers: bearer
+    assert_equal true, response.parsed_body['auto_stock']
+  end
 end

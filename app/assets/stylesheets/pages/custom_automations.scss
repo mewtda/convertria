@@ -149,6 +149,8 @@
 
 .tiny-entry-notes__filter { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; max-width: 280px; }
 .tiny-entry-notes__pager { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 12px; }
+.tiny-entry-notes__auto-stock { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.tiny-entry-notes__auto-stock form { margin: 0; }
 
 .tiny-transfer__new {
   display: grid;

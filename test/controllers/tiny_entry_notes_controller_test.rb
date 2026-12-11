@@ -58,4 +58,14 @@ class TinyEntryNotesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to custom_automations_path
     assert_equal 'imported', @note.reload.status
   end
+
+  test 'chave de lançamento automático do estoque liga e desliga' do
+    get custom_automations_path(tab: 'tiny_entry_notes')
+    assert_includes response.body, 'Lançar estoque automaticamente'
+    post auto_stock_tiny_entry_notes_path
+    assert_equal 'Lançamento automático do estoque ligado.', flash[:notice]
+    assert CustomAutomations::EntryNote.auto_stock?(@client)
+    post auto_stock_tiny_entry_notes_path
+    assert_not CustomAutomations::EntryNote.auto_stock?(@client)
+  end
 end
