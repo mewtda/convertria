@@ -12,7 +12,7 @@ module Shopify
       entry = CustomAutomations::EntryNote
       setting = CustomAutomationSetting.find_by(client: @client, kind: entry::KIND)&.settings || {}
       list = CustomAutomations::EntryNoteList.new(@client, params.permit(:periodo, :pagina))
-      render json: { natureza: entry::NATUREZA, labels: entry::STEP_LABELS, confirms: entry::CONFIRMS,
+      render json: { natureza: entry::NATUREZA, labels: entry::STEP_LABELS, confirms: entry::CONFIRMS, auto_stock: entry.auto_stock?(@client),
                      started_at: setting['started_at'], refreshed_at: setting['refreshed_at'], last_error: setting['last_error'],
                      period: { key: list.period, label: list.period_label, options: list.period_options },
                      page: list.page, pages: list.pages, total: list.total,
@@ -38,6 +38,11 @@ module Shopify
       render json: { message: 'Lista atualizada.' }
     rescue CustomAutomations::EntryNote::Error => e
       render json: { error: e.message }, status: :unprocessable_entity
+    end
+
+    def auto_stock
+      on = CustomAutomations::EntryNote.toggle_auto_stock(@client)
+      render json: { auto_stock: on, message: on ? 'Lançamento automático do estoque ligado.' : 'Lançamento automático do estoque desligado.' }
     end
 
     def stock_posted

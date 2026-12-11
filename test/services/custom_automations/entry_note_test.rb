@@ -238,4 +238,35 @@ class CustomAutomations::EntryNoteTest < ActiveSupport::TestCase
     assert_equal 'error', note.reload.status
     assert_match 'é de outra empresa', note.error_message
   end
+
+  test 'com o lançamento automático ligado o estoque entra logo depois da entrada; entrada já existente ou outra natureza esperam o botão' do
+    assert_not CustomAutomations::EntryNote.auto_stock?(@client), 'nasce desligado'
+    assert CustomAutomations::EntryNote.toggle_auto_stock(@client)
+    assert_equal '2026-12-09T08:00:00-03:00', CustomAutomationSetting.for(@client, 'tiny_entry_notes').settings['started_at'], 'não apaga o resto'
+
+    sync
+    note = @client.tiny_entry_notes.sole
+    assert_enqueued_with(job: CustomAutomations::EntryNoteJob, args: [note.id, 'post_stock']) { step(note, 'import') }
+    assert_equal 'posting', note.status
+    step(note, 'post_stock')
+    assert_equal 'completed', note.status
+    assert_equal [:post, '900'], @target.calls.last
+
+    note.update!(status: 'pending', in_note_id: nil, stock_posted_at: nil)
+    @target.entries[%w[6531 2] + [SOURCE]] = '777'
+    assert_no_enqueued_jobs(only: CustomAutomations::EntryNoteJob) { step(note, 'import') }
+    assert_equal %w[imported 777], note.values_at(:status, :in_note_id)
+
+    @target.entries.clear
+    @target.natureza = 'Venda'
+    note.update!(status: 'pending', in_note_id: nil)
+    assert_no_enqueued_jobs(only: CustomAutomations::EntryNoteJob) { step(note, 'import') }
+    assert_equal 'imported', note.status
+
+    assert_not CustomAutomations::EntryNote.toggle_auto_stock(@client)
+    @target.natureza = 'Transferência de Produto Acabado entre filial'
+    note.update!(status: 'pending', in_note_id: nil)
+    assert_no_enqueued_jobs(only: CustomAutomations::EntryNoteJob) { step(note, 'import') }
+    assert_equal 'imported', note.status
+  end
 end

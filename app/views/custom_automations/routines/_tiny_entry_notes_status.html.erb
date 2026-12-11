@@ -13,8 +13,15 @@
     <% if info['refreshed_at'] %>Última verificação em <%= time.call(info['refreshed_at']) %>.<% end %>
     <% if info['last_error'].present? %><br><span class="tiny-transfer__error"><%= info['last_error'] %></span><% end %>
   </p>
-  <p class="custom-automations-history__empty">A entrada é feita sozinha; o estoque só entra quando você clica em <strong>Lançar estoque</strong>,
-    no <strong>depósito padrão</strong> da filial de destino.<%= " #{skipped} #{skipped == 1 ? 'nota entre as filiais ficou' : 'notas entre as filiais ficaram'} fora da regra (outra natureza ou anteriores ao início)." if skipped.positive? %></p>
+  <% auto_stock = info['auto_stock'] == true %>
+  <div class="tiny-entry-notes__auto-stock">
+    <span>Lançar estoque automaticamente: <span class="crm-tag crm-tag--<%= auto_stock ? 'success' : 'neutral' %>"><%= auto_stock ? 'ligado' : 'desligado' %></span></span>
+    <%= button_to auto_stock ? 'Desligar' : 'Ligar', auto_stock_tiny_entry_notes_path, class: "crm-btn crm-btn--#{auto_stock ? 'secondary' : 'primary'}",
+                  onclick: auto_stock ? nil : "return confirm('Ligar o lançamento automático? Toda nota que a rotina der entrada daqui para frente terá o estoque lançado logo em seguida, no depósito padrão do destino.')" %>
+  </div>
+  <p class="custom-automations-history__empty">A entrada é feita sozinha; <% if auto_stock %>o estoque entra logo em seguida, no <strong>depósito padrão</strong> da filial de destino
+    (menos quando a entrada já existia no Tiny ou veio com outra natureza: aí fica o botão <strong>Lançar estoque</strong>).<% else %>o estoque só entra quando você clica em <strong>Lançar estoque</strong>,
+    no <strong>depósito padrão</strong> da filial de destino.<% end %><%= " #{skipped} #{skipped == 1 ? 'nota entre as filiais ficou' : 'notas entre as filiais ficaram'} fora da regra (outra natureza ou anteriores ao início)." if skipped.positive? %></p>
   <%= form_with url: custom_automations_path, method: :get, class: 'tiny-entry-notes__filter' do %>
     <%= hidden_field_tag :tab, kind, id: nil %>
     <%= select_tag :periodo, options_for_select(list.period_options.invert, list.period), id: nil, class: 'crm-input',

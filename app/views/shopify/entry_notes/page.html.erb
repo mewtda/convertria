@@ -4,7 +4,9 @@
     <s-stack gap="small-200">
       <s-paragraph>As notas de saída da 01 e da 03 são acompanhadas a cada 10 minutos. Transferência autorizada de uma para a outra, com a natureza
         <s-text type="strong"><%= CustomAutomations::EntryNote::NATUREZA %></s-text>, entra sozinha na filial de destino: cada produto é pesquisado pelo
-        código e só é cadastrado se não existir. O estoque só entra quando você clica em <s-text type="strong">Lançar estoque</s-text>.</s-paragraph>
+        código e só é cadastrado se não existir. O estoque entra quando você clica em <s-text type="strong">Lançar estoque</s-text> ou, com o
+        lançamento automático ligado, logo depois da entrada.</s-paragraph>
+      <div id="auto-stock"></div>
       <s-text color="subdued" id="info"></s-text>
     </s-stack>
   </s-section>
@@ -40,6 +42,7 @@
         data.refreshed_at ? `Última verificação em ${CV.dateTime(data.refreshed_at)}.` : '',
         data.last_error || '',
       ].filter(Boolean).join(' ');
+      renderAutoStock();
       render();
       if (data.notes.some((n) => n.running)) timer = setTimeout(load, 5000);
     }
@@ -105,6 +108,36 @@
         <s-text color="subdued">Página ${data.page} de ${data.pages} · ${data.total} ${data.total === 1 ? 'nota' : 'notas'}</s-text>
         <s-button data-page="${data.page + 1}" ${data.page >= data.pages ? 'disabled' : ''}>Próxima</s-button>
       </s-stack>` : `<s-text color="subdued">${data.total} ${data.total === 1 ? 'nota' : 'notas'}</s-text>`);
+
+    const AUTO_STOCK_CONFIRM = 'Ligar o lançamento automático? Toda nota que a rotina der entrada daqui para frente terá o estoque lançado logo em seguida, no depósito padrão do destino.';
+
+    function renderAutoStock() {
+      const on = data.auto_stock;
+      $('auto-stock').innerHTML = `
+        <s-stack direction="inline" gap="small-200" alignItems="center">
+          <s-text>Lançar estoque automaticamente:</s-text>
+          <s-badge tone="${on ? 'success' : 'neutral'}">${on ? 'ligado' : 'desligado'}</s-badge>
+          <s-button id="auto-stock-btn" variant="${on ? 'secondary' : 'primary'}">${on ? 'Desligar' : 'Ligar'}</s-button>
+        </s-stack>
+        ${on ? '<s-text color="subdued">Entrada que já existia no Tiny ou com outra natureza continua esperando o botão Lançar estoque.</s-text>' : ''}`;
+      $('auto-stock-btn').addEventListener('click', async (event) => {
+        const btn = event.currentTarget;
+        if (!on && armed !== btn) {
+          armed = btn;
+          toast(`${AUTO_STOCK_CONFIRM} Clique de novo para confirmar.`);
+          return;
+        }
+        armed = null;
+        btn.loading = true;
+        try {
+          const { message } = await CV.api(`${base}/estoque-automatico`, { method: 'POST', body: '{}' });
+          toast(message);
+        } catch (e) {
+          toast(e.message, true);
+        }
+        await load();
+      });
+    }
 
     function render() {
       if (!data.notes.length) {

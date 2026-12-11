@@ -5,7 +5,7 @@ class TinyEntryNotesController < ApplicationController
 
   before_action :set_client
   before_action :require_automation!
-  before_action :set_note
+  before_action :set_note, except: :auto_stock
 
   def run
     CustomAutomations::EntryNote.start(@note, params[:step].to_s, create_conflicts: params[:create_conflicts] == '1')
@@ -26,6 +26,11 @@ class TinyEntryNotesController < ApplicationController
     back(notice: 'Lista atualizada.')
   rescue CustomAutomations::EntryNote::Error => e
     back(alert: e.message)
+  end
+
+  def auto_stock
+    on = CustomAutomations::EntryNote.toggle_auto_stock(@client)
+    back(notice: on ? 'Lançamento automático do estoque ligado.' : 'Lançamento automático do estoque desligado.')
   end
 
   def stock_posted
