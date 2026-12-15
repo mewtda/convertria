@@ -26,6 +26,9 @@
     .mwsz-title { margin: 0; font-size: 17px; font-weight: 600; }
     .mwsz-close { width: 32px; height: 32px; border: 1.5px solid #111; border-radius: 50%; background: #fff; font-size: 16px; line-height: 1; cursor: pointer; color: #111; }
     .mwsz-intro { margin: 0 0 14px; font-size: 14px; color: #333; }
+    .mwsz-product { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; }
+    .mwsz-product__img { flex: 0 0 auto; width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: #f4f4f4; }
+    .mwsz-product__name { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.35; color: #111; }
     .mwsz-card { border-radius: 14px; background: #f4f4f4; padding: 14px; margin-bottom: 16px; }
     .mwsz-card__head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 500; color: #111; cursor: pointer; text-align: left; }
     .mwsz-card__icon { width: 22px; height: 22px; border: 1.5px solid #111; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
@@ -138,8 +141,19 @@
       <input type="range" name="${name}" min="1" max="5" step="1" value="${value || 3}">
       <div class="mwsz-range__labels"><span>${left}</span><span>${middle}</span><span>${right}</span></div></div>`;
 
+  // Foto (da variante escolhida, se tiver) e nome do produto no topo do modal.
+  const productImage = (product) => {
+    const current = productScope(product).querySelector?.('form[action*="/cart/add"] [name="id"]')?.value;
+    const variant = product.variants.find((v) => String(v.id) === String(current));
+    let src = variant?.featured_image?.src || product.featured_image || product.images?.[0] || "";
+    if (typeof src === "object") src = src?.src || "";
+    if (src.startsWith("//")) src = `https:${src}`;
+    return src ? src.replace(/(\.(?:jpe?g|png|webp|gif))(\?|$)/i, "_160x160$1$2") : "";
+  };
+
   const openModal = (config, product, option, sizes) => {
     const chart = config.chart;
+    const image = productImage(product);
     const profile = loadProfile() || {};
     const hasWaist = chart.measures.some((m) => m.key === "cintura");
     const hasHip = chart.measures.some((m) => m.key === "quadril");
@@ -150,6 +164,10 @@
     overlay.innerHTML = `
       <div class="mwsz-modal" role="dialog" aria-modal="true" aria-label="Tabela de medidas">
         <div class="mwsz-head"><h2 class="mwsz-title">Tabela de medidas</h2><button type="button" class="mwsz-close" aria-label="Fechar">✕</button></div>
+        <div class="mwsz-product">
+          ${image ? `<img class="mwsz-product__img" src="${escapeHtml(image)}" alt="">` : `<span class="mwsz-product__img"></span>`}
+          <p class="mwsz-product__name">${escapeHtml(product.title)}</p>
+        </div>
         <p class="mwsz-intro">Compare suas medidas com esta tabela. Medidas do corpo em cm.</p>
         <div class="mwsz-card">
           <button type="button" class="mwsz-card__head" data-toggle><span>${escapeHtml(config.link_text)}</span><span class="mwsz-card__icon" data-icon>+</span></button>
