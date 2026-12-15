@@ -68,7 +68,10 @@ class Client < ApplicationRecord
   LOGO_MAX_SIZE = 2.megabytes
 
   encrypts :meta_access_token, :google_ads_refresh_token, :shopify_api_secret, :shopify_storefront_token,
-           :whatsapp_cloud_access_token, :nuvemshop_access_token
+           :whatsapp_cloud_access_token, :nuvemshop_access_token, :shopify_refresh_token
+
+  # Token colado à mão no admin (app customizado da loja) não tem refresh: apaga o par do token que expira.
+  before_save :clear_shopify_refresh_token, if: -> { will_save_change_to_shopify_access_token? && !will_save_change_to_shopify_refresh_token? }
 
   before_validation :generate_slug, if: -> { slug.blank? && name.present? }
   # Domínio de links da recuperação de carrinho (ex.: link.fernandafarah.com.br): um CNAME da loja para o
@@ -118,7 +121,20 @@ class Client < ApplicationRecord
   end
 
   def shopify_configured?
-    shopify_shop_url.present? && shopify_access_token.present?
+    shopify_shop_url.present? && read_attribute(:shopify_access_token).present?
+  end
+
+  # Token da Admin API. Se for um token que expira (apps novos), renova antes de vencer
+  # (Shopify::AccessToken). Falhando a renovação, devolve o atual: a chamada à Shopify é que vai reclamar.
+  def shopify_access_token
+    token = super
+    return token if shopify_refresh_token.blank? || Shopify::AccessToken.fresh?(self)
+
+    Shopify::AccessToken.refresh!(self)
+    super
+  rescue Shopify::AccessToken::Error, HTTParty::Error, SocketError, SystemCallError, Timeout::Error => e
+    Rails.logger.error("[Shopify::AccessToken] Falha ao renovar o token do cliente #{id}: #{e.message}")
+    token
   end
 
   # Plataforma da loja, para o ícone ao lado do nome (seletor de cliente, breadcrumb, lista).
@@ -231,6 +247,12 @@ class Client < ApplicationRecord
 
   def logo_must_be_small
     errors.add(:logo, 'deve ter no máximo 2 MB') if logo.byte_size > LOGO_MAX_SIZE
+  end
+
+  def clear_shopify_refresh_token
+    self.shopify_refresh_token = nil
+    self.shopify_token_expires_at = nil
+    self.shopify_refresh_token_expires_at = nil
   end
 
   def generate_slug

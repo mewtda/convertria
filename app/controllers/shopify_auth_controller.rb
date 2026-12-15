@@ -32,26 +32,15 @@ class ShopifyAuthController < ApplicationController
     shop = params[:shop]
     code = params[:code]
 
-    response = HTTParty.post(
-      "https://#{shop}/admin/oauth/access_token",
-      body: {
-        client_id: client.shopify_api_key,
-        client_secret: client.shopify_api_secret,
-        code:
-      }
-    )
-
-    token = response.parsed_response['access_token']
-
-    unless token.present?
-      return render plain: 'Não foi possível conectar ao Shopify.', status: :unprocessable_entity
-    end
-
-    client.update!(shopify_shop_url: shop, shopify_access_token: token)
+    # Token que expira (exigido pelos apps criados a partir de 01/12/2026), renovado pelo Client.
+    Shopify::AccessToken.from_code!(client, shop:, code:)
 
     redirect_to store_integration_path('shopify', client_id: client.id), notice: 'Shopify conectado com sucesso.'
   rescue ActiveSupport::MessageVerifier::InvalidSignature, ActiveRecord::RecordNotFound
     render plain: 'Estado inválido na conexão com o Shopify.', status: :unprocessable_entity
+  rescue Shopify::AccessToken::Error => e
+    Rails.logger.error("[ShopifyAuth] #{e.message}")
+    render plain: 'Não foi possível conectar ao Shopify.', status: :unprocessable_entity
   end
 
   private
