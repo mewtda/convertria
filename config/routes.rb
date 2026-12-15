@@ -23,6 +23,7 @@ Rails.application.routes.draw do
 
   namespace :integrations do
     match 'shopify/events', to: 'shopify_events#create', via: [:post, :options]
+    post 'emails', to: 'emails#create'
   end
 
   # Botão da mensagem de recuperação de carrinho (API Oficial): leva ao checkout com o cupom aplicado.
