@@ -63,6 +63,15 @@ Rails.application.routes.draw do
       post ':id/estoque-lancado', action: :stock_posted, as: :stock_posted
       post 'estoque-automatico', action: :auto_stock, as: :auto_stock
     end
+    scope 'venda-entre-filiais', controller: 'shopify/branch_orders', as: :branch_orders do
+      get  '/',               action: :page
+      get  'dados',           action: :data,    as: :data
+      post 'ligar-desligar',  action: :toggle,  as: :toggle
+      post 'verificar',       action: :refresh, as: :refresh
+      post ':id/gerar',       action: :run,     as: :run
+      post ':id/conferencia', action: :resolve, as: :resolve
+      post ':id/ignorar',     action: :ignore,  as: :ignore
+    end
     scope 'de-volta-ao-estoque', controller: 'shopify/back_in_stock', as: :back_in_stock do
       get  '/',               action: :page, tab: 'painel'
       get  'produtos',        action: :page, tab: 'produtos',  as: :products
@@ -179,6 +188,14 @@ Rails.application.routes.draw do
         post :resolve
         post :ignore
         post :stock_posted, path: 'estoque-lancado'
+      end
+    end
+
+    resources :tiny_branch_orders, path: 'custom-automations/venda-entre-filiais', only: [] do
+      member do
+        post :run, path: 'gerar'
+        post :resolve
+        post :ignore
       end
     end
 

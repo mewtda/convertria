@@ -38,6 +38,15 @@
           </s-stack>
         </s-box>
         <% end %>
+        <% if @client.shopify_app_module?('pedidos_filial') %>
+        <s-box padding="base" border="base" borderRadius="base">
+          <s-stack gap="base">
+            <s-heading>Venda entre filiais</s-heading>
+            <s-paragraph color="subdued">Pedido de venda de uma filial para a outra, quando enviado, vira ordem de compra na filial que comprou.</s-paragraph>
+            <s-button href="<%= shopify_app_branch_orders_path(client_slug: @client.slug) %>" variant="primary">Abrir Venda entre filiais</s-button>
+          </s-stack>
+        </s-box>
+        <% end %>
       </s-grid>
     <% else %>
       <s-paragraph>Nenhum módulo está ativo no app da sua loja ainda. Fale com a equipe Convertria para ativar.</s-paragraph>

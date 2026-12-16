@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_14_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_16_120100) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -1207,6 +1207,29 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_14_120000) do
     t.index ["client_id"], name: "index_tiny_accounts_on_client_id"
   end
 
+  create_table "tiny_branch_orders", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.bigint "source_account_id", null: false
+    t.bigint "tiny_account_id", null: false
+    t.string "sales_order_id", null: false
+    t.string "sales_order_number"
+    t.date "order_date"
+    t.string "sales_status"
+    t.decimal "total", precision: 12, scale: 2
+    t.jsonb "items", default: [], null: false
+    t.string "status", default: "waiting", null: false
+    t.datetime "step_started_at"
+    t.string "purchase_order_id"
+    t.string "purchase_order_number"
+    t.text "error_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id"], name: "index_tiny_branch_orders_on_client_id"
+    t.index ["source_account_id", "sales_order_id"], name: "idx_on_source_account_id_sales_order_id_ebe35fb297", unique: true
+    t.index ["source_account_id"], name: "index_tiny_branch_orders_on_source_account_id"
+    t.index ["tiny_account_id"], name: "index_tiny_branch_orders_on_tiny_account_id"
+  end
+
   create_table "tiny_entry_notes", force: :cascade do |t|
     t.bigint "client_id", null: false
     t.bigint "source_account_id", null: false
@@ -1423,7 +1446,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_14_120000) do
   add_foreign_key "custom_automation_settings", "clients"
   add_foreign_key "customer_profiles", "clients"
   add_foreign_key "customer_profiles", "customers"
-  add_foreign_key "customers", "clients", validate: false
+  add_foreign_key "customers", "clients"
   add_foreign_key "email_events", "back_in_stock_alerts", on_delete: :cascade
   add_foreign_key "email_events", "campaign_recipients", on_delete: :cascade
   add_foreign_key "email_events", "campaigns", on_delete: :cascade
@@ -1477,6 +1500,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_14_120000) do
   add_foreign_key "size_chart_settings", "clients"
   add_foreign_key "size_charts", "clients"
   add_foreign_key "tiny_accounts", "clients"
+  add_foreign_key "tiny_branch_orders", "clients"
+  add_foreign_key "tiny_branch_orders", "tiny_accounts"
+  add_foreign_key "tiny_branch_orders", "tiny_accounts", column: "source_account_id"
   add_foreign_key "tiny_entry_notes", "clients"
   add_foreign_key "tiny_entry_notes", "tiny_accounts"
   add_foreign_key "tiny_entry_notes", "tiny_accounts", column: "source_account_id"

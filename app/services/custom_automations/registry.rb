@@ -85,6 +85,22 @@ module CustomAutomations
         service: 'CustomAutomations::EntryNoteSync',
         status_partial: 'custom_automations/routines/tiny_entry_notes_status',
         client_keys: %w[fernandafarah]
+      },
+      # Temporário: a chave na tela desliga. Também fica no app Shopify (módulo pedidos_filial).
+      'tiny_branch_orders' => {
+        title: 'Venda entre filiais → pedido de compra',
+        tab_label: 'Venda → Compra',
+        description: 'Acompanha os pedidos de venda que uma empresa faz para a outra (o cliente do pedido é a outra filial). ' \
+                     'Quando o pedido fica "Enviado", gera na empresa compradora uma ordem de compra com os mesmos itens, ' \
+                     'quantidades e valores, com a empresa que vendeu como fornecedor.',
+        icon: 'fa-solid fa-cart-arrow-down',
+        frequency: 'A cada 10 minutos',
+        run_label: 'Verificar agora',
+        toggleable: true,
+        enabled_by_default: true,
+        service: 'CustomAutomations::BranchOrder::Sync',
+        status_partial: 'custom_automations/routines/tiny_branch_orders_status',
+        client_keys: %w[fernandafarah]
       }
     }.freeze
 

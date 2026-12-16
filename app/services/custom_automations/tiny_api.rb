@@ -62,6 +62,22 @@ module CustomAutomations
       registro['id'].to_s
     end
 
+    # Uma página (100) dos pedidos de venda feitos a partir de `since` para o cliente deste CNPJ. Retorna [pedidos, numero_paginas].
+    def sales_orders_page(cpf_cnpj, since, page)
+      result = call('pedidos.pesquisa.php', allow_empty: true, cpf_cnpj:, dataInicial: since.strftime('%d/%m/%Y'), pagina: page)
+      [Array(result['pedidos']).map { |p| p['pedido'] }, result['numero_paginas'].to_i]
+    end
+
+    def sales_order(id)
+      call('pedido.obter.php', id:)['pedido']
+    end
+
+    # Contato (cliente/fornecedor) com este CPF/CNPJ. Devolve o id ou nil.
+    def find_contact_id(cpf_cnpj)
+      result = call('contatos.pesquisa.php', allow_empty: true, pesquisa: '', cpf_cnpj:)
+      Array(result['contatos']).map { |c| c['contato'] }.find { |c| c['cpf_cnpj'].to_s.gsub(/\D/, '') == cpf_cnpj }&.dig('id')&.to_s
+    end
+
     def invoice(id)
       call('nota.fiscal.obter.php', id:)['nota_fiscal']
     end

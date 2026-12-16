@@ -49,6 +49,9 @@
         <% if @client.shopify_app_module?('notas_entrada') %>
           <s-link href="<%= shopify_app_entry_notes_path(client_slug: @client.slug) %>">Notas de Entrada</s-link>
         <% end %>
+        <% if @client.shopify_app_module?('pedidos_filial') %>
+          <s-link href="<%= shopify_app_branch_orders_path(client_slug: @client.slug) %>">Venda entre filiais</s-link>
+        <% end %>
       </s-app-nav>
     <% end %>
     <%= yield %>

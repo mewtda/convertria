@@ -1,0 +1,156 @@
+<% content_for :title, 'Venda entre filiais' %>
+<s-page heading="Venda entre filiais">
+  <s-section>
+    <s-stack gap="small-200">
+      <s-paragraph>Pedidos de venda em que o cliente é outra empresa da conta são acompanhados a cada 10 minutos. Quando o pedido fica
+        <s-text type="strong">Enviado</s-text>, a empresa que comprou recebe uma ordem de compra com os mesmos itens, quantidades e valores,
+        com a empresa que vendeu como fornecedor. Se faltar produto ou fornecedor no Tiny de quem comprou, o pedido mostra o que falta.</s-paragraph>
+      <div id="toggle"></div>
+      <s-text color="subdued" id="info"></s-text>
+    </s-stack>
+  </s-section>
+
+  <s-section heading="Pedidos">
+    <div id="orders"><s-spinner accessibilityLabel="Carregando"></s-spinner></div>
+  </s-section>
+  <%= render 'shopify/app/footer' %>
+</s-page>
+
+<script>
+  (() => {
+    const base = '<%= shopify_app_branch_orders_path(client_slug: @client.slug) %>';
+    const $ = (id) => document.getElementById(id);
+    let data = null;
+    let armed = null; // botão que já recebeu o primeiro clique (o segundo confirma)
+    let timer = null;
+    const state = { pagina: 1 };
+
+    const toast = (message, isError = false) => shopify.toast.show(message, { isError });
+    const tone = (t) => (['warning', 'success', 'info'].includes(t) ? t : 'neutral');
+    const date = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+
+    async function load() {
+      clearTimeout(timer);
+      try {
+        data = await CV.api(`${base}/dados?${CV.query(state)}`);
+      } catch (e) {
+        $('orders').innerHTML = `<s-banner tone="critical">${CV.esc(e.message)}</s-banner>`;
+        return;
+      }
+      $('info').textContent = [
+        `Pedidos feitos a partir de ${date(data.since)}.`,
+        data.refreshed_at ? `Última verificação em ${CV.dateTime(data.refreshed_at)}.` : 'A rotina ainda não rodou.',
+        data.last_error || '',
+      ].filter(Boolean).join(' ');
+      renderToggle();
+      render();
+      if (data.orders.some((o) => o.running)) timer = setTimeout(load, 5000);
+    }
+
+    function renderToggle() {
+      const on = data.enabled;
+      $('toggle').innerHTML = `
+        <s-stack direction="inline" gap="small-200" alignItems="center">
+          <s-text>Rotina:</s-text>
+          <s-badge tone="${on ? 'success' : 'neutral'}">${on ? 'ligada' : 'desligada'}</s-badge>
+          <s-button data-action="toggle" variant="secondary" ${on ? 'data-confirm="Desligar a rotina? Pedidos enviados deixam de gerar ordem de compra até ligar de novo."' : ''}>${on ? 'Desligar' : 'Ligar'}</s-button>
+          <s-button data-action="refresh" variant="secondary">Verificar agora</s-button>
+        </s-stack>`;
+    }
+
+    const button = (label, action, o, opts = {}) =>
+      `<s-button data-action="${action}" data-id="${o.id}" ${opts.extra || ''}
+        ${opts.confirm ? `data-confirm="${CV.esc(opts.confirm)}"` : ''} variant="${opts.variant || 'secondary'}">${CV.esc(label)}</s-button>`;
+
+    function actions(o) {
+      const out = [];
+      if (o.creatable) {
+        out.push(button(o.status === 'error' ? 'Tentar de novo' : 'Gerar compra', 'run', o,
+          { variant: 'primary', confirm: 'Gerar a ordem de compra com os itens deste pedido?' }));
+      }
+      if (o.needs_check) {
+        out.push(`<s-text-field label="Id da ordem no Tiny" labelAccessibilityVisibility="exclusive" placeholder="Id da ordem no Tiny" id="po-id-${o.id}"></s-text-field>`);
+        out.push(button('Já foi gerada', 'resolve', o, { extra: 'data-done="1"' }));
+        out.push(button('Não foi gerada', 'resolve', o, { extra: 'data-done="0"', confirm: 'Você conferiu no Tiny que a ordem de compra NÃO foi criada? Ela será gerada agora.' }));
+      }
+      if (o.ignorable) {
+        out.push(o.status === 'ignored' ? button('Voltar para a lista', 'ignore', o)
+          : button('Ignorar', 'ignore', o, { confirm: 'Ignorar este pedido? Nenhuma ordem de compra será gerada para ele.' }));
+      }
+      return `<s-stack direction="inline" gap="small-200" alignItems="center">${out.join('')}</s-stack>`;
+    }
+
+    const items = (o) => `
+      <s-table>
+        <s-table-header-row><s-table-header listSlot="primary">Descrição</s-table-header><s-table-header>Código</s-table-header>
+          <s-table-header format="numeric">Qtde</s-table-header><s-table-header format="currency">Valor un.</s-table-header><s-table-header>Id na compradora</s-table-header></s-table-header-row>
+        <s-table-body>${o.items.map((i) => `<s-table-row>
+          <s-table-cell>${CV.esc(i.name)}</s-table-cell><s-table-cell>${CV.esc(i.code)}</s-table-cell><s-table-cell>${CV.esc(i.quantity)}</s-table-cell>
+          <s-table-cell>${CV.money(i.unit_value)}</s-table-cell><s-table-cell>${CV.esc(i.tiny_id || '—')}</s-table-cell>
+        </s-table-row>`).join('')}</s-table-body>
+      </s-table>`;
+
+    const pager = () => (data.pages > 1 ? `
+      <s-stack direction="inline" gap="small-200" alignItems="center" justifyContent="center">
+        <s-button data-page="${data.page - 1}" ${data.page <= 1 ? 'disabled' : ''}>Anterior</s-button>
+        <s-text color="subdued">Página ${data.page} de ${data.pages} · ${data.total} pedidos</s-text>
+        <s-button data-page="${data.page + 1}" ${data.page >= data.pages ? 'disabled' : ''}>Próxima</s-button>
+      </s-stack>` : `<s-text color="subdued">${data.total} ${data.total === 1 ? 'pedido' : 'pedidos'}</s-text>`);
+
+    function render() {
+      if (!data.orders.length) {
+        $('orders').innerHTML = '<s-paragraph color="subdued">Nenhum pedido entre as filiais encontrado ainda.</s-paragraph>';
+        return;
+      }
+      $('orders').innerHTML = `<s-stack gap="base">${data.orders.map((o) => `
+        <s-box padding="base" border="base" borderRadius="base">
+          <s-stack gap="small-200">
+            <s-stack direction="inline" gap="small-200" alignItems="center" justifyContent="space-between">
+              <s-stack direction="inline" gap="small-200" alignItems="center">
+                <s-heading>Pedido ${CV.esc(o.number)}</s-heading>
+                <s-badge tone="${tone(o.tone)}">${CV.esc(o.status_label)}</s-badge>
+              </s-stack>
+              ${actions(o)}
+            </s-stack>
+            <s-text color="subdued">${CV.esc(o.route)} · ${date(o.order_date)} · venda ${CV.esc(o.sales_status || '')} · ${CV.money(o.total)} · ${o.items.length} ${o.items.length === 1 ? 'item' : 'itens'}${o.purchase_order_id ? ` · ordem de compra ${CV.esc(o.purchase_order_number || `id ${o.purchase_order_id}`)}` : ''}</s-text>
+            ${o.error ? `<s-banner tone="warning">${CV.esc(o.error)}</s-banner>` : ''}
+            <details ${o.status === 'error' ? 'open' : ''}><summary>Itens</summary>${items(o)}</details>
+          </s-stack>
+        </s-box>`).join('')}${pager()}</s-stack>`;
+      $('orders').querySelectorAll('s-button[data-page]').forEach((b) => b.addEventListener('click', () => {
+        state.pagina = Number(b.dataset.page);
+        load();
+      }));
+    }
+
+    // Ações que mudam o Tiny pedem um segundo clique para confirmar.
+    document.addEventListener('click', async (event) => {
+      const btn = event.target.closest('s-button[data-action]');
+      if (!btn) return;
+      if (btn.dataset.confirm && armed !== btn) {
+        armed = btn;
+        toast(`${btn.dataset.confirm} Clique de novo para confirmar.`);
+        return;
+      }
+      armed = null;
+      const { action, id } = btn.dataset;
+      const requests = {
+        toggle: () => [`${base}/ligar-desligar`, { method: 'POST', body: '{}' }],
+        refresh: () => [`${base}/verificar`, { method: 'POST', body: '{}' }],
+        run: () => [`${base}/${id}/gerar`, { method: 'POST', body: '{}' }],
+        resolve: () => [`${base}/${id}/conferencia`, { method: 'POST', body: JSON.stringify({ done: btn.dataset.done === '1', purchase_order_id: $(`po-id-${id}`)?.value || '' }) }],
+        ignore: () => [`${base}/${id}/ignorar`, { method: 'POST', body: '{}' }],
+      };
+      btn.loading = true;
+      try {
+        const { message } = await CV.api(...requests[action]());
+        toast(message);
+      } catch (e) {
+        toast(e.message, true);
+      }
+      await load();
+    });
+
+    load();
+  })();
+</script>
