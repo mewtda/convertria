@@ -32,6 +32,8 @@ Rails.application.routes.draw do
   get 'novidades/:slug', to: 'order_confirmation_links#show', as: :order_confirmation_link, constraints: { slug: /[a-z0-9]+/ }
 
   post 'webhooks/ses', to: 'webhooks/ses#create'
+  # Situação de pedido mudou no Tiny de uma empresa (Venda entre filiais → compra). O token é o id assinado da conta.
+  post 'webhooks/tiny/:token', to: 'webhooks/tiny#create', as: :tiny_webhook
   # App próprio da loja aberto dentro do admin da Shopify (Pré-venda) e os webhooks de pedido dele.
   post 'webhooks/shopify', to: 'webhooks/shopify#create', as: :shopify_webhooks
   # Cada cliente tem o seu app: /shopify/apps/<slug> é o App URL dele, com os módulos que ele tem ligados.

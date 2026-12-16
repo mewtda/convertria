@@ -11,6 +11,13 @@
     <% if info['refreshed_at'] %>Última verificação em <%= time.call(info['refreshed_at']) %>.<% end %>
     <% if info['last_error'].present? %><br><span class="tiny-transfer__error"><%= info['last_error'] %></span><% end %>
   </p>
+  <details class="custom-automations-history__empty">
+    <summary>Webhook do Tiny (gera a compra na hora em que o pedido fica Enviado)</summary>
+    No Tiny de cada empresa, cadastre um webhook de <strong>atualização de situação de pedido</strong> com o endereço dela. Sem o webhook, a compra sai na rodada de 10 minutos.
+    <% @client.tiny_accounts.order(:name).each do |account| %>
+      <br><strong><%= account.name %>:</strong> <code><%= tiny_webhook_url(token: branch.webhook_token(account)) %></code>
+    <% end %>
+  </details>
   <% if orders.empty? %>
     <p class="custom-automations-history__empty">Nenhum pedido entre as filiais encontrado ainda.</p>
   <% else %>

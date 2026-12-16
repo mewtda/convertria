@@ -7,6 +7,10 @@
         com a empresa que vendeu como fornecedor. Se faltar produto ou fornecedor no Tiny de quem comprou, o pedido mostra o que falta.</s-paragraph>
       <div id="toggle"></div>
       <s-text color="subdued" id="info"></s-text>
+      <details><summary>Webhook do Tiny (gera a compra na hora em que o pedido fica Enviado)</summary>
+        <s-paragraph>No Tiny de cada empresa, cadastre um webhook de atualização de situação de pedido com o endereço dela. Sem o webhook, a compra sai na rodada de 10 minutos.</s-paragraph>
+        <div id="webhooks"></div>
+      </details>
     </s-stack>
   </s-section>
 
@@ -42,6 +46,7 @@
         data.refreshed_at ? `Última verificação em ${CV.dateTime(data.refreshed_at)}.` : 'A rotina ainda não rodou.',
         data.last_error || '',
       ].filter(Boolean).join(' ');
+      $('webhooks').innerHTML = data.webhooks.map((w) => `<s-paragraph><s-text type="strong">${CV.esc(w.name)}:</s-text> <code>${CV.esc(w.url)}</code></s-paragraph>`).join('');
       renderToggle();
       render();
       if (data.orders.some((o) => o.running)) timer = setTimeout(load, 5000);

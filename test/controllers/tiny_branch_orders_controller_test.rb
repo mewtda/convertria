@@ -50,4 +50,18 @@ class TinyBranchOrdersControllerTest < ActionDispatch::IntegrationTest
     post app_path('_toggle'), headers: bearer, as: :json
     assert_equal false, response.parsed_body['enabled']
   end
+
+  test 'webhook do Tiny: endereço assinado por empresa, lê o id do pedido em qualquer formato' do
+    account = @order.source_account
+    url = tiny_webhook_path(token: CustomAutomations::BranchOrder.webhook_token(account))
+    [{ pedidos: [{ id: 376_673_884 }] }, { dados: { id: '376673884', codigoSituacao: 'enviado' } }].each do |body|
+      assert_enqueued_with(job: CustomAutomations::BranchOrderWebhookJob, args: [account.id, ['376673884']]) { post url, params: body, as: :json }
+      assert_response :ok
+    end
+    post url, params: { dados: { id: '376673884' }.to_json }
+    assert_response :ok
+
+    post tiny_webhook_path(token: 'falso'), params: { id: 1 }, as: :json
+    assert_response :not_found
+  end
 end
