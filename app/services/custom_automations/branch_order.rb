@@ -15,6 +15,8 @@ module CustomAutomations
     class Error < StandardError; end
 
     def self.token(account) = EntryNote.token(account)
+    # Endereço do webhook "situação de pedido" de cada empresa, para cadastrar no Tiny dela.
+    def self.webhook_token(account) = account.signed_id(purpose: :tiny_webhook)
     def self.shipped?(situacao) = I18n.transliterate(situacao.to_s).downcase.strip.in?(SHIPPED)
 
     # Rotina (Registry): atualiza a lista e põe na fila os pedidos enviados.
@@ -47,6 +49,29 @@ module CustomAutomations
         record('refreshed_at' => Time.current.iso8601, 'last_error' => errors.join(' ').presence)
       end
 
+      # Aviso do Tiny (webhook) de que pedidos de `seller` mudaram: relê cada um no Tiny e, se já foi enviado para outra
+      # empresa do cliente, gera a compra na hora. Sem id no aviso, faz a rodada inteira.
+      def sync_orders(seller, ids)
+        @setting = CustomAutomationSetting.for(@client, KIND)
+        return unless @force || @setting.enabled?(default: true)
+        return call if ids.empty?
+
+        api = @apis[seller.cnpj] || (token = BranchOrder.token(seller)) && TinyApi.new(token)
+        return unless api
+
+        ids.each do |id|
+          detail = api.sales_order(id)
+          cnpj = detail['cliente'].to_h['cpf_cnpj'].to_s.gsub(/\D/, '')
+          buyer = @client.tiny_accounts.where.not(id: seller.id).find_by(cnpj:)
+          next unless buyer
+
+          order = consider(api, detail, seller, buyer)
+          BranchOrder.start(order) if order&.status == 'pending'
+        rescue TinyApi::Error, Error
+          nil
+        end
+      end
+
       private
 
       def sync_pair(api, seller, buyer)
@@ -75,6 +100,7 @@ module CustomAutomations
         end
         order.status = 'pending' if order.status == 'waiting' && BranchOrder.shipped?(row['situacao'])
         order.save!
+        order
       rescue ActiveRecord::RecordNotUnique, Date::Error
         nil
       end

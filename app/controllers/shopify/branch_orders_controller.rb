@@ -19,6 +19,7 @@ module Shopify
       orders = scope.includes(:source_account, :tiny_account).recent.offset((page - 1) * PER_PAGE).limit(PER_PAGE)
       render json: { enabled: setting.nil? || setting.enabled?(default: true), refreshed_at: setting&.settings&.dig('refreshed_at'),
                      last_error: setting&.settings&.dig('last_error'), since: CustomAutomations::BranchOrder::START_DATE,
+                     webhooks: @client.tiny_accounts.order(:name).map { |a| { name: a.name, url: tiny_webhook_url(token: CustomAutomations::BranchOrder.webhook_token(a)) } },
                      page:, pages:, total: scope.count, orders: orders.map { |o| CustomAutomations::BranchOrder.as_json(o) } }
     end
 

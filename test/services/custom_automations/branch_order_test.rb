@@ -121,4 +121,18 @@ class CustomAutomations::BranchOrderTest < ActiveSupport::TestCase
     assert_no_enqueued_jobs { CustomAutomations::BranchOrder::Sync.new(@client, apis: { '20203489000378' => @seller, '20203489000106' => FakeTiny.new }, force: true).call }
     assert_equal 'ignored', record.reload.status
   end
+
+  test 'aviso do Tiny (webhook) gera na hora só o pedido enviado para outra empresa' do
+    order(situacao: 'Enviado')
+    apis = { '20203489000378' => @seller }
+    assert_enqueued_jobs(1, only: CustomAutomations::BranchOrderJob) do
+      CustomAutomations::BranchOrder::Sync.new(@client, apis:).sync_orders(@ecommerce, ['376673884'])
+    end
+    assert_equal %w[creating 7735], @client.tiny_branch_orders.sole.values_at(:status, :sales_order_number)
+
+    @seller.orders.first[:detail] = @seller.orders.first[:detail].merge('id' => '1', 'cliente' => { 'cpf_cnpj' => '111.222.333-44' })
+    @seller.orders.first[:row]['id'] = '1'
+    assert_no_enqueued_jobs { CustomAutomations::BranchOrder::Sync.new(@client, apis:).sync_orders(@ecommerce, ['1']) }
+    assert_equal 1, @client.tiny_branch_orders.count, 'venda para consumidor não entra'
+  end
 end
