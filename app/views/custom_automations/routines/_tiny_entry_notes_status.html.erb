@@ -4,7 +4,7 @@
 <% skipped = @client.tiny_entry_notes.where(status: 'skipped').count %>
 <% info = CustomAutomationSetting.find_by(client: @client, kind:)&.settings || {} %>
 <% money = ->(v) { number_to_currency(v, unit: 'R$ ', separator: ',', delimiter: '.') } %>
-<% match_tags = { 'found' => 'success', 'created' => 'success', 'missing' => 'info', 'conflict' => 'warning' } %>
+<% match_tags = { 'found' => 'success', 'created' => 'success', 'missing' => 'info', 'conflict' => 'warning', 'parent' => 'warning' } %>
 <% time = ->(iso) { iso.present? ? l(Time.zone.parse(iso), format: '%d/%m/%Y %H:%M') : nil } %>
 <div class="crm-card custom-automations-history">
   <h2 class="custom-automations-history__title">Notas entre 01 e 03</h2>
@@ -57,7 +57,7 @@
                   <%= button_to 'Estoque já lançado', stock_posted_tiny_entry_note_path(n), class: 'crm-btn crm-btn--secondary',
                                 onclick: "return confirm('O estoque desta nota já foi lançado no Tiny? A nota fica concluída e o estoque não é lançado de novo.')" %>
                 <% end %>
-                <% if n.status == 'conflict' %>
+                <% if n.status == 'conflict' && n.conflicts.any? { |i| !i['create_anyway'] } %>
                   <%= button_to 'Criar mesmo assim', run_tiny_entry_note_path(n, step: 'import', create_conflicts: '1'), class: 'crm-btn crm-btn--secondary',
                                 onclick: "return confirm('Você conferiu no Tiny que os produtos parecidos são outros? Eles serão cadastrados com o código do XML e a nota entra em seguida.')" %>
                 <% end %>
@@ -86,7 +86,8 @@
                           <td class="text-right"><%= money.call(i['unit_value'].to_d) %></td>
                           <td><span class="crm-tag crm-tag--<%= match_tags.fetch(i['match'], 'neutral') %>"><%= TinyEntryNote::MATCHES[i['match']] || '—' %></span>
                             <% if i['tiny_id'] %><small>id <%= i['tiny_id'] %></small><% end %>
-                            <% if i['similar'] %><br><small><%= i['create_anyway'] ? 'Criado mesmo assim. Parecido: ' : 'Parecido: ' %><%= i['similar'] %></small><% end %></td></tr>
+                            <% if i['similar'] %><br><small><%= i['create_anyway'] ? 'Criado mesmo assim. Parecido: ' : 'Parecido: ' %><%= i['similar'] %></small><% end %>
+                            <% if i['parent'] %><br><small>Produto pai com este código: <%= i['parent'] %></small><% end %></td></tr>
                       <% end %>
                     </tbody>
                   </table>

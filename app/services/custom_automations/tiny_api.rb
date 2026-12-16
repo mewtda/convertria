@@ -32,10 +32,14 @@ module CustomAutomations
     # pai (tipoVariacao "P"): eles não podem ir numa nota, e na matriz da
     # Fernanda Farah há pais com o mesmo código de variações reais.
     def find_product_by_code(code)
-      result = call('produtos.pesquisa.php', pesquisa: code, allow_empty: true)
-      match = Array(result['produtos']).map { |p| p['produto'] }
-                                       .find { |p| p['codigo'].to_s == code.to_s && p['tipoVariacao'] != 'P' }
+      match = products_with_code(code).find { |p| p['tipoVariacao'] != 'P' }
       match && product(match['id'])
+    end
+
+    # Todos os produtos com este código exato, pais (tipoVariacao "P") inclusive, como a pesquisa devolve.
+    def products_with_code(code)
+      result = call('produtos.pesquisa.php', pesquisa: code, allow_empty: true)
+      Array(result['produtos']).map { |p| p['produto'] }.select { |p| p['codigo'].to_s == code.to_s }
     end
 
     def product(id)

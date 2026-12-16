@@ -10,12 +10,13 @@ class CustomAutomations::EntryNoteTest < ActiveSupport::TestCase
   # Um Tiny (uma empresa) de mentira: produtos por código, notas de saída e XMLs.
   class FakeTiny
     attr_reader :calls
-    attr_accessor :existing, :similar, :failures, :natureza, :rows, :xmls, :entries
+    attr_accessor :existing, :parents, :similar, :failures, :natureza, :rows, :xmls, :entries
 
     def initialize(cnpj)
       @cnpj = cnpj
       @calls = []
       @existing = {}
+      @parents = {} # código => id do produto pai com o mesmo código
       @similar = []
       @failures = {}
       @rows = []
@@ -31,6 +32,11 @@ class CustomAutomations::EntryNoteTest < ActiveSupport::TestCase
 
     def account_info = { 'cnpj_cpf' => @cnpj }
     def find_product_by_code(code) = (id = existing[code]) && { 'id' => id, 'nome' => "Produto #{code}", 'codigo' => code }
+
+    def products_with_code(code)
+      [(parents[code] && { 'id' => parents[code], 'nome' => "Pai #{code}", 'codigo' => code, 'tipoVariacao' => 'P' }),
+       (existing[code] && { 'id' => existing[code], 'nome' => "Produto #{code}", 'codigo' => code, 'tipoVariacao' => 'V' })].compact
+    end
     def search_products(term = nil, gtin: nil) = gtin ? [] : similar.select { |p| p['nome'] == term }
 
     # O Tiny cadastra mesmo quando a resposta não chega.
@@ -149,6 +155,28 @@ class CustomAutomations::EntryNoteTest < ActiveSupport::TestCase
     step(note, 'import')
     assert_equal 'imported', note.status
     assert_equal %w[25201511003529 25201511002640], @target.calls.select { |c| c.first == :create_product }.map { |c| c.last['codigo'] }
+  end
+
+  test 'código que também é de um produto pai trava a entrada sem criar mesmo assim; depois da troca no Tiny entra' do
+    @target.parents = { '25201511002498' => '70' }
+    sync
+    note = step(@client.tiny_entry_notes.sole, 'import')
+    assert_equal 'conflict', note.status
+    assert_match '25201511002498: o código também é de um produto pai', note.error_message
+    item = note.items.find { |i| i['code'] == '25201511002498' }
+    assert_equal ['parent', '11', 'id 70 (Pai 25201511002498)'], item.values_at('match', 'tiny_id', 'parent')
+    assert_empty @target.calls.select { |c| c.first.in?(%i[create_product import]) }, 'nada é cadastrado nem importado'
+    assert_equal 0, CustomAutomations::EntryNote.as_json(note)[:conflicts], 'sem o botão Criar mesmo assim'
+
+    CustomAutomations::EntryNote.start(note, 'import', create_conflicts: true)
+    step(note, 'import')
+    assert_equal 'conflict', note.status, 'criar mesmo assim não passa por cima do pai'
+
+    @target.parents = {}
+    CustomAutomations::EntryNote.start(note, 'import')
+    step(note, 'import')
+    assert_equal 'imported', note.status
+    assert_equal ['found', nil], note.items.find { |i| i['code'] == '25201511002498' }.values_at('match', 'parent')
   end
 
   test 'sem resposta ao cadastrar pesquisa antes de seguir; sem resposta na entrada pede conferência; erro espera o botão' do

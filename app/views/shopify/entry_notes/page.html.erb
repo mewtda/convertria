@@ -21,7 +21,7 @@
   (() => {
     const base = '<%= shopify_app_entry_notes_path(client_slug: @client.slug) %>';
     const $ = (id) => document.getElementById(id);
-    const matchTones = { found: 'success', created: 'success', missing: 'info', conflict: 'warning' };
+    const matchTones = { found: 'success', created: 'success', missing: 'info', conflict: 'warning', parent: 'warning' };
     let data = null;
     let armed = null; // botão que já recebeu o primeiro clique (o segundo confirma)
     let timer = null;
@@ -68,7 +68,7 @@
         out.push(button('Estoque já lançado', 'stock_posted', n,
           { confirm: 'O estoque desta nota já foi lançado no Tiny? A nota fica concluída e o estoque não é lançado de novo.' }));
       }
-      if (n.status === 'conflict') {
+      if (n.status === 'conflict' && n.conflicts > 0) {
         out.push(button('Criar mesmo assim', 'run', n, { step: 'import', extra: 'data-conflicts="1"',
           confirm: 'Você conferiu no Tiny que os produtos parecidos são outros? Eles serão cadastrados com o código do XML e a nota entra em seguida.' }));
       }
@@ -92,7 +92,7 @@
           <s-table-cell>${CV.esc(i.name)}</s-table-cell><s-table-cell>${CV.esc(i.code)}</s-table-cell><s-table-cell>${CV.esc(i.quantity)}</s-table-cell>
           <s-table-cell>${CV.money(i.unit_value)}</s-table-cell>
           <s-table-cell><s-stack gap="none"><s-badge tone="${matchTones[i.match] || 'neutral'}">${CV.esc(i.match_label || '—')}</s-badge>
-            ${i.tiny_id ? `<s-text color="subdued">id ${CV.esc(i.tiny_id)}</s-text>` : ''}${i.similar ? `<s-text color="subdued">Parecido: ${CV.esc(i.similar)}</s-text>` : ''}</s-stack></s-table-cell>
+            ${i.tiny_id ? `<s-text color="subdued">id ${CV.esc(i.tiny_id)}</s-text>` : ''}${i.similar ? `<s-text color="subdued">Parecido: ${CV.esc(i.similar)}</s-text>` : ''}${i.parent ? `<s-text color="subdued">Produto pai com este código: ${CV.esc(i.parent)}</s-text>` : ''}</s-stack></s-table-cell>
         </s-table-row>`).join('')}</s-table-body>
       </s-table>`;
 

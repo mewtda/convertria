@@ -85,11 +85,11 @@ module CustomAutomations
     def self.as_json(note)
       { id: note.id, number: note.number, series: note.series, access_key: note.access_key, route: note.route, issued_at: note.issued_at,
         total: note.total, status: note.status, status_label: note.status_label, tone: note.tag_class, running: note.running?,
-        needs_check: note.needs_check?, next_step: next_step(note), conflicts: note.conflicts.size, in_note_id: note.in_note_id,
+        needs_check: note.needs_check?, next_step: next_step(note), conflicts: note.conflicts.count { |i| !i['create_anyway'] }, in_note_id: note.in_note_id,
         stock_markable: note.status == 'imported',
         ignorable: note.status.in?(TinyEntryNote::IGNORABLE), error: note.error_message,
         items: note.items.map do |i|
-          i.slice('code', 'name', 'quantity', 'unit_value', 'match', 'tiny_id', 'similar').merge('match_label' => TinyEntryNote::MATCHES[i['match']])
+          i.slice('code', 'name', 'quantity', 'unit_value', 'match', 'tiny_id', 'similar', 'parent').merge('match_label' => TinyEntryNote::MATCHES[i['match']])
         end }
     end
 
@@ -139,7 +139,8 @@ module CustomAutomations
 
       items = @note.items.map { |item| item.merge(lookup(item)) }
       @note.update!(items:)
-      return @note.update!(status: 'conflict', error_message: conflict_message) if items.any? { |i| i['match'] == 'conflict' && !i['create_anyway'] }
+      blocked = items.any? { |i| i['match'] == 'parent' || (i['match'] == 'conflict' && !i['create_anyway']) }
+      return @note.update!(status: 'conflict', error_message: conflict_message) if blocked
 
       items.select { |i| i['match'] == 'missing' || (i['match'] == 'conflict' && i['create_anyway']) }.each do |item|
         update_item(item['code'], 'match' => 'created', 'tiny_id' => create_product(item), 'tiny_name' => item['name'])
@@ -182,17 +183,24 @@ module CustomAutomations
     end
 
     # Pelo código (SKU) exato. Sem ele, procura pelo GTIN e pelo nome igual: achou com outro código, alguém confere antes de criar.
+    # Código que também é de um produto pai trava a entrada: o Tiny liga o item do XML ao pai e depois não deixa lançar
+    # o estoque da nota ("não é possível lançar estoque de notas fiscais em que foi inserido o produto pai").
     def lookup(item)
       # Criado numa tentativa anterior desta nota: continua "criado agora", mesmo que a pesquisa ainda não ache.
       return {} if item['match'] == 'created' && item['tiny_id']
 
-      product = api.find_product_by_code(item['code'])
-      return { 'match' => 'found', 'tiny_id' => product['id'].to_s, 'tiny_name' => product['nome'], 'similar' => nil } if product
+      products = api.products_with_code(item['code'])
+      parent, product = products.partition { |p| p['tipoVariacao'] == 'P' }.map(&:first)
+      if parent
+        return { 'match' => 'parent', 'tiny_id' => product&.dig('id')&.to_s, 'tiny_name' => product&.dig('nome'), 'similar' => nil,
+                 'parent' => "id #{parent['id']} (#{parent['nome']})" }
+      end
+      return { 'match' => 'found', 'tiny_id' => product['id'].to_s, 'tiny_name' => product['nome'], 'similar' => nil, 'parent' => nil } if product
 
       similar = similar_products(item)
-      return { 'match' => 'missing', 'similar' => nil } if similar.empty?
+      return { 'match' => 'missing', 'similar' => nil, 'parent' => nil } if similar.empty?
 
-      { 'match' => 'conflict', 'similar' => similar.first(3).map { |p| "#{p['codigo'].presence || 'sem código'} (#{p['nome']})" }.join(', ') }
+      { 'match' => 'conflict', 'parent' => nil, 'similar' => similar.first(3).map { |p| "#{p['codigo'].presence || 'sem código'} (#{p['nome']})" }.join(', ') }
     end
 
     def similar_products(item)
@@ -203,9 +211,15 @@ module CustomAutomations
     end
 
     def conflict_message
+      parents = @note.parent_clashes.map { |i| i['code'] }
       codes = @note.conflicts.reject { |i| i['create_anyway'] }.map { |i| i['code'] }
-      "#{codes.join(', ')}: há produto parecido com outro código no Tiny de destino. Corrija lá e clique em Dar entrada, " \
-        'ou crie mesmo assim. Nada foi cadastrado.'
+      messages = []
+      if parents.any?
+        messages << "#{parents.join(', ')}: o código também é de um produto pai no Tiny de destino, e o Tiny ligaria a nota ao pai " \
+                    '(aí o estoque não entra). Troque o código do pai lá e clique em Dar entrada.'
+      end
+      messages << "#{codes.join(', ')}: há produto parecido com outro código no Tiny de destino. Corrija lá e clique em Dar entrada, ou crie mesmo assim." if codes.any?
+      "#{messages.join(' ')} Nada foi cadastrado."
     end
 
     def create_product(item)
