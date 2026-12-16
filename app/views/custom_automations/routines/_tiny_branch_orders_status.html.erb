@@ -1,0 +1,56 @@
+<% branch = CustomAutomations::BranchOrder %>
+<% orders = @client.tiny_branch_orders.includes(:source_account, :tiny_account).recent.limit(100) %>
+<% info = CustomAutomationSetting.find_by(client: @client, kind:)&.settings || {} %>
+<% money = ->(v) { v && number_to_currency(v, unit: 'R$ ', separator: ',', delimiter: '.') } %>
+<% time = ->(iso) { iso.present? ? l(Time.zone.parse(iso), format: '%d/%m/%Y %H:%M') : nil } %>
+<div class="crm-card custom-automations-history">
+  <h2 class="custom-automations-history__title">Pedidos entre filiais</h2>
+  <p class="custom-automations-history__empty">
+    Pedidos de venda feitos a partir de <%= l(branch::START_DATE, format: '%d/%m/%Y') %> em que o cliente é outra empresa da conta.
+    A ordem de compra sai sozinha quando o pedido fica <strong>Enviado</strong>; se faltar produto ou fornecedor no Tiny de quem comprou, a linha mostra o que falta.
+    <% if info['refreshed_at'] %>Última verificação em <%= time.call(info['refreshed_at']) %>.<% end %>
+    <% if info['last_error'].present? %><br><span class="tiny-transfer__error"><%= info['last_error'] %></span><% end %>
+  </p>
+  <% if orders.empty? %>
+    <p class="custom-automations-history__empty">Nenhum pedido entre as filiais encontrado ainda.</p>
+  <% else %>
+    <div class="custom-automations-table-wrap">
+      <table class="crm-table">
+        <thead><tr><th>Pedido de venda</th><th>Vendeu → comprou</th><th class="text-right">Valor</th><th>Itens</th><th>Ordem de compra</th><th>Situação</th><th></th></tr></thead>
+        <tbody>
+          <% orders.each do |o| %>
+            <tr>
+              <td><%= o.sales_order_number %><br><small><%= o.order_date && l(o.order_date, format: '%d/%m/%Y') %> · <%= o.sales_status %></small></td>
+              <td><%= o.route %></td>
+              <td class="text-right"><%= money.call(o.total) %></td>
+              <td><details><summary><%= o.items.size %> <%= o.items.size == 1 ? 'item' : 'itens' %></summary>
+                <small><% o.items.each do |i| %><%= i['quantity'] %> × <%= i['code'] %> <%= i['name'] %> (<%= money.call(i['unit_value'].to_d) %>)<br><% end %></small></details></td>
+              <td><%= o.purchase_order_number.presence || (o.purchase_order_id ? "id #{o.purchase_order_id}" : '—') %></td>
+              <td><span class="crm-tag crm-tag--<%= o.tag_class %>"><%= o.status_label %></span>
+                <% if o.error_message.present? %><br><small class="tiny-transfer__error"><%= o.error_message %></small><% end %></td>
+              <td class="text-right">
+                <% if o.status.in?(TinyBranchOrder::CREATABLE) %>
+                  <%= button_to o.status == 'error' ? 'Tentar de novo' : 'Gerar compra', run_tiny_branch_order_path(o), class: 'crm-btn crm-btn--primary',
+                                onclick: "return confirm('Gerar a ordem de compra em #{j o.tiny_account.name} com os itens deste pedido?')" %>
+                <% end %>
+                <% if o.needs_check? %>
+                  <%= form_with url: resolve_tiny_branch_order_path(o), method: :post do %>
+                    <%= hidden_field_tag :done, '1', id: nil %>
+                    <%= text_field_tag :purchase_order_id, nil, placeholder: 'Id da ordem no Tiny', class: 'crm-input', id: nil %>
+                    <button type="submit" class="crm-btn crm-btn--secondary">Já foi gerada</button>
+                  <% end %>
+                  <%= button_to 'Não foi gerada', resolve_tiny_branch_order_path(o, done: '0'), class: 'crm-btn crm-btn--secondary',
+                                onclick: "return confirm('Você conferiu no Tiny que a ordem de compra NÃO foi criada? Ela será gerada agora.')" %>
+                <% end %>
+                <% if o.status.in?(TinyBranchOrder::IGNORABLE) %>
+                  <%= button_to o.status == 'ignored' ? 'Voltar para a lista' : 'Ignorar', ignore_tiny_branch_order_path(o), class: 'crm-btn crm-btn--secondary',
+                                onclick: o.status == 'ignored' ? nil : "return confirm('Ignorar este pedido? Nenhuma ordem de compra será gerada para ele.')" %>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</div>

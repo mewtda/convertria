@@ -23,6 +23,8 @@ module CustomAutomations
     def save(order)
       date = Date.iso8601(order['data'].to_s.first(10))
       return if date < PurchaseTransfer::START_DATE || order['situacao'].to_s != Tiny::PurchaseOrders::FULFILLED.to_s
+      # Compras geradas pela "Venda → Compra" já vieram da outra filial: não voltam para ela.
+      return if @client.tiny_branch_orders.exists?(purchase_order_id: order['id'].to_s)
 
       number = (order['numero'] || order['numeroPedido']).to_s
       # A mesma ordem já informada à mão não vira uma segunda linha (nem uma segunda nota).
