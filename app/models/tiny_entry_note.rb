@@ -15,7 +15,7 @@ class TinyEntryNote < ApplicationRecord
   IGNORABLE = %w[pending conflict error ignored].freeze
   # Como cada item do XML ficou no Tiny de destino.
   MATCHES = { 'found' => 'Já existia', 'missing' => 'Será criado', 'created' => 'Criado agora',
-              'conflict' => 'Parecido com outro código' }.freeze
+              'conflict' => 'Parecido com outro código', 'parent' => 'Mesmo código de um produto pai' }.freeze
 
   belongs_to :client
   belongs_to :source_account, class_name: 'TinyAccount'
@@ -31,6 +31,8 @@ class TinyEntryNote < ApplicationRecord
   def running? = RUNNING.include?(status)
   def needs_check? = status.start_with?('check_')
   def conflicts = items.select { |i| i['match'] == 'conflict' }
+  # Itens cujo código também é de um produto pai no destino: o Tiny liga o item do XML ao pai e depois recusa o estoque.
+  def parent_clashes = items.select { |i| i['match'] == 'parent' }
   def route = "#{source_account.name} → #{tiny_account.name}"
 
   # Troca a situação de uma vez só: dois cliques (ou clique e rotina) não começam o mesmo passo duas vezes.
