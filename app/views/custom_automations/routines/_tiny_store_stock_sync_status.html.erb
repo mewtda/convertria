@@ -14,13 +14,9 @@
       <table class="crm-table">
         <tbody>
           <tr><td>Quando</td><td><%= l(Time.zone.parse(result['at']), format: '%d/%m/%Y %H:%M') %></td></tr>
+          <tr><td>Produtos com saldo lido do Tiny da 02</td><td><%= result['tiny_skus'] %></td></tr>
           <tr><td>SKUs com controle de estoque na Shopify</td><td><%= result['shopify_skus'] %></td></tr>
           <tr><td>Encontrados no Tiny da 02</td><td><%= result['matched'] %></td></tr>
-          <tr><td>Com saldo já lido do Tiny</td><td><%= result['known'] %></td></tr>
-          <tr>
-            <td>Saldo ainda por ler</td>
-            <td><%= result['remaining'] %><%= ' (vão nas próximas rodadas)' if result['remaining'].to_i.positive? %></td>
-          </tr>
           <tr><td>Estoques alterados na Belvedere nesta rodada</td><td><%= result['updated_count'] || Array(result['updated']).size %></td></tr>
           <tr><td>Não encontrados no Tiny da 02</td><td><%= result['missing_in_tiny_count'] %></td></tr>
         </tbody>

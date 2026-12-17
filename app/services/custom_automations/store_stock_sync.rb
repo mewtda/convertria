@@ -4,22 +4,14 @@ module CustomAutomations
   # ligada ao Tiny) e transferência tiram, ajuste à mão também vale. A Shopify não vende por esse local, então o Tiny
   # é a fonte da verdade e cada rodada grava o saldo exato (não soma nem subtrai: rodar de novo não duplica nada).
   #
-  # Guarda em CustomAutomationSetting#settings, como a TinyStockSync:
-  #   - tiny_ids:   SKU → id do produto no Tiny (o cadastro é relido uma vez por dia);
-  #   - tiny_stock: SKU → saldo no Tiny, pela última leitura.
-  # A cada rodada lê o que mudou no Tiny desde a anterior (lista.atualizacoes.estoque) e, dos SKUs da Shopify cujo
-  # saldo ainda não conhece, busca até MAX_LOOKUPS_PER_RUN um a um (a primeira sincronização leva algumas rodadas).
-  # Só grava na Shopify os SKUs com saldo conhecido; o resto do local fica como está.
+  # Lê pela API v3 (conexão OAuth da conta): o estoque inteiro a cada rodada (GET /estoque, ~45 páginas) e, uma vez por
+  # dia, o cadastro, só para saber quais ids são de produto pai (pai não tem saldo próprio e pode repetir o código de uma
+  # variação). Só grava na Shopify os SKUs que existem no Tiny; o resto do local fica como está.
   class StoreStockSync
     KIND = 'tiny_store_stock_sync'.freeze
-    MAX_LOOKUPS_PER_RUN = 400
     SHOPIFY_BATCH = 250
-    SAVE_EVERY = 50
     CATALOG_TTL = 24.hours
     LOCK_TTL = 30.minutes
-    CHANGES_MAX_AGE = 25.days
-    CHANGES_OVERLAP = 5.minutes
-    MAX_PAGES = 200
 
     class Error < StandardError; end
 
@@ -62,91 +54,61 @@ module CustomAutomations
     private
 
     def sync
-      refresh_catalog if catalog_stale?
-      apply_tiny_changes
+      refresh_parents if parents_stale?
+      stock = fetch_tiny_stock
       variants = fetch_shopify_variants
-      lookup_unknown(variants.keys)
+      @failures = []
 
       pending = variants.filter_map do |sku, variant|
-        next unless tiny_stock.key?(sku)
+        next unless stock.key?(sku)
 
-        quantity = [tiny_stock[sku].to_i, 0].max
+        quantity = [stock[sku], 0].max
+        # Fora do local e sem saldo: não precisa entrar no local só para ficar com zero.
+        next if variant[:available].nil? && quantity.zero?
+
         [sku, variant, quantity] unless variant[:available] == quantity
       end
       updated = push(pending)
 
       {
         'at' => @now.iso8601,
+        'tiny_skus' => stock.size,
         'shopify_skus' => variants.size,
-        'matched' => variants.count { |sku, _| tiny_ids.key?(sku) },
-        'known' => variants.count { |sku, _| tiny_stock.key?(sku) },
-        'missing_in_tiny' => variants.keys.reject { |sku| tiny_ids.key?(sku) }.sort.first(200),
-        'missing_in_tiny_count' => variants.keys.count { |sku| !tiny_ids.key?(sku) },
-        'duplicated_skus' => (@duplicated_skus || state['duplicated_skus'] || []).first(200),
+        'matched' => variants.count { |sku, _| stock.key?(sku) },
+        'missing_in_tiny' => variants.keys.reject { |sku| stock.key?(sku) }.sort.first(200),
+        'missing_in_tiny_count' => variants.keys.count { |sku| !stock.key?(sku) },
+        'duplicated_skus' => @duplicated_skus.first(200),
         'updated' => updated.first(300),
         'updated_count' => updated.size,
-        'remaining' => variants.count { |sku, _| tiny_ids.key?(sku) && !tiny_stock.key?(sku) },
-        'failed' => (@failures || []).first(200)
+        'failed' => @failures.first(200)
       }
     end
 
     # ---- Tiny ---------------------------------------------------------------
 
-    def catalog_stale?
-      tiny_ids.empty? || state['catalog_at'].blank? || Time.zone.parse(state['catalog_at']) < @now - CATALOG_TTL
+    def parents_stale?
+      state['catalog_at'].blank? || Time.zone.parse(state['catalog_at']) < @now - CATALOG_TTL
     end
 
-    # SKU → id de tudo que pode ter estoque (variações e simples; pai não tem saldo próprio). SKU repetido no Tiny fica
-    # de fora: não dá para saber qual dos dois vale.
-    def refresh_catalog
-      products = each_page { |page| tiny.products_page(page) }
-      candidates = products.reject { |p| p['tipoVariacao'] == 'P' || p['codigo'].blank? }
-      by_sku = candidates.group_by { |p| p['codigo'].to_s.strip }
+    def refresh_parents
+      ids = tiny.products.select { |p| p['tipoVariacao'] == 'P' }.map { |p| p['id'].to_s }
+      state.merge!('parent_ids' => ids, 'catalog_at' => @now.iso8601)
+    end
+
+    # SKU → saldo (o total da empresa ou, com `deposit`, só o daquele depósito). Pai fica de fora; SKU repetido também,
+    # porque não dá para saber qual dos dois vale.
+    def fetch_tiny_stock
+      parents = Array(state['parent_ids']).to_set
+      rows = tiny.balances.reject { |row| parents.include?(row['idProduto'].to_s) || row['sku'].to_s.strip.blank? }
+      by_sku = rows.group_by { |row| row['sku'].to_s.strip }
       @duplicated_skus = by_sku.select { |_sku, list| list.size > 1 }.keys.sort
-      ids = by_sku.reject { |sku, _| @duplicated_skus.include?(sku) }.transform_values { |list| list.first['id'].to_s }
-
-      state.merge!('tiny_ids' => ids, 'catalog_at' => @now.iso8601, 'duplicated_skus' => @duplicated_skus)
-      state['tiny_stock'] = tiny_stock.slice(*ids.keys)
+      by_sku.reject { |sku, _| @duplicated_skus.include?(sku) }.transform_values { |list| balance(list.first) }
     end
 
-    def apply_tiny_changes
-      since = state['changes_checked_at'].presence &&
-              Time.zone.parse(state['changes_checked_at']).in_time_zone(Sales::LocalDate::TIME_ZONE)
-      if since.nil? || since < @now - CHANGES_MAX_AGE
-        # Sem histórico confiável (o Tiny só lista ~30 dias): esquece os saldos e lê tudo de novo.
-        state['tiny_stock'] = {}
-      else
-        changes = each_page { |page| tiny.stock_changes_page(since - CHANGES_OVERLAP, page) }
-        changes.each do |product|
-          sku = product['codigo'].to_s.strip
-          next unless tiny_ids[sku] == product['id'].to_s
+    def balance(row)
+      return row['saldo'].to_d.floor unless @deposit
 
-          balance = balance(product)
-          balance.nil? ? tiny_stock.delete(sku) : tiny_stock[sku] = balance
-        end
-      end
-      state['changes_checked_at'] = @now.iso8601
-    end
-
-    # SKUs da Shopify que existem no Tiny e cujo saldo ainda não conhecemos: um por chamada, com limite por rodada.
-    def lookup_unknown(skus)
-      @failures = []
-      unknown = skus.select { |sku| tiny_ids.key?(sku) && !tiny_stock.key?(sku) }
-      unknown.first(MAX_LOOKUPS_PER_RUN).each_with_index do |sku, index|
-        balance = balance(tiny.stock(tiny_ids[sku]) || {})
-        tiny_stock[sku] = balance || 0
-      rescue TinyApi::Error => e
-        @failures << { 'sku' => sku, 'error' => "Tiny: #{e.message.truncate(200)}" }
-      ensure
-        save_progress if ((index + 1) % SAVE_EVERY).zero?
-      end
-    end
-
-    # Saldo do produto: o total da empresa ou, com `deposit`, só o daquele depósito.
-    def balance(product)
-      return product['saldo'].nil? ? nil : product['saldo'].to_d.floor unless @deposit
-
-      deposit = Array(product['depositos']).map { |d| d['deposito'] || d }.find { |d| d['nome'] == @deposit }
+      deposit = Array(row['depositos']).find { |d| d['nome'] == @deposit }
       deposit ? deposit['saldo'].to_d.floor : 0
     end
 
@@ -154,11 +116,9 @@ module CustomAutomations
       @tiny ||= begin
         account = client.tiny_accounts.find_by(cnpj: @account_cnpj)
         raise Error, "Empresa #{@account_cnpj} não cadastrada nas contas do Tiny." unless account
+        raise Error, "#{account.name}: API v3 do Tiny não conectada." unless account.connected?
 
-        token = EntryNote.token(account)
-        raise Error, "#{account.name}: sem token da API do Tiny." if token.blank?
-
-        TinyApi.new(token)
+        Tiny::Stock.new(account)
       end
     end
 
@@ -252,31 +212,9 @@ module CustomAutomations
 
     # ---- estado -------------------------------------------------------------
 
-    def each_page
-      items = []
-      page = 1
-      loop do
-        list, pages = yield(page)
-        items.concat(list)
-        break if page >= pages || page >= MAX_PAGES
-
-        page += 1
-      end
-      items
-    end
-
-    def save_progress
-      setting.settings = state.merge('running_since' => Time.current.iso8601)
-      setting.save!
-    end
-
     def state
       @state ||= setting.settings.deep_dup
     end
-
-    def tiny_ids = (state['tiny_ids'] ||= {})
-
-    def tiny_stock = (state['tiny_stock'] ||= {})
 
     # Uma rodada por vez: o RoutineJob enfileira de novo a cada 10 min mesmo com a anterior rodando.
     def acquire_lock
