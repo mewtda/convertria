@@ -43,6 +43,16 @@ class Widget::SizeChartControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'P/36', @client.size_chart_events.last.size
   end
 
+  test 'recomendação passiva (selo com as medidas salvas) responde o tamanho sem registrar evento' do
+    post '/widget/size_chart/recommend', params: { token: @setting.public_token, chart_id: @chart.id, product_handle: 'vestido-x',
+                                                   height: 165, weight: 56, age: 28, fit: 3, abdomen: 3, hip: 3,
+                                                   sizes: %w[P/36 M/38-40], passive: true },
+                                         as: :json, headers: { 'Origin' => 'https://www.loja.com.br' }
+    assert_response :success
+    assert_equal 'P/36', response.parsed_body['size']
+    assert_empty @client.size_chart_events
+  end
+
   test 'selecionar o tamanho registra o produto da Shopify' do
     post '/widget/size_chart/select', params: { token: @setting.public_token, chart_id: @chart.id, product_id: '123', size: 'P/36',
                                                 product_handle: 'vestido-x' }, as: :json, headers: { 'Origin' => 'https://loja.com.br' }

@@ -16,7 +16,11 @@
   const SIZE_OPTION = /tamanho|size|tam\b|talla/i;
 
   const STYLE = `
-    .mwsz-link { flex: 0 0 100%; display: inline-flex; align-items: center; gap: 6px; width: max-content; max-width: 100%; margin: 6px 0 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .mwsz-row { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 6px 0 10px; }
+    .mwsz-link { display: inline-flex; align-items: center; gap: 6px; width: max-content; max-width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .mwsz-saved { display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 3px 10px; border: 0; border-radius: 999px; background: #c9f0cf; color: #111; font: inherit; font-size: 12.5px; line-height: 1.4; cursor: pointer; }
+    .mwsz-saved[hidden] { display: none; }
+    .mwsz-saved b { font-weight: 700; }
     .mwsz-overlay { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .45); font-family: inherit; }
     .mwsz-modal { position: relative; width: 100%; max-width: 420px; max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 20px; background: #fff; color: #111; padding: 22px 20px 20px; box-sizing: border-box; }
     @media (max-width: 640px) { .mwsz-overlay { align-items: flex-end; padding: 0; } .mwsz-modal { max-width: none; border-radius: 20px 20px 0 0; max-height: 92vh; } }
@@ -162,7 +166,9 @@
     return src ? src.replace(/(\.(?:jpe?g|png|webp|gif))(\?|$)/i, "_600x$1$2") : "";
   };
 
-  const openModal = (config, product, option, sizes) => {
+  const hasProfile = (profile) => Boolean(profile && (profile.height || Object.keys(profile.known || {}).length >= 2));
+
+  const openModal = (config, product, option, sizes, onRecommend) => {
     const chart = config.chart;
     const image = productImage(product);
     const profile = loadProfile() || {};
@@ -266,6 +272,7 @@
             </div>`;
           overlay.querySelectorAll("tr[data-size]").forEach((tr) => tr.classList.toggle("is-rec", tr.dataset.size === json.size));
           rememberInCart(json.size, chart.id);
+          onRecommend?.(json.size);
           $("[data-select]").addEventListener("click", () => {
             post("select", { chart_id: chart.id, size: json.size }).catch(() => {});
             selectSize(product, option, json.size);
@@ -301,7 +308,7 @@
     });
 
     // Quem já respondeu em outro produto vê o resultado direto.
-    if (profile.height || Object.keys(profile.known || {}).length >= 2) { expand(true); recommend(profile); }
+    if (hasProfile(profile)) { expand(true); recommend(profile); }
   };
 
   const init = async () => {
@@ -318,13 +325,39 @@
     const style = document.createElement("style");
     style.textContent = STYLE;
     document.head.appendChild(style);
+    const row = document.createElement("div");
+    row.className = "mwsz-row";
     const link = document.createElement("button");
     link.type = "button";
     link.className = "mwsz-link";
     link.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 7v4M10 7v3M14 7v4M18 7v3"/></svg><span></span>`;
     link.querySelector("span").textContent = config.link_text;
-    link.addEventListener("click", () => openModal(config, product, option, option.values));
-    placeLink(link, option);
+    // Selo "Seu tamanho: M" ao lado do link para quem já tem medidas salvas neste navegador; clicar seleciona o tamanho.
+    const saved = document.createElement("button");
+    saved.type = "button";
+    saved.className = "mwsz-saved";
+    saved.hidden = true;
+    const showSaved = (size) => {
+      saved.dataset.size = size;
+      saved.innerHTML = `Seu tamanho: <b>${escapeHtml(size)}</b>`;
+      saved.setAttribute("aria-label", `Selecionar o tamanho recomendado ${size}`);
+      saved.hidden = false;
+    };
+    saved.addEventListener("click", () => {
+      post("select", { chart_id: config.chart.id, size: saved.dataset.size }).catch(() => {});
+      selectSize(product, option, saved.dataset.size);
+    });
+    link.addEventListener("click", () => openModal(config, product, option, option.values, showSaved));
+    row.append(link, saved);
+    placeLink(row, option);
+
+    const profile = loadProfile();
+    if (hasProfile(profile)) {
+      post("recommend", { chart_id: config.chart.id, sizes: option.values, ...profile, passive: true })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => { if (json?.size) { showSaved(json.size); rememberInCart(json.size, config.chart.id); } })
+        .catch(() => {});
+    }
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

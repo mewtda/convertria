@@ -53,12 +53,16 @@ module Widget
       ).call
       return render(json: { error: 'Confira altura e peso.' }, status: :unprocessable_entity) unless result
 
-      @setting.client.size_chart_events.create!(
-        kind: 'recommend', size_chart: chart, product_handle: handle, shopify_product_id: product_id, size: result.size,
-        created_at: Time.current,
-        inputs: { height: params[:height].to_i, weight: params[:weight].to_i, age: params[:age].to_i, fit: params[:fit].to_i,
-                  known: known_measures.present?, edge: result.edge }
-      )
+      # passive: o widget recalculou sozinho com as medidas salvas no navegador (selo ao lado do link),
+      # sem a cliente abrir o provador — não entra nas métricas de recomendação.
+      unless ActiveModel::Type::Boolean.new.cast(params[:passive])
+        @setting.client.size_chart_events.create!(
+          kind: 'recommend', size_chart: chart, product_handle: handle, shopify_product_id: product_id, size: result.size,
+          created_at: Time.current,
+          inputs: { height: params[:height].to_i, weight: params[:weight].to_i, age: params[:age].to_i, fit: params[:fit].to_i,
+                    known: known_measures.present?, edge: result.edge }
+        )
+      end
       render json: { size: result.size, fit: result.fit, edge: result.edge }
     end
 
