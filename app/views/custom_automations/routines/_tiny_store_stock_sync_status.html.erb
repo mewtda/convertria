@@ -1,0 +1,63 @@
+<% setting = CustomAutomationSetting.find_by(client: @client, kind: kind) %>
+<% result = setting&.settings&.dig('last_result') %>
+<div class="crm-card custom-automations-history">
+  <h2 class="custom-automations-history__title">Última sincronização</h2>
+
+  <% if setting&.settings&.dig('running_since').present? %>
+    <p class="custom-automations-history__empty">Sincronizando agora (desde <%= l(Time.zone.parse(setting.settings['running_since']), format: '%H:%M') %>).</p>
+  <% end %>
+
+  <% if result.blank? %>
+    <p class="custom-automations-history__empty">Ainda não rodou.</p>
+  <% else %>
+    <div class="custom-automations-table-wrap">
+      <table class="crm-table">
+        <tbody>
+          <tr><td>Quando</td><td><%= l(Time.zone.parse(result['at']), format: '%d/%m/%Y %H:%M') %></td></tr>
+          <tr><td>SKUs com controle de estoque na Shopify</td><td><%= result['shopify_skus'] %></td></tr>
+          <tr><td>Encontrados no Tiny da 02</td><td><%= result['matched'] %></td></tr>
+          <tr><td>Com saldo já lido do Tiny</td><td><%= result['known'] %></td></tr>
+          <tr>
+            <td>Saldo ainda por ler</td>
+            <td><%= result['remaining'] %><%= ' (vão nas próximas rodadas)' if result['remaining'].to_i.positive? %></td>
+          </tr>
+          <tr><td>Estoques alterados na Belvedere nesta rodada</td><td><%= result['updated_count'] || Array(result['updated']).size %></td></tr>
+          <tr><td>Não encontrados no Tiny da 02</td><td><%= result['missing_in_tiny_count'] %></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <% if Array(result['updated']).any? %>
+      <h3 class="custom-automations-history__title">Alterados nesta rodada</h3>
+      <p class="custom-automations-history__empty">
+        <%= result['updated'].map { |u| "#{u['sku']}: #{u['from'].nil? ? '—' : u['from']} → #{u['to']}" }.join(', ') %>
+      </p>
+    <% end %>
+
+    <% if Array(result['failed']).any? %>
+      <h3 class="custom-automations-history__title">Erros</h3>
+      <ul>
+        <% result['failed'].each do |failure| %>
+          <li><strong><%= failure['sku'] %></strong>: <%= failure['error'] %></li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <% if Array(result['missing_in_tiny']).any? %>
+      <h3 class="custom-automations-history__title">SKUs da Shopify sem produto no Tiny da 02 (estoque na Belvedere não muda)</h3>
+      <p class="custom-automations-history__empty"><%= result['missing_in_tiny'].join(', ') %></p>
+    <% end %>
+
+    <% if Array(result['duplicated_skus']).any? %>
+      <h3 class="custom-automations-history__title">SKUs repetidos no Tiny da 02 (ignorados)</h3>
+      <p class="custom-automations-history__empty"><%= result['duplicated_skus'].join(', ') %></p>
+    <% end %>
+  <% end %>
+
+  <% if setting&.settings&.dig('last_error').present? %>
+    <p class="custom-automations-history__empty">
+      Último erro (<%= l(Time.zone.parse(setting.settings['last_error_at']), format: '%d/%m/%Y %H:%M') %>):
+      <%= setting.settings['last_error'] %>
+    </p>
+  <% end %>
+</div>
