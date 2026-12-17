@@ -58,6 +58,22 @@ module CustomAutomations
         status_partial: 'custom_automations/routines/tiny_stock_sync_status',
         client_keys: %w[fernandafarah]
       },
+      # Nasce desligada: a primeira rodada troca o estoque do local inteiro pelo saldo da 02.
+      'tiny_store_stock_sync' => {
+        title: 'Estoque da 02 → loja Belvedere na Shopify',
+        tab_label: 'Estoque Belvedere',
+        description: 'Deixa o estoque do local "Belvedere" na Shopify igual ao saldo de cada produto no Tiny da 02 (mesmo ' \
+                     'SKU): entrada de nota soma, venda e transferência tiram, ajuste no Tiny também vale. Os outros ' \
+                     'locais da Shopify não mudam.',
+        icon: 'fa-solid fa-store',
+        frequency: 'A cada 10 minutos',
+        service: 'CustomAutomations::StoreStockSync',
+        toggleable: true,
+        enabled_by_default: false,
+        options: { account_cnpj: '20203489000297', location_id: '111351529781' },
+        status_partial: 'custom_automations/routines/tiny_store_stock_sync_status',
+        client_keys: %w[fernandafarah]
+      },
       # A rotina só atualiza a lista; as notas saem por clique (TinyTransfersController).
       'tiny_purchase_transfer' => {
         title: 'Compra atendida na 01 → transferência e entrada na 03',
