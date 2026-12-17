@@ -34,35 +34,31 @@ class CustomAutomations::StoreStockSyncTest < ActiveSupport::TestCase
   end
 
   class FakeTiny
-    attr_reader :stock_calls
-    attr_accessor :changes, :balances
+    attr_accessor :rows, :product_calls
 
-    def initialize(products, balances)
+    def initialize(products, rows)
       @products = products
-      @balances = balances
-      @changes = []
-      @stock_calls = []
+      @rows = rows
+      @product_calls = 0
     end
 
-    def products_page(_page) = [@products, 1]
-    def stock_changes_page(_since, _page) = [@changes, @changes.any? ? 1 : 0]
-
-    def stock(id)
-      @stock_calls << id
-      { 'id' => id, 'saldo' => @balances.fetch(id).to_s }
+    def products
+      @product_calls += 1
+      @products
     end
+
+    def balances = @rows
   end
 
   setup do
     @client = Client.create!(name: 'FernandaFarah', email: "ff-#{SecureRandom.hex(4)}@example.com")
-    @tiny = FakeTiny.new([tiny_product('1', 'A1', 'V'), tiny_product('2', 'B2', 'V'), tiny_product('3', 'C3', 'N'),
-                          tiny_product('4', 'NEG', 'N'), tiny_product('9', 'PAI', 'P'),
-                          tiny_product('5', 'DUP', 'V'), tiny_product('6', 'DUP', 'N')],
-                         { '1' => 5, '2' => 3, '3' => 7, '4' => -2 })
+    @tiny = FakeTiny.new([{ 'id' => 9, 'sku' => 'A1', 'tipoVariacao' => 'P' }, { 'id' => 1, 'sku' => 'A1', 'tipoVariacao' => 'V' }],
+                         [row(9, 'A1', 0), row(1, 'A1', 5), row(2, 'B2', 3), row(3, 'C3', 7), row(4, 'NEG', -2),
+                          row(5, 'DUP', 1), row(6, 'DUP', 2), row(7, 'NEG2', 0)])
     CustomAutomationSetting.create!(client: @client, kind: 'tiny_store_stock_sync', settings: { 'enabled' => true })
   end
 
-  def tiny_product(id, code, kind) = { 'id' => id, 'codigo' => code, 'tipoVariacao' => kind }
+  def row(id, sku, saldo) = { 'idProduto' => id, 'sku' => sku, 'saldo' => saldo, 'depositos' => [] }
 
   def variant(sku, available, tracked: true)
     level = available.nil? ? nil : { 'quantities' => [{ 'quantity' => available }] }
@@ -89,33 +85,34 @@ class CustomAutomations::StoreStockSyncTest < ActiveSupport::TestCase
 
   test 'first run sets the Belvedere stock to the exact Tiny balance of each SKU' do
     shopify = FakeShopify.new([variant('A1', 2), variant('B2', 3), variant('C3', nil), variant('NEG', 4),
-                               variant('DUP', 1), variant('PAI', 1), variant('X9', 8), variant('UNT', 1, tracked: false)])
+                               variant('DUP', 1), variant('PAI', 1), variant('X9', 8), variant('UNT', 1, tracked: false),
+                               variant('NEG2', nil)])
 
     result = sync(shopify).call
 
     assert_equal [LOCATION], shopify.queried_locations
-    assert_equal %w[1 2 3 4], @tiny.stock_calls.sort
     # B2 já está igual: não manda. Negativo no Tiny vira zero.
     assert_equal [['item-A1', LOCATION, 5], ['item-NEG', LOCATION, 0]], shopify.sets
-    # C3 ainda não está no local: entra já com o saldo.
+    # C3 ainda não está no local: entra já com o saldo. NEG2, fora do local e com zero, fica de fora.
     assert_equal [['item-C3', LOCATION, 7]], shopify.activations
     assert_equal 3, result['updated_count']
+    # O pai com o mesmo código de A1 fica de fora: vale o saldo da variação.
     assert_equal %w[DUP PAI X9], result['missing_in_tiny']
     assert_equal ['DUP'], result['duplicated_skus']
-    assert_equal 0, result['remaining']
   end
 
-  test 'later runs only read what changed in Tiny and only send what differs' do
-    shopify = FakeShopify.new([variant('A1', 0), variant('B2', 0)])
-    sync(shopify).call
+  test 'later runs read the whole Tiny stock, send only what differs and reuse the parent list for a day' do
+    sync(FakeShopify.new([variant('A1', 0), variant('B2', 0)])).call
     shopify = FakeShopify.new([variant('A1', 5), variant('B2', 3)])
-    @tiny.stock_calls.clear
-    @tiny.changes = [{ 'id' => '1', 'codigo' => 'A1', 'saldo' => '8' }]
+    @tiny.rows = [row(9, 'A1', 0), row(1, 'A1', 8), row(2, 'B2', 3)]
 
     sync(shopify, now: NOW + 10.minutes).call
 
-    assert_empty @tiny.stock_calls
+    assert_equal 1, @tiny.product_calls
     assert_equal [['item-A1', LOCATION, 8]], shopify.sets
+
+    sync(FakeShopify.new([]), now: NOW + 25.hours).call
+    assert_equal 2, @tiny.product_calls
   end
 
   test 'a sale made outside Tiny is undone: Tiny is the source of truth for the location' do
@@ -135,6 +132,15 @@ class CustomAutomations::StoreStockSyncTest < ActiveSupport::TestCase
 
     assert_equal 0, result['updated_count']
     assert_equal [{ 'sku' => 'A1', 'error' => 'Shopify: Access denied' }], result['failed']
+  end
+
+  test 'without the v3 connection of the 02 the error is saved' do
+    TinyAccount.create!(client: @client, name: '02 - Loja Física', cnpj: '20203489000297')
+    routine = CustomAutomations::StoreStockSync.new(@client, account_cnpj: '20203489000297', location_id: '1', now: NOW,
+                                                             shopify: FakeShopify.new([]))
+
+    assert_raises(CustomAutomations::StoreStockSync::Error) { routine.call }
+    assert_match 'API v3', setting.reload.settings['last_error']
   end
 
   test 'without the 02 account in Tiny accounts the error is saved' do
