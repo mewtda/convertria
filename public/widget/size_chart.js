@@ -18,6 +18,7 @@
   const STYLE = `
     .mwsz-row { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 6px 0 10px; }
     .mwsz-link { display: inline-flex; align-items: center; gap: 6px; width: max-content; max-width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .mwsz-row > .mwsz-link, .mwsz-row > .mwsz-saved { flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; }
     .mwsz-saved { display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 3px 10px; border: 0; border-radius: 999px; background: #c9f0cf; color: #111; font: inherit; font-size: 12.5px; line-height: 1.4; cursor: pointer; }
     .mwsz-saved[hidden] { display: none; }
     .mwsz-saved b { font-weight: 700; }
