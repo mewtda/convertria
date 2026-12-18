@@ -1,0 +1,100 @@
+<% content_for :title, 'Mushrooms' %>
+<s-page heading="Mushrooms">
+  <s-section>
+    <s-stack gap="small-200">
+      <s-paragraph>Quando uma assinante troca Mushrooms no portal, o Convertria cria aqui na loja o cupom de uso único só dela,
+        que deixa o brinde de graça. Se ela escolher receber <s-text type="strong">junto com a assinatura</s-text>, também sai um
+        cupom de frete grátis só dela; separado, o frete é cobrado normalmente. Descontos em dinheiro viram um cupom que acumula com tudo.</s-paragraph>
+      <div id="toggle"></div>
+      <div id="stats"></div>
+    </s-stack>
+  </s-section>
+
+  <s-section heading="Cupons">
+    <s-stack direction="inline" gap="small-200">
+      <s-button data-filter="" variant="secondary">Todos</s-button>
+      <s-button data-filter="erros" variant="secondary">Só erros</s-button>
+    </s-stack>
+    <div id="calls"><s-spinner accessibilityLabel="Carregando"></s-spinner></div>
+  </s-section>
+  <%= render 'shopify/app/footer' %>
+</s-page>
+
+<script>
+  (() => {
+    const base = '<%= shopify_app_mushrooms_path(client_slug: @client.slug) %>';
+    const $ = (id) => document.getElementById(id);
+    const state = { pagina: 1, filtro: '' };
+    let data = null;
+    let armed = false;
+    const toast = (message, isError = false) => shopify.toast.show(message, { isError });
+
+    async function load() {
+      try {
+        data = await CV.api(`${base}/dados?${CV.query(state)}`);
+      } catch (e) {
+        $('calls').innerHTML = `<s-banner tone="critical">${CV.esc(e.message)}</s-banner>`;
+        return;
+      }
+      $('toggle').innerHTML = `
+        <s-stack direction="inline" gap="small-200" alignItems="center">
+          <s-text>Cupons do portal:</s-text>
+          <s-badge tone="${data.enabled ? 'success' : 'warning'}">${data.enabled ? 'ligados' : 'desligados'}</s-badge>
+          <s-button data-action="toggle" variant="secondary">${data.enabled ? 'Desligar' : 'Ligar'}</s-button>
+        </s-stack>`;
+      $('stats').innerHTML = `<s-text color="subdued">Últimos 30 dias: ${data.stats.coupons} cupons de troca, ${data.stats.free_shipping} de frete grátis, ${data.stats.errors} chamadas com erro.</s-text>`;
+      render();
+    }
+
+    function render() {
+      if (!data.calls.length) {
+        $('calls').innerHTML = '<s-paragraph color="subdued">Nenhum cupom criado pelo portal ainda.</s-paragraph>';
+        return;
+      }
+      $('calls').innerHTML = `
+        <s-table>
+          <s-table-header-row>
+            <s-table-header listSlot="primary">Cupom</s-table-header><s-table-header>O quê</s-table-header>
+            <s-table-header format="currency">Valor</s-table-header><s-table-header>Quando</s-table-header><s-table-header>Situação</s-table-header>
+          </s-table-header-row>
+          <s-table-body>${data.calls.map((c) => `<s-table-row>
+            <s-table-cell>${CV.esc(c.code || '—')}${c.title ? `<br><s-text color="subdued">${CV.esc(c.title)}</s-text>` : ''}</s-table-cell>
+            <s-table-cell>${CV.esc(c.operation_label)}</s-table-cell>
+            <s-table-cell>${c.amount ? CV.money(c.amount) : '—'}</s-table-cell>
+            <s-table-cell>${CV.dateTime(c.at)}</s-table-cell>
+            <s-table-cell><s-badge tone="${c.tone || 'neutral'}">${CV.esc(c.status_label)}</s-badge>${c.error ? `<br><s-text color="subdued">${CV.esc(c.error)}</s-text>` : ''}</s-table-cell>
+          </s-table-row>`).join('')}</s-table-body>
+        </s-table>
+        ${data.pages > 1 ? `<s-stack direction="inline" gap="small-200" alignItems="center" justifyContent="center">
+          <s-button data-page="${data.page - 1}" ${data.page <= 1 ? 'disabled' : ''}>Anterior</s-button>
+          <s-text color="subdued">Página ${data.page} de ${data.pages}</s-text>
+          <s-button data-page="${data.page + 1}" ${data.page >= data.pages ? 'disabled' : ''}>Próxima</s-button>
+        </s-stack>` : ''}`;
+    }
+
+    document.addEventListener('click', async (event) => {
+      const page = event.target.closest('s-button[data-page]');
+      if (page) { state.pagina = Number(page.dataset.page); return load(); }
+      const filter = event.target.closest('s-button[data-filter]');
+      if (filter) { state.filtro = filter.dataset.filter; state.pagina = 1; return load(); }
+      const btn = event.target.closest('s-button[data-action="toggle"]');
+      if (!btn) return;
+      if (data.enabled && !armed) {
+        armed = true;
+        toast('Desligar? O portal deixa de conseguir criar cupons. Clique de novo para confirmar.');
+        return;
+      }
+      armed = false;
+      btn.loading = true;
+      try {
+        const { message } = await CV.api(`${base}/ligar-desligar`, { method: 'POST', body: '{}' });
+        toast(message);
+      } catch (e) {
+        toast(e.message, true);
+      }
+      load();
+    });
+
+    load();
+  })();
+</script>

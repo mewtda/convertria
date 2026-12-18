@@ -24,6 +24,7 @@ Rails.application.routes.draw do
   namespace :integrations do
     match 'shopify/events', to: 'shopify_events#create', via: [:post, :options]
     post 'emails', to: 'emails#create'
+    post 'shopify/graphql', to: 'shopify#graphql'
   end
 
   # Botão da mensagem de recuperação de carrinho (API Oficial): leva ao checkout com o cupom aplicado.
@@ -64,6 +65,11 @@ Rails.application.routes.draw do
       post ':id/ignorar',     action: :ignore,  as: :ignore
       post ':id/estoque-lancado', action: :stock_posted, as: :stock_posted
       post 'estoque-automatico', action: :auto_stock, as: :auto_stock
+    end
+    scope 'mushrooms', controller: 'shopify/mushrooms', as: :mushrooms do
+      get  '/',              action: :page
+      get  'dados',          action: :data,   as: :data
+      post 'ligar-desligar', action: :toggle, as: :toggle
     end
     scope 'venda-entre-filiais', controller: 'shopify/branch_orders', as: :branch_orders do
       get  '/',               action: :page

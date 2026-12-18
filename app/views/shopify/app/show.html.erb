@@ -47,6 +47,19 @@
           </s-stack>
         </s-box>
         <% end %>
+        <% if @client.shopify_app_module?('mushrooms') %>
+        <s-box padding="base" border="base" borderRadius="base">
+          <s-stack gap="base">
+            <s-stack direction="inline" gap="small-200" alignItems="center">
+              <s-heading>Mushrooms</s-heading>
+              <% on = ShopifyProxy.enabled?(@client) %>
+              <s-badge tone="<%= on ? 'success' : 'warning' %>"><%= on ? 'Ligado' : 'Desligado' %></s-badge>
+            </s-stack>
+            <s-paragraph color="subdued">Cupons das trocas de Mushrooms do portal de assinaturas: brinde de graça e frete grátis com a assinatura.</s-paragraph>
+            <s-button href="<%= shopify_app_mushrooms_path(client_slug: @client.slug) %>" variant="primary">Abrir Mushrooms</s-button>
+          </s-stack>
+        </s-box>
+        <% end %>
       </s-grid>
     <% else %>
       <s-paragraph>Nenhum módulo está ativo no app da sua loja ainda. Fale com a equipe Convertria para ativar.</s-paragraph>

@@ -29,7 +29,10 @@
           <% if routine[:toggleable] %>
             <% routine_on = CustomAutomationSetting.for(@client, @current_tab).enabled?(default: routine.fetch(:enabled_by_default, true)) %>
             <span class="crm-tag <%= routine_on ? 'crm-tag--success' : 'crm-tag--neutral' %>">
-              <%= routine_on ? "Ligada · #{routine[:frequency]}" : 'Desligada — só roda quando você clicar em Rodar agora' %>
+              <%= if routine[:service].nil? then routine_on ? 'Ligada' : 'Desligada'
+                elsif routine_on then "Ligada · #{routine[:frequency]}"
+                else 'Desligada — só roda quando você clicar em Rodar agora'
+                end %>
             </span>
           <% elsif routine[:status_label] %>
             <span class="crm-tag crm-tag--neutral"><%= routine[:status_label] %></span>
@@ -39,6 +42,11 @@
         </div>
         <div class="automations-card__cta-row">
           <% if routine[:service].nil? %>
+            <% if routine[:toggleable] %>
+              <%= button_to routine_on ? 'Desligar' : 'Ligar', toggle_routine_custom_automations_path(kind: @current_tab),
+                            class: "crm-btn #{routine_on ? 'crm-btn--secondary' : 'crm-btn--primary'} automations-card__cta",
+                            onclick: routine_on ? "return confirm('Desligar? O portal deixa de conseguir criar cupons até ligar de novo.')" : nil %>
+            <% end %>
           <% elsif routine[:configurable] %>
             <%= link_to 'Configurar', edit_routine_custom_automations_path(kind: @current_tab),
                         class: 'crm-btn crm-btn--primary automations-card__cta' %>
