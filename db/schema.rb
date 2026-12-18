@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_16_120100) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_17_210100) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -1144,6 +1144,21 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_16_120100) do
     t.index ["shopify_event_id"], name: "index_shopify_events_on_shopify_event_id"
   end
 
+  create_table "shopify_proxy_calls", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.bigint "integration_user_id"
+    t.string "operation", null: false
+    t.string "status", null: false
+    t.jsonb "summary", default: {}, null: false
+    t.text "error_message"
+    t.integer "duration_ms"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id", "created_at"], name: "index_shopify_proxy_calls_on_client_id_and_created_at"
+    t.index ["client_id"], name: "index_shopify_proxy_calls_on_client_id"
+    t.index ["integration_user_id"], name: "index_shopify_proxy_calls_on_integration_user_id"
+  end
+
   create_table "size_chart_events", force: :cascade do |t|
     t.bigint "client_id", null: false
     t.bigint "size_chart_id"
@@ -1494,6 +1509,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_16_120100) do
   add_foreign_key "segments", "clients"
   add_foreign_key "shopify_events", "clients"
   add_foreign_key "shopify_events", "integration_users"
+  add_foreign_key "shopify_proxy_calls", "clients"
+  add_foreign_key "shopify_proxy_calls", "integration_users"
   add_foreign_key "size_chart_events", "clients"
   add_foreign_key "size_chart_events", "orders", on_delete: :cascade
   add_foreign_key "size_chart_events", "size_charts", on_delete: :nullify

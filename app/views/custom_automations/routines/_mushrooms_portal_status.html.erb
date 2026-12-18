@@ -1,0 +1,38 @@
+<% calls = @client.shopify_proxy_calls.recent.limit(100) %>
+<% coupons = @client.shopify_proxy_calls.coupons.where(created_at: 30.days.ago..) %>
+<% money = ->(v) { v.present? ? number_to_currency(v.to_d, unit: 'R$ ', separator: ',', delimiter: '.') : '—' } %>
+<div class="crm-card custom-automations-history">
+  <h2 class="custom-automations-history__title">Chamadas do portal</h2>
+  <p class="custom-automations-history__empty">
+    Últimos 30 dias: <strong><%= coupons.where(operation: 'discountCodeBasicCreate', status: 'ok').count %></strong> cupons de troca,
+    <strong><%= coupons.where(operation: 'discountCodeFreeShippingCreate', status: 'ok').count %></strong> de frete grátis e
+    <strong><%= @client.shopify_proxy_calls.where(created_at: 30.days.ago.., status: %w[error blocked]).count %></strong> chamadas com erro.
+    <% unless @client.shopify_configured? %><br><span class="tiny-transfer__error">A loja não está conectada ao Convertria: o portal não consegue criar cupons.</span><% end %>
+  </p>
+  <details class="custom-automations-history__empty">
+    <summary>Como o portal se conecta</summary>
+    O portal chama <code><%= request.base_url %>/integrations/shopify/graphql</code> com o token da integração do cliente
+    (o mesmo dos e-mails) e só pode: buscar e criar cliente, mexer em tags, criar e desativar cupons e consultar pedidos.
+  </details>
+  <% if calls.empty? %>
+    <p class="custom-automations-history__empty">Nenhuma chamada ainda.</p>
+  <% else %>
+    <div class="custom-automations-table-wrap">
+      <table class="crm-table">
+        <thead><tr><th>Quando</th><th>O quê</th><th>Cupom</th><th class="text-right">Valor</th><th>Situação</th></tr></thead>
+        <tbody>
+          <% calls.each do |c| %>
+            <tr>
+              <td><%= l(c.created_at, format: '%d/%m/%Y %H:%M') %></td>
+              <td><%= c.operation_label %><% if c.summary['title'].present? %><br><small><%= c.summary['title'] %></small><% end %></td>
+              <td><%= c.summary['code'].presence || '—' %></td>
+              <td class="text-right"><%= money.call(c.summary['amount']) %></td>
+              <td><span class="crm-tag crm-tag--<%= c.tag_class %>"><%= c.status_label %></span>
+                <% if c.error_message.present? %><br><small class="tiny-transfer__error"><%= c.error_message %></small><% end %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</div>

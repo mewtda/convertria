@@ -117,6 +117,20 @@ module CustomAutomations
         service: 'CustomAutomations::BranchOrder::Sync',
         status_partial: 'custom_automations/routines/tiny_branch_orders_status',
         client_keys: %w[fernandafarah]
+      },
+      # Sem rotina agendada: é a ponte que o portal da Mushin usa para criar os cupons (ShopifyProxy). A chave desliga.
+      # Também fica no app Shopify (módulo mushrooms).
+      'mushrooms_portal' => {
+        title: 'Mushrooms: cupons do portal de assinaturas',
+        tab_label: 'Mushrooms',
+        description: 'O portal tribe.bemushin.com cria pelo Convertria os cupons das trocas de Mushrooms: o cupom que deixa o ' \
+                     'brinde de graça e, quando a cliente escolhe receber junto com a assinatura, o cupom de frete grátis só dela. ' \
+                     'Também consulta os pedidos que usaram cada cupom. Tudo sai pelo app ConvertriaCRM da loja.',
+        icon: 'fa-solid fa-ticket',
+        toggleable: true,
+        enabled_by_default: true,
+        status_partial: 'custom_automations/routines/mushrooms_portal_status',
+        client_keys: %w[mushin]
       }
     }.freeze
 
