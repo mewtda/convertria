@@ -29,6 +29,19 @@
           </s-stack>
         </s-box>
         <% end %>
+        <% if @client.shopify_app_module?('tabela_medidas') %>
+        <s-box padding="base" border="base" borderRadius="base">
+          <s-stack gap="base">
+            <s-stack direction="inline" gap="small-200" alignItems="center">
+              <s-heading>Tabela de medidas</s-heading>
+              <% size_setting = @client.size_chart_setting %>
+              <s-badge tone="<%= size_setting&.active? ? 'success' : 'warning' %>"><%= size_setting&.active? ? 'Ativo' : 'Pausado' %></s-badge>
+            </s-stack>
+            <s-paragraph color="subdued">Tabela de medidas e provador “Descubra seu tamanho” nos produtos: veja quem usa, o tamanho indicado e se compraram nele.</s-paragraph>
+            <s-button href="<%= shopify_app_size_charts_path(client_slug: @client.slug) %>" variant="primary">Abrir Tabela de medidas</s-button>
+          </s-stack>
+        </s-box>
+        <% end %>
         <% if @client.shopify_app_module?('notas_entrada') %>
         <s-box padding="base" border="base" borderRadius="base">
           <s-stack gap="base">

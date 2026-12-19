@@ -75,7 +75,9 @@ class StoreIntegrationsController < ApplicationController
     'pedidos_filial' => { icon: 'fa-cart-arrow-down',
                           description: 'Pedido de venda de uma filial para a outra, quando enviado, vira ordem de compra na filial que comprou.' },
     'mushrooms' => { icon: 'fa-ticket',
-                     description: 'Cupons das trocas de Mushrooms do portal de assinaturas: brinde de graça e frete grátis com a assinatura.' }
+                     description: 'Cupons das trocas de Mushrooms do portal de assinaturas: brinde de graça e frete grátis com a assinatura.' },
+    'tabela_medidas' => { icon: 'fa-ruler',
+                          description: 'Tabela de medidas e provador “Descubra seu tamanho” nos produtos, com quem usa e se comprou no tamanho indicado.' }
   }.freeze
 
   def addons

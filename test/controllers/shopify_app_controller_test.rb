@@ -236,6 +236,57 @@ class ShopifyAppControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test 'size chart module: tabs, data, tables and pause/activate' do
+    get shopify_app_size_charts_path(client_slug: @client.slug)
+    assert_redirected_to shopify_app_path(client_slug: @client.slug), 'módulo desligado'
+
+    @client.update!(shopify_app_modules: %w[pre_venda tabela_medidas])
+    get shopify_app_path(client_slug: @client.slug)
+    assert_select "s-app-nav s-link[href='/shopify/apps/#{@client.slug}/tabela-de-medidas']", text: 'Tabela de medidas'
+    assert_match 'Abrir Tabela de medidas', response.body
+
+    [shopify_app_size_charts_path(client_slug: @client.slug), shopify_app_size_charts_tables_path(client_slug: @client.slug)].each do |path|
+      get path
+      assert_response :success
+      assert_select "s-button[href*='/crm/tabelas-de-medidas']", minimum: 1
+    end
+
+    get shopify_app_size_charts_data_path(client_slug: @client.slug, report: 'painel')
+    assert_response :unauthorized
+
+    get shopify_app_size_charts_data_path(client_slug: @client.slug, report: 'painel'), headers: bearer
+    assert_response :success
+    assert_nil response.parsed_body['setting']
+
+    post shopify_app_size_charts_toggle_path(client_slug: @client.slug), headers: bearer, as: :json, params: { active: true }
+    assert_equal true, response.parsed_body['active']
+    assert @client.reload.size_chart_setting.active?
+
+    chart = @client.size_charts.create!(name: 'Vestidos', measures: %w[busto cintura], product_types: ['Vestido'], rows: [
+      { 'size' => 'P/36', 'values' => { 'busto' => [84, 88], 'cintura' => [66, 70] } },
+      { 'size' => 'M/38-40', 'values' => { 'busto' => [88, 96], 'cintura' => [70, 78] } }
+    ])
+    @client.size_chart_events.create!(kind: 'open', size_chart: chart, product_handle: 'vestido-x', shopify_product_id: '9', created_at: Time.current)
+    @client.size_chart_events.create!(kind: 'recommend', size_chart: chart, product_handle: 'vestido-x', shopify_product_id: '9', size: 'P/36',
+                                      created_at: Time.current, inputs: { height: 165, weight: 56 })
+
+    get shopify_app_size_charts_data_path(client_slug: @client.slug, report: 'painel', periodo: '30'), headers: bearer
+    body = response.parsed_body
+    assert_equal [true, 1, 1, '30'], [body.dig('setting', 'active'), body.dig('totals', 'opens'), body.dig('totals', 'recommendations'), body.dig('period', 'key')]
+    assert_equal 'P/36', body.dig('products', 0, 'top_size')
+
+    get shopify_app_size_charts_data_path(client_slug: @client.slug, report: 'tabelas'), headers: bearer
+    table = response.parsed_body['charts'].sole
+    assert_equal ['Vestidos', %w[P/36 M/38-40], '84 - 88', 1, 1], [table['name'], table['rows'].pluck('size'), table.dig('rows', 0, 'values', 'busto'),
+                                                                   table['opens'], table['recommendations']]
+
+    get shopify_app_size_charts_data_path(client_slug: @client.slug, report: 'x'), headers: bearer
+    assert_response :not_found
+
+    post shopify_app_size_charts_toggle_path(client_slug: @client.slug), headers: bearer, as: :json, params: { active: false }
+    assert_not @client.size_chart_setting.reload.active?
+  end
+
   test 'order webhooks are accepted only with the store app signature' do
     body = { id: 1, line_items: [] }.to_json
     headers = { 'X-Shopify-Shop-Domain' => @client.shopify_shop_url, 'X-Shopify-Topic' => 'orders/create', 'Content-Type' => 'application/json' }

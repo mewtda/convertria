@@ -14,6 +14,7 @@ class Client < ApplicationRecord
   has_many :size_charts, dependent: :destroy
   has_many :size_chart_events, dependent: :delete_all
   has_one :size_chart_setting, dependent: :destroy
+  has_many :customer_wishlists, dependent: :delete_all
   has_many :whatsapp_quick_replies, dependent: :delete_all
   has_one :popup, dependent: :destroy
   has_one :back_in_stock_setting, dependent: :destroy
@@ -70,7 +71,7 @@ class Client < ApplicationRecord
   LOGO_MAX_SIZE = 2.megabytes
 
   encrypts :meta_access_token, :google_ads_refresh_token, :shopify_api_secret, :shopify_storefront_token,
-           :whatsapp_cloud_access_token, :nuvemshop_access_token, :shopify_refresh_token
+           :whatsapp_cloud_access_token, :nuvemshop_access_token, :shopify_refresh_token, :wishlist_secret
 
   # Token colado à mão no admin (app customizado da loja) não tem refresh: apaga o par do token que expira.
   before_save :clear_shopify_refresh_token, if: -> { will_save_change_to_shopify_access_token? && !will_save_change_to_shopify_refresh_token? }
@@ -161,9 +162,23 @@ class Client < ApplicationRecord
   # Módulos do app próprio da loja no admin da Shopify (Shopify::AppController). Cada cliente liga os seus.
   SHOPIFY_APP_MODULES = { 'pre_venda' => 'Pré-venda', 'de_volta_ao_estoque' => 'De volta ao estoque',
                           'notas_entrada' => 'Notas de Entrada', 'pedidos_filial' => 'Venda entre filiais',
-                          'mushrooms' => 'Mushrooms' }.freeze
+                          'mushrooms' => 'Mushrooms', 'tabela_medidas' => 'Tabela de medidas' }.freeze
 
   def shopify_app_module?(key) = shopify_app_modules.include?(key.to_s)
+
+  # Favoritos na loja: o tema assina o id da cliente logada com esta chave ({{ customer.id | hmac_sha256: '...' }}).
+  def valid_wishlist_signature?(customer_id, signature)
+    wishlist_secret.present? && signature.present? &&
+      ActiveSupport::SecurityUtils.secure_compare(OpenSSL::HMAC.hexdigest('SHA256', wishlist_secret, customer_id.to_s), signature.to_s)
+  end
+
+  # Só o site e o domínio Shopify da própria loja (mesma regra do provador e do Avise-me).
+  def storefront_origin?(origin)
+    return false if origin.blank?
+
+    host = ->(url) { URI.parse(url.match?(%r{\Ahttps?://}) ? url : "https://#{url}").host.to_s.delete_prefix('www.') rescue '' }
+    [site_url, shopify_shop_url].compact_blank.map(&host).include?(host.call(origin))
+  end
 
   # Textos da pré-venda (editáveis no app da loja). {dias} vira "8 dias"/"1 dia"; {data} vira a data de envio.
   PRE_SALE_TEXT_DEFAULTS = {

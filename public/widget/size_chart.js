@@ -190,8 +190,8 @@
         <div class="mwsz-head"><h2 class="mwsz-title">Tabela de medidas</h2><button type="button" class="mwsz-close" aria-label="Fechar">✕</button></div>
         <p class="mwsz-intro">Compare suas medidas com esta tabela. Medidas do corpo em cm.</p>
         <div class="mwsz-card">
-          <button type="button" class="mwsz-card__head" data-toggle><span>${escapeHtml(config.link_text)}</span><span class="mwsz-card__icon" data-icon>+</span></button>
-          <div class="mwsz-body" data-body hidden>
+          <button type="button" class="mwsz-card__head" data-toggle><span>${escapeHtml(config.link_text)}</span><span class="mwsz-card__icon" data-icon>×</span></button>
+          <div class="mwsz-body" data-body>
             <form class="mwsz-step" data-step="1" novalidate>
               <p class="mwsz-hint">Calculamos o seu tamanho com base nas suas medidas.</p>
               <label class="mwsz-label">Sua altura<input class="mwsz-input" name="height" inputmode="numeric" placeholder="0 cm" value="${escapeHtml(profile.height || "")}"></label>

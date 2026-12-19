@@ -1,0 +1,159 @@
+<% content_for :title, 'Tabela de medidas' %>
+<% crm_url = size_charts_url(aba: 'tabelas') %>
+<s-page heading="Tabela de medidas">
+  <s-section>
+    <s-stack direction="inline" gap="base" alignItems="center" justifyContent="space-between">
+      <s-stack gap="small-300">
+        <s-stack direction="inline" gap="small-200" alignItems="center">
+          <s-heading>Provador “Descubra seu tamanho” na loja</s-heading>
+          <s-badge id="status-badge">…</s-badge>
+        </s-stack>
+        <s-text color="subdued">Nos produtos com tabela, o cliente abre a tabela de medidas, informa altura e peso e recebe o tamanho indicado.</s-text>
+      </s-stack>
+      <s-stack direction="inline" gap="small-200">
+        <s-button href="<%= crm_url %>" target="_blank" icon="edit">Editar tabelas</s-button>
+        <s-button id="toggle" hidden></s-button>
+      </s-stack>
+    </s-stack>
+  </s-section>
+
+  <s-stack direction="inline" gap="small-200">
+    <% Shopify::SizeChartsController::TABS.each do |key, label| %>
+      <% href = key == 'painel' ? shopify_app_size_charts_path(client_slug: @client.slug) : shopify_app_size_charts_tables_path(client_slug: @client.slug) %>
+      <s-button href="<%= href %>" variant="<%= key == @tab ? 'primary' : 'secondary' %>"><%= label %></s-button>
+    <% end %>
+  </s-stack>
+
+  <div id="content">
+    <s-section><s-spinner accessibilityLabel="Carregando"></s-spinner></s-section>
+  </div>
+
+  <s-section heading="Tabelas, texto e cor do link">
+    <s-stack direction="inline" gap="base" alignItems="center" justifyContent="space-between">
+      <s-paragraph color="subdued">Criar e editar as tabelas (medidas por tamanho, a que produtos se aplicam), o texto e a cor do link “Descubra seu tamanho” ficam no Convertria.</s-paragraph>
+      <s-button href="<%= crm_url %>" target="_blank">Configurar no Convertria</s-button>
+    </s-stack>
+  </s-section>
+  <%= render 'shopify/app/footer' %>
+</s-page>
+
+<script>
+  (() => {
+    const base = '<%= shopify_app_size_charts_path(client_slug: @client.slug) %>';
+    const tab = '<%= @tab %>';
+    const $ = (id) => document.getElementById(id);
+    const state = { periodo: '30' };
+    let active = false;
+
+    const num = (n) => Number(n || 0).toLocaleString('pt-BR');
+    const pct = (n) => (n == null ? '–' : `${Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
+    const ratio = (a, b) => (b ? (a * 100) / b : null);
+    const metric = (label, value, hint = '') => `
+      <s-box padding="base" background="subdued" borderRadius="base">
+        <s-stack gap="small-300"><s-text color="subdued">${label}</s-text><s-heading>${value}</s-heading>${hint ? `<s-text color="subdued">${hint}</s-text>` : ''}</s-stack>
+      </s-box>`;
+    const grid = (html, min = 160) => `<s-grid gridTemplateColumns="repeat(auto-fit, minmax(${min}px, 1fr))" gap="base">${html}</s-grid>`;
+    const table = (headers, rows, empty) => (rows.length ? `
+      <s-table>
+        <s-table-header-row>${headers.map(([h, fmt], i) => `<s-table-header ${i === 0 ? 'listSlot="primary"' : ''} ${fmt ? `format="${fmt}"` : ''}>${h}</s-table-header>`).join('')}</s-table-header-row>
+        <s-table-body>${rows.map((cells) => `<s-table-row>${cells.map((c) => `<s-table-cell>${c ?? ''}</s-table-cell>`).join('')}</s-table-row>`).join('')}</s-table-body>
+      </s-table>` : `<s-paragraph color="subdued">${empty}</s-paragraph>`);
+    const periodSelect = (d) => `
+      <s-select label="Período" id="f-periodo">${Object.entries(d.period.presets).map(([k, v]) => `<s-option value="${k}" ${k === d.period.key ? 'selected' : ''}>${CV.esc(v)}</s-option>`).join('')}</s-select>`;
+
+    // Aberturas por dia (SVG simples, sem biblioteca).
+    const bars = (daily) => {
+      const values = daily.opens || [];
+      if (!values.some((v) => v > 0)) return '<s-paragraph color="subdued">Ninguém abriu a tabela no período.</s-paragraph>';
+      const max = Math.max(...values, 1);
+      const w = 100 / values.length;
+      return `
+        <svg viewBox="0 0 100 40" preserveAspectRatio="none" style="width:100%;height:160px;display:block">
+          ${values.map((v, i) => {
+            const h = (v / max) * 38;
+            return `<rect x="${i * w + w * 0.15}" y="${40 - h}" width="${w * 0.7}" height="${Math.max(h, 0.3)}" fill="${v ? '#5b3fd4' : '#e3e3e3'}"><title>${CV.esc(daily.labels[i])}: ${num(v)} aberturas, ${num(daily.recommendations[i])} recomendações</title></rect>`;
+          }).join('')}
+        </svg>`;
+    };
+
+    const views = {
+      painel: (d) => {
+        const t = d.totals;
+        return `
+          <s-section heading="Resultados · ${CV.esc(d.period.label)}">
+            <s-stack gap="base">
+              ${periodSelect(d)}
+              ${grid(metric('Abriram a tabela', num(t.opens))
+                + metric('Receberam um tamanho', num(t.recommendations), `${pct(ratio(t.recommendations, t.opens))} das aberturas`)
+                + metric('Selecionaram o tamanho', num(t.selects), `${pct(ratio(t.selects, t.recommendations))} das recomendações`)
+                + metric('Pedidos depois do provador', num(t.orders), `${num(t.units)} peças`)
+                + metric('Compraram o tamanho indicado', pct(t.match_rate), `${num(t.matched_units)} de ${num(t.units)} peças`)
+                + metric('Passaram do maior tamanho', num(t.above), 'falta tamanho maior'))}
+            </s-stack>
+          </s-section>
+          <s-section heading="Uso por dia">${bars(d.daily)}</s-section>
+          <s-section heading="Funil do provador">
+            ${grid(d.funnel.map((f) => metric(CV.esc(f.label), num(f.value), pct(ratio(f.value, t.opens)))).join(''))}
+          </s-section>
+          <s-section heading="Produtos em que mais usam">
+            ${table([['Produto'], ['Aberturas', 'numeric'], ['Recomendações', 'numeric'], ['Tamanho mais indicado'], ['Pedidos', 'numeric'], ['No tamanho indicado']],
+              d.products.map((p) => [
+                `<s-stack direction="inline" gap="small-200" alignItems="center">${p.image ? `<s-thumbnail src="${CV.esc(p.image)}" alt="" size="small-200"></s-thumbnail>` : ''}<s-text type="strong">${CV.esc(p.name)}</s-text></s-stack>`,
+                num(p.opens), num(p.recommendations), CV.esc(p.top_size || '–'), num(p.orders), pct(p.match_rate)]),
+              'Ninguém usou o provador neste período.')}
+          </s-section>`;
+      },
+      tabelas: (d) => (d.charts.length ? d.charts.map((c) => `
+        <s-section heading="${CV.esc(c.name)}">
+          <s-stack gap="base">
+            <s-stack direction="inline" gap="small-200" alignItems="center">
+              <s-badge tone="${c.active ? 'success' : 'warning'}">${c.active ? 'Ativa' : 'Inativa'}</s-badge>
+              ${c.gender ? `<s-badge>${CV.esc(c.gender)}</s-badge>` : ''}
+              <s-text color="subdued">Últimos 30 dias: ${num(c.opens)} aberturas · ${num(c.recommendations)} recomendações</s-text>
+            </s-stack>
+            <s-text color="subdued">Vale para: ${[
+              c.product_types.length ? `tipos ${c.product_types.map(CV.esc).join(', ')}` : '',
+              c.product_tags.length ? `tags ${c.product_tags.map(CV.esc).join(', ')}` : '',
+              c.product_ids ? `${num(c.product_ids)} produto(s) escolhido(s)` : ''].filter(Boolean).join(' · ') || 'nenhum produto ainda'}</s-text>
+            ${table([['Tamanho'], ...c.measures.map((m) => [CV.esc(m.label)])],
+              c.rows.map((r) => [`<s-text type="strong">${CV.esc(r.size)}</s-text>`, ...c.measures.map((m) => CV.esc(r.values[m.key]))]),
+              'Sem tamanhos.')}
+          </s-stack>
+        </s-section>`).join('') : `
+        <s-section><s-paragraph>Nenhuma tabela cadastrada ainda. As tabelas são criadas no Convertria.</s-paragraph></s-section>`),
+    };
+
+    const setActive = (value, exists = true) => {
+      active = value;
+      $('status-badge').setAttribute('tone', active ? 'success' : 'warning');
+      $('status-badge').textContent = exists ? (active ? 'Ativo' : 'Pausado') : 'Desligado';
+      $('toggle').textContent = active ? 'Pausar' : 'Ativar';
+      $('toggle').setAttribute('variant', active ? 'secondary' : 'primary');
+      $('toggle').hidden = false;
+    };
+
+    const render = (d) => {
+      setActive(d.setting?.active || false, !!d.setting);
+      $('content').innerHTML = views[tab](d);
+      const period = $('f-periodo');
+      if (period) period.addEventListener('change', (e) => { state.periodo = e.target.value; load(); });
+    };
+
+    const load = () => CV.api(`${base}/dados/${tab}?${CV.query(state)}`).then(render)
+      .catch((e) => { $('content').innerHTML = `<s-section><s-banner tone="critical">${CV.esc(e.message)}</s-banner></s-section>`; });
+
+    $('toggle').addEventListener('click', async () => {
+      $('toggle').loading = true;
+      try {
+        const d = await CV.api(`${base}/ativo`, { method: 'POST', body: JSON.stringify({ active: !active }) });
+        shopify.toast.show(d.active ? 'Provador ativado' : 'Provador pausado');
+        load();
+      } catch (e) {
+        shopify.toast.show(e.message, { isError: true });
+      } finally {
+        $('toggle').loading = false;
+      }
+    });
+    load();
+  })();
+</script>

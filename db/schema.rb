@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_17_210100) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_19_120100) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -515,6 +515,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_17_210100) do
     t.text "shopify_refresh_token"
     t.datetime "shopify_token_expires_at"
     t.datetime "shopify_refresh_token_expires_at"
+    t.text "wishlist_secret"
     t.index ["cart_link_domain"], name: "index_clients_on_cart_link_domain", unique: true
     t.index ["nuvemshop_store_id"], name: "index_clients_on_nuvemshop_store_id", unique: true, where: "(nuvemshop_store_id IS NOT NULL)"
     t.index ["shopify_shop_url"], name: "index_clients_on_shopify_shop_url", unique: true
@@ -600,6 +601,16 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_17_210100) do
     t.index ["client_id", "total_spent"], name: "index_customer_profiles_on_client_id_and_total_spent"
     t.index ["client_id"], name: "index_customer_profiles_on_client_id"
     t.index ["customer_id"], name: "index_customer_profiles_on_customer_id"
+  end
+
+  create_table "customer_wishlists", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.bigint "shopify_customer_id", null: false
+    t.string "product_ids", default: [], null: false, array: true
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id", "shopify_customer_id"], name: "index_customer_wishlists_on_client_id_and_shopify_customer_id", unique: true
+    t.index ["client_id"], name: "index_customer_wishlists_on_client_id"
   end
 
   create_table "customers", force: :cascade do |t|
@@ -1461,6 +1472,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_17_210100) do
   add_foreign_key "custom_automation_settings", "clients"
   add_foreign_key "customer_profiles", "clients"
   add_foreign_key "customer_profiles", "customers"
+  add_foreign_key "customer_wishlists", "clients"
   add_foreign_key "customers", "clients"
   add_foreign_key "email_events", "back_in_stock_alerts", on_delete: :cascade
   add_foreign_key "email_events", "campaign_recipients", on_delete: :cascade
