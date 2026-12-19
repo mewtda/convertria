@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3EEFF"/><stop offset="1" stop-color="#E4DAFF"/></linearGradient></defs><rect width="640" height="360" fill="url(#bg)"/><circle cx="560" cy="60" r="90" fill="#4A0FD6" opacity=".06"/><circle cx="70" cy="320" r="110" fill="#4A0FD6" opacity=".06"/>
+<g transform="translate(150 50)">
+  <rect width="190" height="260" rx="20" fill="#fff" stroke="#4A0FD6" stroke-width="6"/>
+  <rect x="18" y="18" width="154" height="160" rx="12" fill="#D9CCFF"/>
+  <path d="M95 60 c-20 0-30 14-30 14 l-26 18 12 22 14-8 v60 h60 v-60 l14 8 12-22 -26-18 s-10-14-30-14z" fill="#7A4DFF"/>
+  <rect x="18" y="196" width="120" height="14" rx="7" fill="#D9CCFF"/><rect x="18" y="222" width="70" height="14" rx="7" fill="#4A0FD6"/>
+  <path d="M140 30 h24 v36 l-12-9 -12 9z" fill="#4A0FD6"/>
+</g>
+<g transform="translate(380 90)">
+  <path d="M60 50 h80 v130 l-40-30 -40 30z" fill="#4A0FD6" stroke="#2B0880" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M100 118 l-22-20 a13 13 0 0 1 22-14 a13 13 0 0 1 22 14z" fill="#FFB547"/>
+  <circle cx="160" cy="44" r="26" fill="#22B573"/><text x="160" y="52" font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">+1</text>
+</g>
+</svg>

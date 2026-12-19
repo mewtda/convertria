@@ -287,6 +287,45 @@ class ShopifyAppControllerTest < ActionDispatch::IntegrationTest
     assert_not @client.size_chart_setting.reload.active?
   end
 
+  test 'wishlist module: tabs and data for panel, products and customers' do
+    get shopify_app_wishlists_path(client_slug: @client.slug)
+    assert_redirected_to shopify_app_path(client_slug: @client.slug), 'módulo desligado'
+
+    @client.update!(shopify_app_modules: %w[pre_venda favoritos])
+    get shopify_app_path(client_slug: @client.slug)
+    assert_select "s-app-nav s-link[href='/shopify/apps/#{@client.slug}/favoritos']", text: 'Favoritos'
+    assert_match 'Abrir Favoritos', response.body
+
+    [shopify_app_wishlists_path(client_slug: @client.slug), shopify_app_wishlists_products_path(client_slug: @client.slug),
+     shopify_app_wishlists_customers_path(client_slug: @client.slug)].each do |path|
+      get path
+      assert_response :success
+    end
+
+    get shopify_app_wishlists_data_path(client_slug: @client.slug, report: 'painel')
+    assert_response :unauthorized
+
+    Product.create!(client: @client, shopify_product_id: '111', shopify_variant_id: 'v1', shopify_product_name: 'Moletom Azul', sku: 'MA')
+    @client.customers.create!(shopify_customer_id: '42', name: 'Ana Souza', email: 'ana@example.com')
+    @client.wishlist_events.create!(kind: 'add', shopify_product_id: '111', visitor_id: 'v-1', created_at: Time.current)
+    @client.customer_wishlists.create!(shopify_customer_id: 42, product_ids: %w[111])
+
+    get shopify_app_wishlists_data_path(client_slug: @client.slug, report: 'painel', periodo: '30'), headers: bearer
+    body = response.parsed_body
+    assert_equal [1, 1, 1, '30'], [body.dig('totals', 'adds'), body.dig('totals', 'visitors'), body.dig('totals', 'customers'), body.dig('period', 'key')]
+    assert_equal ['Moletom Azul', 1, 1], [body.dig('products', 0, 'name'), body.dig('products', 0, 'adds'), body.dig('products', 0, 'saved')]
+
+    get shopify_app_wishlists_data_path(client_slug: @client.slug, report: 'produtos'), headers: bearer
+    assert_equal 'Moletom Azul', response.parsed_body.dig('products', 0, 'name')
+
+    get shopify_app_wishlists_data_path(client_slug: @client.slug, report: 'clientes', so: 'nao_comprou'), headers: bearer
+    customer = response.parsed_body['customers'].sole
+    assert_equal ['Ana Souza', ['Moletom Azul'], 0, '42'], [customer['name'], customer['products'], customer['bought'], customer['shopify_id']]
+
+    get shopify_app_wishlists_data_path(client_slug: @client.slug, report: 'x'), headers: bearer
+    assert_response :not_found
+  end
+
   test 'order webhooks are accepted only with the store app signature' do
     body = { id: 1, line_items: [] }.to_json
     headers = { 'X-Shopify-Shop-Domain' => @client.shopify_shop_url, 'X-Shopify-Topic' => 'orders/create', 'Content-Type' => 'application/json' }

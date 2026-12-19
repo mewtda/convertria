@@ -80,6 +80,12 @@ Rails.application.routes.draw do
       post ':id/conferencia', action: :resolve, as: :resolve
       post ':id/ignorar',     action: :ignore,  as: :ignore
     end
+    scope 'favoritos', controller: 'shopify/wishlists', as: :wishlists do
+      get  '/',             action: :page, tab: 'painel'
+      get  'produtos',      action: :page, tab: 'produtos', as: :products
+      get  'clientes',      action: :page, tab: 'clientes', as: :customers
+      get  'dados/:report', action: :data, as: :data
+    end
     scope 'tabela-de-medidas', controller: 'shopify/size_charts', as: :size_charts do
       get  '/',             action: :page, tab: 'painel'
       get  'tabelas',       action: :page, tab: 'tabelas', as: :tables
@@ -117,6 +123,7 @@ Rails.application.routes.draw do
     post 'size_chart/recommend', to: 'size_chart#recommend'
     post 'size_chart/select',    to: 'size_chart#pick'
     post 'wishlist/sync',        to: 'wishlist#sync'
+    post 'wishlist/event',       to: 'wishlist#event'
     get  'back_in_stock/config', to: 'back_in_stock#show_config'
     post 'back_in_stock/alerts', to: 'back_in_stock#create_alert'
     get  'back_in_stock/descadastrar/:token', to: 'back_in_stock_unsubscribes#show', as: :back_in_stock_unsubscribe
@@ -158,6 +165,7 @@ Rails.application.routes.draw do
     patch 'tabelas-de-medidas/provador', to: 'size_charts#update_settings', as: :size_chart_settings
     post  'tabelas-de-medidas/importar', to: 'size_charts#import_defaults', as: :import_size_charts
     resources :size_charts, path: 'tabelas-de-medidas', except: :show
+    get 'favoritos', to: 'wishlists#index', as: :wishlists
     get   'chat',                     to: 'chats#index', as: :chats
     get   'chat/poll',                to: 'chats#poll',  as: :poll_chats
     post  'chat/start',               to: 'chats#start', as: :start_chats

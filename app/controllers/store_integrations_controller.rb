@@ -77,7 +77,9 @@ class StoreIntegrationsController < ApplicationController
     'mushrooms' => { icon: 'fa-ticket',
                      description: 'Cupons das trocas de Mushrooms do portal de assinaturas: brinde de graça e frete grátis com a assinatura.' },
     'tabela_medidas' => { icon: 'fa-ruler',
-                          description: 'Tabela de medidas e provador “Descubra seu tamanho” nos produtos, com quem usa e se comprou no tamanho indicado.' }
+                          description: 'Tabela de medidas e provador “Descubra seu tamanho” nos produtos, com quem usa e se comprou no tamanho indicado.' },
+    'favoritos' => { icon: 'fa-bookmark',
+                     description: 'Bandeirinha de favoritos nos produtos: os mais favoritados e as clientes com favoritos na conta, e se já compraram.' }
   }.freeze
 
   def addons

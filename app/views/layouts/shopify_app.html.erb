@@ -49,6 +49,9 @@
         <% if @client.shopify_app_module?('tabela_medidas') %>
           <s-link href="<%= shopify_app_size_charts_path(client_slug: @client.slug) %>">Tabela de medidas</s-link>
         <% end %>
+        <% if @client.shopify_app_module?('favoritos') %>
+          <s-link href="<%= shopify_app_wishlists_path(client_slug: @client.slug) %>">Favoritos</s-link>
+        <% end %>
         <% if @client.shopify_app_module?('notas_entrada') %>
           <s-link href="<%= shopify_app_entry_notes_path(client_slug: @client.slug) %>">Notas de Entrada</s-link>
         <% end %>

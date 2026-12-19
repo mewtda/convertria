@@ -6,6 +6,7 @@
         <% if @client.shopify_app_module?('pre_venda') %>
         <s-box padding="base" border="base" borderRadius="base">
           <s-stack gap="base">
+            <s-image src="<%= image_url('shopify_app/pre_venda.svg') %>" alt="" aspectRatio="16/9" objectFit="cover" borderRadius="base"></s-image>
             <s-stack direction="inline" gap="small-200" alignItems="center">
               <s-heading>Pré-venda</s-heading>
               <% active = @client.pre_sale_variants.active.count %>
@@ -19,6 +20,7 @@
         <% if @client.shopify_app_module?('de_volta_ao_estoque') %>
         <s-box padding="base" border="base" borderRadius="base">
           <s-stack gap="base">
+            <s-image src="<%= image_url('shopify_app/de_volta_ao_estoque.svg') %>" alt="" aspectRatio="16/9" objectFit="cover" borderRadius="base"></s-image>
             <s-stack direction="inline" gap="small-200" alignItems="center">
               <s-heading>De volta ao estoque</s-heading>
               <% setting = @client.back_in_stock_setting %>
@@ -32,6 +34,7 @@
         <% if @client.shopify_app_module?('tabela_medidas') %>
         <s-box padding="base" border="base" borderRadius="base">
           <s-stack gap="base">
+            <s-image src="<%= image_url('shopify_app/tabela_medidas.svg') %>" alt="" aspectRatio="16/9" objectFit="cover" borderRadius="base"></s-image>
             <s-stack direction="inline" gap="small-200" alignItems="center">
               <s-heading>Tabela de medidas</s-heading>
               <% size_setting = @client.size_chart_setting %>
@@ -42,9 +45,24 @@
           </s-stack>
         </s-box>
         <% end %>
+        <% if @client.shopify_app_module?('favoritos') %>
+        <s-box padding="base" border="base" borderRadius="base">
+          <s-stack gap="base">
+            <s-image src="<%= image_url('shopify_app/favoritos.svg') %>" alt="" aspectRatio="16/9" objectFit="cover" borderRadius="base"></s-image>
+            <s-stack direction="inline" gap="small-200" alignItems="center">
+              <s-heading>Favoritos</s-heading>
+              <% with_favorites = @client.customer_wishlists.with_items.count %>
+              <% if with_favorites.positive? %><s-badge tone="success"><%= with_favorites %> <%= with_favorites == 1 ? 'cliente com favoritos' : 'clientes com favoritos' %></s-badge><% end %>
+            </s-stack>
+            <s-paragraph color="subdued">Bandeirinha de favoritos nos produtos: os mais favoritados, quem favoritou e se já comprou.</s-paragraph>
+            <s-button href="<%= shopify_app_wishlists_path(client_slug: @client.slug) %>" variant="primary">Abrir Favoritos</s-button>
+          </s-stack>
+        </s-box>
+        <% end %>
         <% if @client.shopify_app_module?('notas_entrada') %>
         <s-box padding="base" border="base" borderRadius="base">
           <s-stack gap="base">
+            <s-image src="<%= image_url('shopify_app/notas_entrada.svg') %>" alt="" aspectRatio="16/9" objectFit="cover" borderRadius="base"></s-image>
             <s-heading>Notas de Entrada</s-heading>
             <s-paragraph color="subdued">Transferências entre as filiais entram sozinhas no Tiny de destino. Confira cada nota e lance o estoque.</s-paragraph>
             <s-button href="<%= shopify_app_entry_notes_path(client_slug: @client.slug) %>" variant="primary">Abrir Notas de Entrada</s-button>
@@ -54,6 +72,7 @@
         <% if @client.shopify_app_module?('pedidos_filial') %>
         <s-box padding="base" border="base" borderRadius="base">
           <s-stack gap="base">
+            <s-image src="<%= image_url('shopify_app/pedidos_filial.svg') %>" alt="" aspectRatio="16/9" objectFit="cover" borderRadius="base"></s-image>
             <s-heading>Venda entre filiais</s-heading>
             <s-paragraph color="subdued">Pedido de venda de uma filial para a outra, quando enviado, vira ordem de compra na filial que comprou.</s-paragraph>
             <s-button href="<%= shopify_app_branch_orders_path(client_slug: @client.slug) %>" variant="primary">Abrir Venda entre filiais</s-button>
@@ -63,6 +82,7 @@
         <% if @client.shopify_app_module?('mushrooms') %>
         <s-box padding="base" border="base" borderRadius="base">
           <s-stack gap="base">
+            <s-image src="<%= image_url('shopify_app/mushrooms.svg') %>" alt="" aspectRatio="16/9" objectFit="cover" borderRadius="base"></s-image>
             <s-stack direction="inline" gap="small-200" alignItems="center">
               <s-heading>Mushrooms</s-heading>
               <% on = ShopifyProxy.enabled?(@client) %>

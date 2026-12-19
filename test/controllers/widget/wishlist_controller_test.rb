@@ -37,4 +37,20 @@ class Widget::WishlistControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert_equal 0, CustomerWishlist.count
   end
+
+  test 'registra favoritar e desfavoritar de qualquer visitante; cliente só com assinatura válida' do
+    post '/widget/wishlist/event', params: { shop: @client.slug, kind: 'add', product_id: '55', visitor_id: 'v1' }, as: :json, headers: @origin
+    assert_response :no_content
+    post '/widget/wishlist/event', params: { shop: @client.slug, kind: 'remove', product_id: '55', visitor_id: 'v1', customer_id: '123',
+                                             signature: OpenSSL::HMAC.hexdigest('SHA256', 'segredo', '123') }, as: :json, headers: @origin
+    post '/widget/wishlist/event', params: { shop: @client.slug, kind: 'add', product_id: '56', customer_id: '9', signature: 'x' },
+                                   as: :json, headers: @origin
+    assert_equal [['add', nil], ['remove', 123], ['add', nil]], @client.wishlist_events.order(:id).pluck(:kind, :shopify_customer_id)
+
+    post '/widget/wishlist/event', params: { shop: @client.slug, kind: 'apagar', product_id: '55' }, as: :json, headers: @origin
+    assert_response :unprocessable_entity
+    post '/widget/wishlist/event', params: { shop: @client.slug, kind: 'add', product_id: '55' }, as: :json,
+                                   headers: { 'Origin' => 'https://evil.example' }
+    assert_response :forbidden
+  end
 end

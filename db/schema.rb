@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_19_120100) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_19_130100) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -609,6 +609,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_19_120100) do
     t.string "product_ids", default: [], null: false, array: true
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "shopify_synced_at"
+    t.string "shopify_error"
     t.index ["client_id", "shopify_customer_id"], name: "index_customer_wishlists_on_client_id_and_shopify_customer_id", unique: true
     t.index ["client_id"], name: "index_customer_wishlists_on_client_id"
   end
@@ -1432,6 +1434,17 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_19_120100) do
     t.index ["client_id"], name: "index_whatsapp_templates_on_client_id"
   end
 
+  create_table "wishlist_events", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.string "shopify_product_id", null: false
+    t.string "kind", null: false
+    t.string "visitor_id"
+    t.bigint "shopify_customer_id"
+    t.datetime "created_at", null: false
+    t.index ["client_id", "created_at"], name: "index_wishlist_events_on_client_id_and_created_at"
+    t.index ["client_id", "shopify_product_id"], name: "index_wishlist_events_on_client_id_and_shopify_product_id"
+  end
+
   add_foreign_key "abandoned_checkouts", "clients"
   add_foreign_key "abandoned_checkouts", "customers"
   add_foreign_key "abandoned_checkouts", "whatsapp_templates", on_delete: :nullify
@@ -1545,4 +1558,5 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_19_120100) do
   add_foreign_key "whatsapp_chats", "users", column: "assigned_user_id", on_delete: :nullify
   add_foreign_key "whatsapp_quick_replies", "clients"
   add_foreign_key "whatsapp_templates", "clients"
+  add_foreign_key "wishlist_events", "clients"
 end

@@ -1,0 +1,116 @@
+<% content_for :title, 'Favoritos' %>
+<s-page heading="Favoritos">
+  <s-section>
+    <s-stack gap="small-300">
+      <s-heading>Bandeirinha de favoritos nos produtos</s-heading>
+      <s-text color="subdued">Quem favorita um produto na loja aparece aqui. Clientes logadas têm os favoritos salvos na conta, em qualquer aparelho.</s-text>
+    </s-stack>
+  </s-section>
+
+  <s-stack direction="inline" gap="small-200">
+    <% Shopify::WishlistsController::TABS.each do |key, label| %>
+      <% href = { 'painel' => shopify_app_wishlists_path(client_slug: @client.slug),
+                  'produtos' => shopify_app_wishlists_products_path(client_slug: @client.slug),
+                  'clientes' => shopify_app_wishlists_customers_path(client_slug: @client.slug) }[key] %>
+      <s-button href="<%= href %>" variant="<%= key == @tab ? 'primary' : 'secondary' %>"><%= label %></s-button>
+    <% end %>
+  </s-stack>
+
+  <div id="content">
+    <s-section><s-spinner accessibilityLabel="Carregando"></s-spinner></s-section>
+  </div>
+  <%= render 'shopify/app/footer' %>
+</s-page>
+
+<script>
+  (() => {
+    const base = '<%= shopify_app_wishlists_path(client_slug: @client.slug) %>';
+    const tab = '<%= @tab %>';
+    const $ = (id) => document.getElementById(id);
+    const state = { periodo: '30', so: '' };
+
+    const num = (n) => Number(n || 0).toLocaleString('pt-BR');
+    const metric = (label, value, hint = '') => `
+      <s-box padding="base" background="subdued" borderRadius="base">
+        <s-stack gap="small-300"><s-text color="subdued">${label}</s-text><s-heading>${value}</s-heading>${hint ? `<s-text color="subdued">${hint}</s-text>` : ''}</s-stack>
+      </s-box>`;
+    const grid = (html, min = 160) => `<s-grid gridTemplateColumns="repeat(auto-fit, minmax(${min}px, 1fr))" gap="base">${html}</s-grid>`;
+    const table = (headers, rows, empty) => (rows.length ? `
+      <s-table>
+        <s-table-header-row>${headers.map(([h, fmt], i) => `<s-table-header ${i === 0 ? 'listSlot="primary"' : ''} ${fmt ? `format="${fmt}"` : ''}>${h}</s-table-header>`).join('')}</s-table-header-row>
+        <s-table-body>${rows.map((cells) => `<s-table-row>${cells.map((c) => `<s-table-cell>${c ?? ''}</s-table-cell>`).join('')}</s-table-row>`).join('')}</s-table-body>
+      </s-table>` : `<s-paragraph color="subdued">${empty}</s-paragraph>`);
+    const periodSelect = (d) => `
+      <s-select label="Período" id="f-periodo">${Object.entries(d.period.presets).map(([k, v]) => `<s-option value="${k}" ${k === d.period.key ? 'selected' : ''}>${CV.esc(v)}</s-option>`).join('')}</s-select>`;
+    const product = (p) => `<s-stack direction="inline" gap="small-200" alignItems="center">${p.image ? `<s-thumbnail src="${CV.esc(p.image)}" alt="" size="small-200"></s-thumbnail>` : ''}<s-text type="strong">${CV.esc(p.name)}</s-text></s-stack>`;
+    const productsTable = (list) => table(
+      [['Produto'], ['Favoritadas', 'numeric'], ['Desfavoritadas', 'numeric'], ['Salvos nas contas', 'numeric'], ['Comprados depois', 'numeric']],
+      list.map((p) => [product(p), num(p.adds), num(p.removes), num(p.saved), num(p.bought)]),
+      'Ninguém favoritou produtos neste período.');
+
+    const bars = (daily) => {
+      if (!daily.some((d) => d.value > 0)) return '<s-paragraph color="subdued">Ninguém favoritou no período.</s-paragraph>';
+      const max = Math.max(...daily.map((d) => d.value), 1);
+      const w = 100 / daily.length;
+      return `
+        <svg viewBox="0 0 100 40" preserveAspectRatio="none" style="width:100%;height:160px;display:block">
+          ${daily.map((d, i) => {
+            const h = (d.value / max) * 38;
+            return `<rect x="${i * w + w * 0.15}" y="${40 - h}" width="${w * 0.7}" height="${Math.max(h, 0.3)}" fill="${d.value ? '#5b3fd4' : '#e3e3e3'}"><title>${CV.esc(d.label)}: ${num(d.value)}</title></rect>`;
+          }).join('')}
+        </svg>`;
+    };
+
+    const views = {
+      painel: (d) => {
+        const t = d.totals;
+        return `
+          <s-section heading="Resultados · ${CV.esc(d.period.label)}">
+            <s-stack gap="base">
+              ${periodSelect(d)}
+              ${grid(metric('Favoritadas', num(t.adds))
+                + metric('Desfavoritadas', num(t.removes))
+                + metric('Pessoas que favoritaram', num(t.visitors), 'logadas ou não')
+                + metric('Clientes com favoritos na conta', num(t.customers), `${num(t.saved)} produtos salvos hoje`))}
+            </s-stack>
+          </s-section>
+          <s-section heading="Favoritadas por dia">${bars(d.daily)}</s-section>
+          <s-section heading="Produtos mais favoritados">${productsTable(d.products)}</s-section>`;
+      },
+      produtos: (d) => `
+        <s-section heading="Produtos · ${CV.esc(d.period.label)}">
+          <s-stack gap="base">${periodSelect(d)}${productsTable(d.products)}</s-stack>
+        </s-section>`,
+      clientes: (d) => {
+        const accessError = d.customers.some((c) => /access|scope/i.test(c.error || ''));
+        return `
+          ${accessError ? '<s-section><s-banner tone="warning">Para gravar os favoritos na ficha da cliente na Shopify, libere a permissão write_customers no app ConvertriaCRM da loja.</s-banner></s-section>' : ''}
+          <s-section heading="Clientes com favoritos">
+            <s-stack gap="base">
+              <s-checkbox id="f-so" label="Só quem não comprou nenhum favorito" ${state.so ? 'checked' : ''}></s-checkbox>
+              ${table([['Cliente'], ['Favoritos'], ['Comprou?'], ['Atualizado'], ['Na ficha da Shopify']],
+                d.customers.map((c) => [
+                  `<s-stack gap="small-100"><s-text type="strong">${CV.esc(c.name)}</s-text><s-text color="subdued">${CV.esc([c.email, c.phone].filter(Boolean).join(' · '))}</s-text></s-stack>`,
+                  CV.esc(c.products.join(', ')),
+                  c.bought ? `<s-badge tone="success">Sim (${num(c.bought)})</s-badge>` : '<s-badge>Não</s-badge>',
+                  CV.esc(c.updated_at),
+                  c.error ? `<s-badge tone="critical">Erro</s-badge>` : (c.synced_at ? `Gravado ${CV.esc(c.synced_at)}` : 'Pendente')]),
+                state.so ? 'Todas as clientes com favoritos já compraram um deles.' : 'Nenhuma cliente logada salvou favoritos ainda.')}
+            </s-stack>
+          </s-section>`;
+      },
+    };
+
+    const render = (d) => {
+      $('content').innerHTML = views[tab](d);
+      const period = $('f-periodo');
+      if (period) period.addEventListener('change', (e) => { state.periodo = e.target.value; load(); });
+      const so = $('f-so');
+      if (so) so.addEventListener('change', (e) => { state.so = e.target.checked ? 'nao_comprou' : ''; load(); });
+    };
+
+    const load = () => CV.api(`${base}/dados/${tab}?${CV.query(state)}`).then(render)
+      .catch((e) => { $('content').innerHTML = `<s-section><s-banner tone="critical">${CV.esc(e.message)}</s-banner></s-section>`; });
+    load();
+  })();
+</script>
