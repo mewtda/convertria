@@ -80,6 +80,12 @@ Rails.application.routes.draw do
       post ':id/conferencia', action: :resolve, as: :resolve
       post ':id/ignorar',     action: :ignore,  as: :ignore
     end
+    scope 'tabela-de-medidas', controller: 'shopify/size_charts', as: :size_charts do
+      get  '/',             action: :page, tab: 'painel'
+      get  'tabelas',       action: :page, tab: 'tabelas', as: :tables
+      get  'dados/:report', action: :data,   as: :data
+      post 'ativo',         action: :toggle, as: :toggle
+    end
     scope 'de-volta-ao-estoque', controller: 'shopify/back_in_stock', as: :back_in_stock do
       get  '/',               action: :page, tab: 'painel'
       get  'produtos',        action: :page, tab: 'produtos',  as: :products
@@ -110,6 +116,7 @@ Rails.application.routes.draw do
     post 'size_chart/open',      to: 'size_chart#open'
     post 'size_chart/recommend', to: 'size_chart#recommend'
     post 'size_chart/select',    to: 'size_chart#pick'
+    post 'wishlist/sync',        to: 'wishlist#sync'
     get  'back_in_stock/config', to: 'back_in_stock#show_config'
     post 'back_in_stock/alerts', to: 'back_in_stock#create_alert'
     get  'back_in_stock/descadastrar/:token', to: 'back_in_stock_unsubscribes#show', as: :back_in_stock_unsubscribe
