@@ -6,6 +6,9 @@ module BuscaFrete
     module_function
 
     def decode(token)
+      # Com segredo vazio o JWT aceitaria um token forjado por qualquer pessoa.
+      raise Invalid, 'app não configurado' if BuscaFrete.api_secret.blank? || BuscaFrete.api_key.blank?
+
       payload, = JWT.decode(token, BuscaFrete.api_secret, true,
                             algorithm: 'HS256', aud: BuscaFrete.api_key, verify_aud: true, leeway: 10)
       shop = URI.parse(payload['dest'].to_s).host.to_s
