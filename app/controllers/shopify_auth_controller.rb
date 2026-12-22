@@ -20,7 +20,7 @@ class ShopifyAuthController < ApplicationController
     state = verifier.generate(@client.id, expires_in: STATE_EXPIRY)
 
     redirect_to(
-      "https://#{shop}/admin/oauth/authorize?client_id=#{@client.shopify_api_key}&scope=#{SCOPE}&redirect_uri=#{shopify_callback_url}&state=#{state}",
+      "https://#{shop}/admin/oauth/authorize?client_id=#{@client.shopify_api_key}&scope=#{scope}&redirect_uri=#{shopify_callback_url}&state=#{state}",
       allow_other_host: true
     )
   end
@@ -44,6 +44,9 @@ class ShopifyAuthController < ApplicationController
   end
 
   private
+
+  # Editar produtos só é pedido às lojas com o módulo que grava as fotos de cada cor no produto.
+  def scope = @client.shopify_app_module?('imagens_variacao') ? "#{SCOPE},write_products" : SCOPE
 
   def set_client
     @client = Client.find(params[:id])

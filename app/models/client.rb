@@ -164,7 +164,8 @@ class Client < ApplicationRecord
   SHOPIFY_APP_MODULES = { 'pre_venda' => 'Pré-venda', 'de_volta_ao_estoque' => 'De volta ao estoque',
                           'notas_entrada' => 'Notas de Entrada', 'pedidos_filial' => 'Venda entre filiais',
                           'mushrooms' => 'Mushrooms', 'tabela_medidas' => 'Tabela de medidas',
-                          'favoritos' => 'Favoritos' }.freeze
+                          'favoritos' => 'Favoritos', 'imagens_variacao' => 'Imagens por variação',
+                          'variantes_colecao' => 'Variantes na coleção' }.freeze
 
   def shopify_app_module?(key) = shopify_app_modules.include?(key.to_s)
 

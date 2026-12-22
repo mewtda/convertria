@@ -1,0 +1,70 @@
+<% content_for :title, 'Variantes na coleção' %>
+<s-page heading="Variantes na coleção">
+  <s-section>
+    <s-stack gap="base">
+      <s-paragraph>Nas páginas de coleção, cada cor do produto vira um card com a foto, o preço e o link daquela cor.</s-paragraph>
+      <s-switch data-setting="ativo" label="Mostrar um card por cor" disabled></s-switch>
+    </s-stack>
+  </s-section>
+  <s-section heading="Cards">
+    <s-stack gap="base">
+      <s-text-field id="options" label="Opção que separa os cards" details="O nome igual ao do produto. Para mais de um, separe por vírgula: Cor, Estampa." disabled></s-text-field>
+      <s-switch data-setting="titulo_com_cor" label="Mostrar a cor no nome" details="Calça Reta - Marrom" disabled></s-switch>
+      <s-switch data-setting="misturar" label="Espalhar as cores" details="Mostra primeiro uma cor de cada produto da página, depois as outras. Desligado, as cores do mesmo produto ficam lado a lado." disabled></s-switch>
+    </s-stack>
+  </s-section>
+  <s-section heading="Esconder">
+    <s-stack gap="base">
+      <s-switch data-setting="ocultar_esgotados" label="Cores esgotadas" details="Se todas as cores esgotarem, o produto continua com um card só." disabled></s-switch>
+      <s-switch data-setting="ocultar_sem_foto" label="Cores sem foto própria" details="Desligado, elas mostram a foto principal do produto." disabled></s-switch>
+    </s-stack>
+  </s-section>
+  <s-section heading="Coleções">
+    <s-stack gap="base">
+      <s-paragraph color="subdued">Desmarque as coleções que devem continuar com um card por produto.</s-paragraph>
+      <div id="collections"><s-spinner accessibilityLabel="Carregando"></s-spinner></div>
+    </s-stack>
+  </s-section>
+  <s-section>
+    <s-stack direction="inline" gap="base" alignItems="center" justifyContent="end">
+      <s-button id="save" variant="primary" disabled>Salvar</s-button>
+    </s-stack>
+  </s-section>
+  <%= render 'shopify/app/footer' %>
+</s-page>
+
+<script>
+  (() => {
+    const base = '<%= shopify_app_collection_variants_path(client_slug: @client.slug) %>';
+    const $ = (id) => document.getElementById(id);
+    const switches = [...document.querySelectorAll('[data-setting]')];
+    const show = (s) => {
+      switches.forEach((el) => { el.checked = s[el.dataset.setting]; el.disabled = false; });
+      $('options').value = s.opcoes.join(', ');
+      $('options').disabled = $('save').disabled = false;
+    };
+
+    CV.api(`${base}/dados`).then(({ settings, collections }) => {
+      show(settings);
+      const off = new Set(settings.colecoes_desligadas);
+      $('collections').innerHTML = collections.length
+        ? `<s-stack gap="small-200">${collections.map((c) => `<s-checkbox data-collection="${CV.esc(c.handle)}" label="${CV.esc(c.title)} (${c.products})" ${off.has(c.handle) ? '' : 'checked'}></s-checkbox>`).join('')}</s-stack>`
+        : '<s-paragraph color="subdued">A loja ainda não tem coleções.</s-paragraph>';
+    }).catch((e) => { $('collections').innerHTML = `<s-banner tone="critical">${CV.esc(e.message)}</s-banner>`; });
+
+    $('save').addEventListener('click', async () => {
+      const settings = Object.fromEntries(switches.map((el) => [el.dataset.setting, el.checked]));
+      settings.opcoes = $('options').value.split(',');
+      settings.colecoes_desligadas = [...document.querySelectorAll('[data-collection]')].filter((el) => !el.checked).map((el) => el.dataset.collection);
+      $('save').loading = true;
+      try {
+        show((await CV.api(`${base}/configuracoes`, { method: 'POST', body: JSON.stringify({ settings }) })).settings);
+        shopify.toast.show('Configuração salva');
+      } catch (e) {
+        shopify.toast.show(e.message, { isError: true });
+      } finally {
+        $('save').loading = false;
+      }
+    });
+  })();
+</script>

@@ -1,0 +1,284 @@
+<% content_for :title, 'Imagens por variação' %>
+<style>
+  .vi-row { border-top: 1px solid #e3e3e3; padding: 14px 0; }
+  .vi-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+  .vi-strip, .vi-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .vi-photo { position: relative; width: 72px; height: 96px; padding: 0; border: 2px solid #e3e3e3; border-radius: 8px; background: #f7f7f7; overflow: hidden; cursor: pointer; }
+  .vi-photo img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .vi-photo[aria-pressed="true"] { border-color: #303030; }
+  .vi-photo:focus-visible { outline: 2px solid #005bd3; outline-offset: 2px; }
+  .vi-photo.is-dragging { opacity: .4; }
+  .vi-strip .vi-photo { cursor: grab; }
+  .vi-tag { position: absolute; left: 4px; bottom: 4px; max-width: calc(100% - 8px); padding: 1px 5px; border-radius: 6px; background: rgba(0,0,0,.72); color: #fff; font-size: 11px; line-height: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vi-grid { margin-top: 10px; padding: 12px; border-radius: 10px; background: #f3f3f3; }
+</style>
+<s-page heading="Imagens por variação">
+  <s-section>
+    <s-stack gap="base">
+      <s-paragraph>Diga quais fotos são de cada cor. Na página do produto, a cliente escolhe a cor e a galeria mostra só as fotos dela.</s-paragraph>
+      <s-switch id="active" label="Mostrar só as fotos da cor escolhida" disabled></s-switch>
+      <s-switch id="hide" label="Esconder fotos sem cor" details="Desligado, as fotos que não são de nenhuma cor aparecem em todas." disabled></s-switch>
+    </s-stack>
+  </s-section>
+
+  <div id="editor" hidden>
+    <s-section>
+      <s-stack gap="base">
+        <s-stack direction="inline" gap="base" alignItems="center" justifyContent="space-between">
+          <s-heading id="editor-title"></s-heading>
+          <s-stack direction="inline" gap="small-200">
+            <s-button id="suggest-ordem">Preencher pela ordem das fotos</s-button>
+            <s-button id="suggest-nomes">Preencher pelo nome das fotos</s-button>
+          </s-stack>
+        </s-stack>
+        <s-select id="option" label="As fotos mudam por"></s-select>
+        <s-text color="subdued">Clique em “Escolher fotos” e marque as da cor. Arraste as escolhidas para mudar a ordem.</s-text>
+        <div id="rows"></div>
+        <s-stack direction="inline" gap="base" justifyContent="end">
+          <s-button id="cancel">Cancelar</s-button>
+          <s-button id="save" variant="primary">Salvar</s-button>
+        </s-stack>
+      </s-stack>
+    </s-section>
+  </div>
+
+  <s-section heading="Preencher vários produtos de uma vez">
+    <s-stack gap="base">
+      <s-select id="bulk-method" label="Como descobrir a cor de cada foto">
+        <s-option value="ordem">Pela ordem: a foto da variante abre o grupo e as seguintes são da mesma cor</s-option>
+        <s-option value="nomes">Pelo nome: a cor está no texto alternativo ou no nome do arquivo</s-option>
+      </s-select>
+      <s-checkbox id="bulk-overwrite" label="Refazer também os produtos já configurados"></s-checkbox>
+      <s-stack direction="inline" gap="base" alignItems="center">
+        <s-button id="bulk-run">Preencher todos os produtos</s-button>
+        <s-text id="bulk-status" color="subdued"></s-text>
+      </s-stack>
+      <div id="bulk-skipped"></div>
+    </s-stack>
+  </s-section>
+
+  <s-section heading="Produtos">
+    <s-stack gap="base">
+      <s-search-field id="search" label="Buscar produto" labelAccessibilityVisibility="exclusive" placeholder="Buscar produto"></s-search-field>
+      <div id="list"><s-spinner accessibilityLabel="Carregando"></s-spinner></div>
+      <s-button id="more" hidden>Carregar mais</s-button>
+    </s-stack>
+  </s-section>
+  <%= render 'shopify/app/footer' %>
+</s-page>
+
+<script>
+  (() => {
+    const base = '<%= shopify_app_variant_images_path(client_slug: @client.slug) %>';
+    const $ = (id) => document.getElementById(id);
+    const { esc } = CV;
+    const fail = (e) => shopify.toast.show(e.message, { isError: true });
+    const post = (path, body) => CV.api(`${base}${path}`, { method: 'POST', body: JSON.stringify(body) });
+    const thumb = (url, width) => (url ? `${url}${url.includes('?') ? '&' : '?'}width=${width}` : '');
+
+    /* ---------- Configurações ---------- */
+    const showSettings = (s) => {
+      $('active').checked = s.ativo;
+      $('hide').checked = s.ocultar_sem_atribuicao;
+      $('active').disabled = $('hide').disabled = false;
+    };
+    const saveSettings = async () => {
+      const before = { ativo: $('active').checked, ocultar_sem_atribuicao: $('hide').checked };
+      $('active').disabled = $('hide').disabled = true;
+      try {
+        showSettings((await post('/configuracoes', { settings: before })).settings);
+        shopify.toast.show('Configuração salva');
+      } catch (e) {
+        fail(e);
+        CV.api(`${base}/dados`).then((d) => showSettings(d.settings)).catch(() => {});
+      }
+    };
+    $('active').addEventListener('change', saveSettings);
+    $('hide').addEventListener('change', saveSettings);
+
+    /* ---------- Lista ---------- */
+    let rows = [];
+    let next = null;
+    let request = 0;
+    const renderList = () => {
+      if (!rows.length) {
+        $('list').innerHTML = '<s-paragraph color="subdued">Nenhum produto encontrado.</s-paragraph>';
+        return;
+      }
+      $('list').innerHTML = `<s-table>
+        <s-table-header-row><s-table-header listSlot="primary">Produto</s-table-header><s-table-header format="numeric">Fotos</s-table-header><s-table-header>Situação</s-table-header><s-table-header></s-table-header></s-table-header-row>
+        <s-table-body>${rows.map((p) => {
+          const usable = p.media > 0 && p.options.some((o) => o.values.length > 1);
+          return `<s-table-row>
+            <s-table-cell><s-stack direction="inline" gap="base" alignItems="center"><s-thumbnail size="small" alt="" src="${esc(thumb(p.image, 100))}"></s-thumbnail><s-text>${esc(p.title)}</s-text></s-stack></s-table-cell>
+            <s-table-cell>${p.media}</s-table-cell>
+            <s-table-cell>${p.configured ? '<s-badge tone="success">Configurado</s-badge>' : '<s-badge>Não configurado</s-badge>'}</s-table-cell>
+            <s-table-cell><s-button variant="tertiary" data-edit="${p.id}" ${usable ? '' : 'disabled'}>Escolher fotos</s-button></s-table-cell>
+          </s-table-row>`;
+        }).join('')}</s-table-body></s-table>`;
+    };
+    const load = async (more = false) => {
+      const current = ++request;
+      $('more').loading = more;
+      try {
+        const data = await CV.api(`${base}/produtos?${CV.query({ q: $('search').value, after: more ? next : '' })}`);
+        if (current !== request) return;
+        rows = more ? rows.concat(data.products) : data.products;
+        next = data.next;
+        renderList();
+        $('more').hidden = !next;
+      } catch (e) {
+        if (current === request) $('list').innerHTML = `<s-banner tone="critical">${esc(e.message)}</s-banner>`;
+      } finally {
+        $('more').loading = false;
+      }
+    };
+    let typing;
+    $('search').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => load(), 350); });
+    $('more').addEventListener('click', () => load(true));
+    $('list').addEventListener('click', (e) => {
+      const button = e.target.closest('[data-edit]');
+      if (button) openEditor(button.dataset.edit);
+    });
+
+    /* ---------- Editor ---------- */
+    let product = null;
+    let chosen = {};
+    let openValue = null;
+    const option = () => product.options.find((o) => o.name === $('option').value);
+    const photo = (media, attrs, tag) => `<button type="button" class="vi-photo" ${attrs}><img src="${esc(thumb(media.url, 160))}" alt="${esc(media.alt)}">${tag ? `<span class="vi-tag">${esc(tag)}</span>` : ''}</button>`;
+
+    const renderRows = () => {
+      const byId = Object.fromEntries(product.media.map((m) => [m.id, m]));
+      $('rows').innerHTML = option().values.map((value, i) => {
+        const ids = chosen[value] || [];
+        const owner = (id) => option().values.find((v) => v !== value && (chosen[v] || []).includes(id));
+        return `<div class="vi-row">
+          <div class="vi-head"><s-text type="strong">${esc(value)}</s-text><s-button data-open="${i}">${openValue === value ? 'Fechar' : 'Escolher fotos'}</s-button></div>
+          <div class="vi-strip" data-value="${i}">${ids.length ? ids.map((id) => photo(byId[id], `draggable="true" data-drag="${id}" aria-label="Foto de ${esc(value)}"`)).join('') : '<s-text color="subdued">Nenhuma foto. Esta cor mostra a galeria inteira.</s-text>'}</div>
+          ${openValue === value ? `<div class="vi-grid" data-value="${i}">${product.media.map((m) => photo(m, `data-pick="${m.id}" aria-pressed="${ids.includes(m.id)}"`, owner(m.id))).join('')}</div>` : ''}
+        </div>`;
+      }).join('');
+    };
+    const useAssignment = (assignment) => {
+      if (assignment.opcao && product.options.some((o) => o.name === assignment.opcao)) $('option').value = assignment.opcao;
+      const known = new Set(product.media.map((m) => m.id));
+      chosen = Object.fromEntries(Object.entries(assignment.valores || {}).map(([v, ids]) => [v, ids.filter((id) => known.has(id))]));
+      renderRows();
+    };
+    const openEditor = async (id) => {
+      shopify.loading(true);
+      try {
+        product = await CV.api(`${base}/produtos/${id}`);
+        const usable = product.options.filter((o) => o.values.length > 1);
+        $('editor-title').textContent = product.title;
+        $('option').innerHTML = usable.map((o) => `<s-option value="${esc(o.name)}">${esc(o.name)}</s-option>`).join('');
+        $('option').value = usable.some((o) => o.name === product.color_option) ? product.color_option : usable[0].name;
+        openValue = null;
+        useAssignment(product.assignment);
+        $('editor').hidden = false;
+        $('editor').scrollIntoView({ behavior: 'smooth' });
+      } catch (e) {
+        fail(e);
+      } finally {
+        shopify.loading(false);
+      }
+    };
+    const closeEditor = () => { product = null; $('editor').hidden = true; };
+
+    $('option').addEventListener('change', () => { chosen = {}; openValue = null; renderRows(); });
+    $('rows').addEventListener('click', (e) => {
+      const toggle = e.target.closest('[data-open]');
+      const pick = e.target.closest('[data-pick]');
+      if (toggle) {
+        const value = option().values[toggle.dataset.open];
+        openValue = openValue === value ? null : value;
+        renderRows();
+      } else if (pick) {
+        const value = option().values[pick.closest('[data-value]').dataset.value];
+        const id = Number(pick.dataset.pick);
+        const ids = chosen[value] || [];
+        chosen[value] = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+        renderRows();
+        document.querySelector(`[data-pick="${id}"]`)?.focus();
+      }
+    });
+    let dragged = null;
+    $('rows').addEventListener('dragstart', (e) => {
+      const item = e.target.closest('[data-drag]');
+      if (!item) return;
+      dragged = { id: Number(item.dataset.drag), row: item.closest('[data-value]').dataset.value };
+      item.classList.add('is-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    $('rows').addEventListener('dragover', (e) => { if (dragged && e.target.closest('[data-drag]')) e.preventDefault(); });
+    $('rows').addEventListener('drop', (e) => {
+      const target = e.target.closest('[data-drag]');
+      if (!dragged || !target || target.closest('[data-value]').dataset.value !== dragged.row) return;
+      e.preventDefault();
+      const value = option().values[dragged.row];
+      const to = chosen[value].indexOf(Number(target.dataset.drag));
+      const ids = chosen[value].filter((id) => id !== dragged.id);
+      ids.splice(to, 0, dragged.id);
+      chosen[value] = ids;
+      renderRows();
+    });
+    $('rows').addEventListener('dragend', () => { dragged = null; renderRows(); });
+
+    ['ordem', 'nomes'].forEach((method) => $(`suggest-${method}`).addEventListener('click', async () => {
+      $(`suggest-${method}`).loading = true;
+      try {
+        useAssignment((await CV.api(`${base}/produtos/${product.id}/sugestao?method_name=${method}`)).assignment);
+        shopify.toast.show('Confira as fotos e salve');
+      } catch (e) {
+        shopify.toast.show(`Não deu para preencher: ${e.message}`, { isError: true });
+      } finally {
+        $(`suggest-${method}`).loading = false;
+      }
+    }));
+    $('cancel').addEventListener('click', closeEditor);
+    $('save').addEventListener('click', async () => {
+      $('save').loading = true;
+      try {
+        const saved = await post(`/produtos/${product.id}`, { option: option().name, values: chosen });
+        const row = rows.find((r) => r.id === product.id);
+        if (row) row.configured = saved.configured;
+        renderList();
+        closeEditor();
+        shopify.toast.show('Fotos salvas');
+      } catch (e) {
+        fail(e);
+      } finally {
+        $('save').loading = false;
+      }
+    });
+
+    /* ---------- Em massa ---------- */
+    $('bulk-run').addEventListener('click', async () => {
+      const total = { feito: 0, mantido: 0, pulado: 0 };
+      const skipped = [];
+      let after = null;
+      const report = (prefix) => { $('bulk-status').textContent = `${prefix} ${total.feito} preenchidos, ${total.mantido} mantidos, ${total.pulado} pulados.`; };
+      $('bulk-run').loading = true;
+      $('bulk-skipped').innerHTML = '';
+      try {
+        do {
+          const data = await post('/em-massa', { method_name: $('bulk-method').value, overwrite: $('bulk-overwrite').checked, after });
+          data.results.forEach((r) => { total[r.status] += 1; if (r.status === 'pulado' && r.reason !== 'sem mais de uma cor') skipped.push(r); });
+          after = data.next;
+          report('Preenchendo…');
+        } while (after);
+        report('Pronto:');
+      } catch (e) {
+        report(`Parou: ${e.message}`);
+      } finally {
+        $('bulk-run').loading = false;
+        if (skipped.length) $('bulk-skipped').innerHTML = `<s-stack gap="small-200"><s-text type="strong">Para escolher à mão</s-text>${skipped.map((r) => `<s-text>${esc(r.title)}: ${esc(r.reason)}</s-text>`).join('')}</s-stack>`;
+        load();
+      }
+    });
+
+    CV.api(`${base}/dados`).then((d) => showSettings(d.settings)).catch(fail);
+    load();
+  })();
+</script>

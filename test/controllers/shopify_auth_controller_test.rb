@@ -59,4 +59,16 @@ class ShopifyAuthControllerTest < ActionDispatch::IntegrationTest
     assert_response :redirect
     assert_match %r{\Ahttps://loja\.myshopify\.com}, response.location
   end
+
+  test 'asks to edit products only for stores with the variant images module' do
+    client = build_client
+    sign_in build_user(client: client)
+
+    get client_shopify_auth_path(client, shop: 'loja.myshopify.com')
+    assert_no_match(/write_products/, response.location)
+
+    client.update!(shopify_app_modules: %w[imagens_variacao])
+    get client_shopify_auth_path(client, shop: 'loja.myshopify.com')
+    assert_match(/write_products/, response.location)
+  end
 end

@@ -52,6 +52,12 @@
         <% if @client.shopify_app_module?('favoritos') %>
           <s-link href="<%= shopify_app_wishlists_path(client_slug: @client.slug) %>">Favoritos</s-link>
         <% end %>
+        <% if @client.shopify_app_module?('imagens_variacao') %>
+          <s-link href="<%= shopify_app_variant_images_path(client_slug: @client.slug) %>">Imagens por variação</s-link>
+        <% end %>
+        <% if @client.shopify_app_module?('variantes_colecao') %>
+          <s-link href="<%= shopify_app_collection_variants_path(client_slug: @client.slug) %>">Variantes na coleção</s-link>
+        <% end %>
         <% if @client.shopify_app_module?('notas_entrada') %>
           <s-link href="<%= shopify_app_entry_notes_path(client_slug: @client.slug) %>">Notas de Entrada</s-link>
         <% end %>

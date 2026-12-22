@@ -59,6 +59,26 @@
           </s-stack>
         </s-box>
         <% end %>
+        <% if @client.shopify_app_module?('imagens_variacao') %>
+        <s-box padding="base" border="base" borderRadius="base">
+          <s-stack gap="base">
+            <s-image src="<%= image_url('shopify_app/imagens_variacao.svg') %>" alt="" aspectRatio="16/9" objectFit="cover" borderRadius="base"></s-image>
+            <s-heading>Imagens por variação</s-heading>
+            <s-paragraph color="subdued">A cliente escolhe a cor e a galeria do produto mostra só as fotos daquela cor.</s-paragraph>
+            <s-button href="<%= shopify_app_variant_images_path(client_slug: @client.slug) %>" variant="primary">Abrir Imagens por variação</s-button>
+          </s-stack>
+        </s-box>
+        <% end %>
+        <% if @client.shopify_app_module?('variantes_colecao') %>
+        <s-box padding="base" border="base" borderRadius="base">
+          <s-stack gap="base">
+            <s-image src="<%= image_url('shopify_app/variantes_colecao.svg') %>" alt="" aspectRatio="16/9" objectFit="cover" borderRadius="base"></s-image>
+            <s-heading>Variantes na coleção</s-heading>
+            <s-paragraph color="subdued">Cada cor do produto aparece como um card próprio nas páginas de coleção.</s-paragraph>
+            <s-button href="<%= shopify_app_collection_variants_path(client_slug: @client.slug) %>" variant="primary">Abrir Variantes na coleção</s-button>
+          </s-stack>
+        </s-box>
+        <% end %>
         <% if @client.shopify_app_module?('notas_entrada') %>
         <s-box padding="base" border="base" borderRadius="base">
           <s-stack gap="base">

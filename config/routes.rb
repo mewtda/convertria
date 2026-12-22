@@ -111,6 +111,21 @@ Rails.application.routes.draw do
       post ':id/conferencia', action: :resolve, as: :resolve
       post ':id/ignorar',     action: :ignore,  as: :ignore
     end
+    scope 'imagens-por-variacao', controller: 'shopify/variant_images', as: :variant_images do
+      get  '/',                     action: :page
+      get  'dados',                 action: :data,          as: :data
+      post 'configuracoes',         action: :save_settings, as: :settings
+      get  'produtos',              action: :products,      as: :products
+      get  'produtos/:id',          action: :product,       as: :product
+      post 'produtos/:id',          action: :save,          as: :save
+      get  'produtos/:id/sugestao', action: :suggest,       as: :suggest
+      post 'em-massa',              action: :bulk,          as: :bulk
+    end
+    scope 'variantes-na-colecao', controller: 'shopify/collection_variants', as: :collection_variants do
+      get  '/',             action: :page
+      get  'dados',         action: :data,          as: :data
+      post 'configuracoes', action: :save_settings, as: :settings
+    end
     scope 'favoritos', controller: 'shopify/wishlists', as: :wishlists do
       get  '/',             action: :page, tab: 'painel'
       get  'produtos',      action: :page, tab: 'produtos', as: :products
