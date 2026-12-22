@@ -43,11 +43,12 @@
     },
     heading: {
       label: "Título", icon: "fa-heading",
-      defaults: { text: "Seu título aqui", size: "lg", align: "center", color: "" },
+      defaults: { text: "Seu título aqui", size: "lg", align: "center", color: "", style: "normal" },
       summary: (b) => b.text,
       fields: [
         { kind: "text", key: "text", label: "Texto", vars: true },
         { kind: "segmented", key: "size", label: "Tamanho", options: [["sm", "P"], ["md", "M"], ["lg", "G"], ["xl", "XG"]] },
+        { kind: "segmented", key: "style", label: "Estilo", options: [["normal", "Normal"], ["editorial", "Editorial"]] },
         ALIGN,
         { kind: "color", key: "color", label: "Cor do texto", empty: "Padrão" },
       ],
@@ -83,7 +84,7 @@
       fields: [
         { kind: "text", key: "text", label: "Texto do botão", vars: true },
         { kind: "url", key: "link", label: "Link", hint: "Vazio = site da loja (ou a página do produto, no aviso de estoque)." },
-        { kind: "segmented", key: "style", label: "Estilo", options: [["filled", "Preenchido"], ["outline", "Contorno"]] },
+        { kind: "segmented", key: "style", label: "Estilo", options: [["filled", "Preenchido"], ["outline", "Contorno"], ["link", "Link"]] },
         ALIGN,
         { kind: "toggle", key: "full", label: "Largura total" },
         { kind: "color", key: "color", label: "Cor do botão", empty: "Cor da marca" },
@@ -102,10 +103,11 @@
     },
     product: {
       label: "Produto", icon: "fa-bag-shopping",
-      defaults: { button_text: "Comprar agora", color: "" },
-      summary: () => "Foto, nome e variação do produto",
+      defaults: { button_text: "Comprar agora", color: "", layout: "card" },
+      summary: (b) => (b.layout === "hero" ? "Foto grande, nome e variação do produto" : "Foto, nome e variação do produto"),
       fields: [
         { kind: "hint", text: "Só aparece no aviso de \"De volta ao estoque\": mostra a foto, o nome e a variação do produto que voltou, com botão para a página dele." },
+        { kind: "segmented", key: "layout", label: "Formato", options: [["card", "Cartão"], ["hero", "Foto grande"]] },
         { kind: "text", key: "button_text", label: "Texto do botão", vars: true },
         { kind: "color", key: "color", label: "Cor do botão", empty: "Cor da marca" },
       ],
@@ -903,7 +905,7 @@
     box.innerHTML = `
       <select class="crm-input" data-collection><option value="">Carregando coleções…</option></select>
       <div class="eb-segmented" data-limit>
-        ${[3, 6, 9].map((n) => `<button type="button" data-value="${n}" class="${n === 6 ? "active" : ""}">${n} produtos</button>`).join("")}
+        ${[3, 5, 6, 9].map((n) => `<button type="button" data-value="${n}" class="${n === 6 ? "active" : ""}">${n} produtos</button>`).join("")}
       </div>
       <button type="button" class="crm-btn eb-items__add" data-pull><i class="fa-solid fa-cloud-arrow-down"></i> Puxar produtos</button>
       <span class="cpform-field__hint" data-status></span>

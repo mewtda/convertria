@@ -19,7 +19,8 @@ module Shopify
       end
     end
 
-    # Produtos da coleção na ordem da coleção; esgotados ficam de fora (não faz sentido oferecer no e-mail).
+    # Produtos da coleção na ordem da coleção; esgotados e sem foto ficam de fora (no e-mail, um card sem foto
+    # parece quebrado, e peça recém-cadastrada costuma entrar na coleção antes das fotos).
     def products(handle, limit: 9)
       data = shopify.query(<<~GRAPHQL)
         {
@@ -37,7 +38,7 @@ module Shopify
         }
       GRAPHQL
       nodes = Array(data.dig('collectionByHandle', 'products', 'nodes'))
-      nodes.select { |node| node['status'] == 'ACTIVE' && available?(node) }
+      nodes.select { |node| offered?(node) }
            .first(limit.to_i.clamp(1, 9))
            .map { |node| item(node) }
     end
@@ -46,16 +47,24 @@ module Shopify
 
     def shopify = @shopify ||= Shopify::Client.new(@client)
 
+    def offered?(node)
+      node['status'] == 'ACTIVE' && available?(node) && photo(node).present?
+    end
+
     def available?(node)
       Array(node.dig('variants', 'nodes')).any? { |variant| variant['availableForSale'] }
     end
 
+    def photo(node)
+      url = node.dig('featuredImage', 'url').to_s
+      url if url.start_with?('https://')
+    end
+
     def item(node)
-      photo = node.dig('featuredImage', 'url').to_s
       {
         title: node['title'].to_s.first(120),
         price: price(node.dig('priceRangeV2', 'minVariantPrice', 'amount')),
-        photo: (photo if photo.start_with?('https://')).to_s,
+        photo: photo(node).to_s,
         link: "#{@client.storefront_url}/products/#{node['handle']}"
       }
     end

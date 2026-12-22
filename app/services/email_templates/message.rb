@@ -222,7 +222,7 @@ module EmailTemplates
     def client = @template.client
 
     def live_products(collection, limit)
-      limit = 6 unless [3, 6, 9].include?(limit)
+      limit = 6 unless [3, 5, 6, 9].include?(limit)
       Rails.cache.fetch(['email_products', client.id, collection, limit], expires_in: PRODUCTS_CACHE_TTL) do
         Shopify::CollectionProducts.new(client).products(collection, limit:).map(&:stringify_keys)
       end

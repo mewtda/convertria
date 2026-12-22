@@ -4,15 +4,18 @@
 <% if items.any? %>
   <% button = message.interpolate(block['button_text']) %>
   <% button_color = message.color(block['color']) %>
+  <% photo_radius = [message.radius, 8].min %>
   <% items.each_slice(3) do |row| %>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+    <%# Fileira incompleta (ex.: 5 peças = 3 + 2) fica centralizada, com as peças do mesmo tamanho das de cima. %>
+    <% row_width = row.size == 3 ? '100%' : format('%.2f%%', row.size * 100 / 3.0) %>
+    <table role="presentation" class="email-products-row" width="<%= row_width %>" align="center" cellpadding="0" cellspacing="0" border="0">
       <tr>
         <% row.each do |item| %>
           <% href = message.link(item['link']) %>
-          <td class="email-product" width="33.33%" valign="top" align="center" style="padding: 6px;">
+          <td class="email-product" width="<%= format('%.2f%%', 100.0 / row.size) %>" valign="top" align="center" style="padding: 6px;">
             <% if item['photo'].present? %>
               <% img = tag.img(src: item['photo'], alt: item['title'], width: 176,
-                               style: 'display: block; width: 100%; height: auto; border: 0; border-radius: 8px;') %>
+                               style: "display: block; width: 100%; height: auto; border: 0; border-radius: #{photo_radius}px;") %>
               <%= href ? link_to(img, href, target: '_blank') : img %>
             <% end %>
             <p style="margin: 8px 0 2px; font-size: 13px; line-height: 1.35; color: <%= message.design['text_color'] %>;">
@@ -26,7 +29,6 @@
             <% end %>
           </td>
         <% end %>
-        <% (3 - row.size).times do %><td class="email-product email-product--empty" width="33.33%" style="padding: 6px;"></td><% end %>
       </tr>
     </table>
   <% end %>

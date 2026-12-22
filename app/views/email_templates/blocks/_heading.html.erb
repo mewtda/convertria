@@ -1,3 +1,5 @@
-<h1 style="margin: 0; font-size: <%= message.heading_size(block) %>px; line-height: 1.25; text-align: <%= block['align'] %>; color: <%= message.text_color(block) %>; font-family: <%= message.font_family %>;">
+<%# "Editorial": caixa alta, traço fino e letras espaçadas (como títulos de lookbook). %>
+<% editorial = block['style'] == 'editorial' %>
+<h1 style="margin: 0; font-size: <%= message.heading_size(block) %>px; line-height: <%= editorial ? '1.4' : '1.25' %>; text-align: <%= block['align'] %>; color: <%= message.text_color(block) %>; font-family: <%= message.font_family %>;<% if editorial %> font-weight: 300; text-transform: uppercase; letter-spacing: 0.3em;<% end %>">
   <%= message.interpolate(block['text']) %>
 </h1>

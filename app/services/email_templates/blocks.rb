@@ -19,7 +19,9 @@ module EmailTemplates
 
     TYPES = {
       'logo' => { 'align' => ALIGN, 'size' => %w[md sm lg] },
-      'heading' => { 'text' => :text, 'size' => %w[lg sm md xl], 'align' => ALIGN, 'color' => :color },
+      'heading' => {
+        'text' => :text, 'size' => %w[lg sm md xl], 'align' => ALIGN, 'color' => :color, 'style' => %w[normal editorial]
+      },
       'text' => { 'text' => :text, 'size' => %w[md sm lg], 'align' => ALIGN, 'color' => :color },
       'image' => {
         'image_id' => :image, 'link' => :url, 'alt' => :text, 'width' => %w[100 75 50],
@@ -27,10 +29,10 @@ module EmailTemplates
       },
       'button' => {
         'text' => :text, 'link' => :url, 'align' => ALIGN, 'color' => :color, 'text_color' => :color,
-        'style' => %w[filled outline], 'full' => :bool
+        'style' => %w[filled outline link], 'full' => :bool
       },
       'coupon' => { 'code' => :text, 'label' => :text, 'color' => :color },
-      'product' => { 'button_text' => :text, 'color' => :color },
+      'product' => { 'button_text' => :text, 'color' => :color, 'layout' => %w[card hero] },
       'image_text' => {
         'image_id' => :image, 'side' => %w[left right], 'heading' => :text, 'text' => :text,
         'button_text' => :text, 'link' => :url, 'color' => :color
@@ -39,7 +41,7 @@ module EmailTemplates
       # Produtos puxados de uma coleção da Shopify (foto, nome, preço e link guardados no bloco).
       # Produtos de uma coleção da Shopify. Por padrão são buscados na hora do envio (sempre as últimas peças
       # da coleção); com 'fixed' manda sempre os itens escolhidos no editor.
-      'products' => { 'collection' => :text, 'limit' => %w[6 3 9], 'fixed' => :bool, 'items' => :products,
+      'products' => { 'collection' => :text, 'limit' => %w[6 3 5 9], 'fixed' => :bool, 'items' => :products,
                       'button_text' => :text, 'color' => :color, 'show_price' => :bool },
       'divider' => { 'color' => :color, 'thickness' => %w[1 2 4] },
       'spacer' => { 'height' => %w[24 8 16 32 48 64 96] },

@@ -138,4 +138,44 @@ class EmailTemplatesMessageTest < ActiveSupport::TestCase
     html = Shopify::CollectionProducts.stub(:new, broken) { EmailTemplates::Message.new(tpl).html }
     assert_match 'Antigo', html, 'sem resposta da Shopify usa a lista salva'
   end
+
+  test 'products block accepts 5 pieces and centers the incomplete last row' do
+    live = Array.new(5) do |i|
+      { title: "Peça #{i}", price: 'R$ 99,00', photo: 'https://cdn.shopify.com/n.jpg', link: "https://loja.com/products/p#{i}" }
+    end
+    calls = []
+    fake = Object.new
+    fake.define_singleton_method(:products) { |handle, limit:| calls << [handle, limit] and live.first(limit) }
+
+    blocks = EmailTemplates::Blocks.sanitize([{ 'type' => 'products', 'collection' => 'novidades', 'limit' => '5' }])
+    assert_equal '5', blocks.first['limit']
+
+    html = Shopify::CollectionProducts.stub(:new, fake) { EmailTemplates::Message.new(template(blocks)).html }
+    assert_equal [['novidades', 5]], calls
+    assert_match 'Peça 4', html
+    assert_match 'class="email-products-row" width="66.67%" align="center"', html,
+                 'a última fileira (2 peças) fica centralizada'
+    assert_no_match 'email-product--empty', html
+  end
+
+  test 'editorial styles: hero product photo, letter-spaced heading and link button' do
+    blocks = EmailTemplates::Blocks.sanitize([
+      { 'type' => 'heading', 'text' => 'Está disponível', 'style' => 'editorial' },
+      { 'type' => 'product', 'button_text' => 'Comprar', 'layout' => 'hero' },
+      { 'type' => 'button', 'text' => 'Ver novidades', 'link' => 'https://loja.com/n', 'style' => 'link' }
+    ])
+    assert_equal %w[editorial hero link], [blocks[0]['style'], blocks[1]['layout'], blocks[2]['style']]
+
+    product = { title: 'Vestido', variant: 'M', image: 'https://cdn/x.jpg', url: 'https://loja.com/p' }
+    html = EmailTemplates::Message.new(template(blocks, trigger_kind: :back_in_stock), product:).html
+    assert_match 'text-transform: uppercase', html
+    assert_match 'letter-spacing: 0.3em', html
+    assert_match 'class="email-hero-image"', html
+    assert_match 'src="https://cdn/x.jpg"', html
+    assert_match 'text-decoration: underline', html
+    assert_no_match 'border: 1px solid #eeeeee', html, 'o modo foto grande não usa o cartão'
+
+    defaults = EmailTemplates::Blocks.sanitize([{ 'type' => 'heading' }, { 'type' => 'product' }])
+    assert_equal %w[normal card], [defaults[0]['style'], defaults[1]['layout']]
+  end
 end

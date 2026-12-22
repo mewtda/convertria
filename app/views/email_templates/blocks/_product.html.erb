@@ -1,5 +1,23 @@
 <% product = message.product %>
-<% if product %>
+<% if product && block['layout'] == 'hero' %>
+  <%# "Foto grande": a peça ocupa a largura toda, com nome e link sublinhado embaixo (estilo editorial). %>
+  <% href = message.link(product[:url]) %>
+  <% button = message.interpolate(block['button_text']).presence || 'Comprar agora' %>
+  <% if product[:image].present? %>
+    <% img = tag.img(src: product[:image], alt: product[:title], width: 600, class: 'email-hero-image',
+                     style: 'display: block; width: 100%; height: auto; border: 0;') %>
+    <%= href ? link_to(img, href, target: '_blank') : img %>
+  <% end %>
+  <div style="padding: 28px 24px 8px; text-align: center; font-family: <%= message.font_family %>;">
+    <% if product[:variant].present? %>
+      <p style="margin: 0 0 10px; font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; color: #8a8a8a;"><%= product[:variant] %></p>
+    <% end %>
+    <p style="margin: 0 0 18px; font-size: 18px; font-weight: 300; line-height: 1.5; letter-spacing: 0.2em; text-transform: uppercase; color: <%= message.design['text_color'] %>;"><%= product[:title] %></p>
+    <% if href %>
+      <a href="<%= href %>" target="_blank" style="display: inline-block; padding: 8px 0; font-size: 13px; letter-spacing: 0.25em; text-transform: uppercase; color: <%= message.color(block['color']) %>; text-decoration: underline; text-underline-offset: 6px;"><%= button %></a>
+    <% end %>
+  </div>
+<% elsif product %>
   <% href = message.link(product[:url]) %>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid #eeeeee; border-radius: 10px; overflow: hidden;">
     <tr>
