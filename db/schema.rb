@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_19_130100) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_23_120000) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -1336,6 +1336,12 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_19_130100) do
     t.bigint "client_id"
     t.string "utm_code"
     t.string "discount_code"
+    t.string "login_code_digest"
+    t.datetime "login_code_sent_at"
+    t.integer "login_code_attempts", default: 0, null: false
+    t.integer "login_code_sends", default: 0, null: false
+    t.datetime "login_code_window_started_at"
+    t.boolean "two_step_exempt", default: false, null: false
     t.index ["client_id"], name: "index_users_on_client_id"
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["discount_code"], name: "index_users_on_discount_code"

@@ -1,27 +1,41 @@
-<div class="crm-auth-wrap crm-card">
-  <h2>Change your password</h2>
+<% title 'Nova senha' %>
+<%= render layout: 'devise/shared/auth_shell',
+           locals: { heading: 'Crie uma nova senha', subtitle: "Use pelo menos #{@minimum_password_length || Devise.password_length.min} caracteres." } do %>
+  <%= form_for(resource, as: resource_name, url: password_path(resource_name), html: { method: :put, class: 'lp__form' }) do |f| %>
+    <% if resource.errors.any? %>
+      <ul class="lp__errors" role="alert">
+        <% resource.errors.full_messages.each do |message| %><li><%= message %></li><% end %>
+      </ul>
+    <% end %>
 
-  <%= form_for(resource, as: resource_name, url: password_path(resource_name), html: { method: :put }) do |f| %>
-    <%= render "devise/shared/error_messages", resource: resource %>
     <%= f.hidden_field :reset_password_token %>
 
-    <div class="field">
-      <%= f.label :password, "New password", class: 'crm-label' %>
-      <% if @minimum_password_length %>
-        <em>(<%= @minimum_password_length %> characters minimum)</em>
-      <% end %>
-      <%= f.password_field :password, autofocus: true, autocomplete: "new-password", class: 'crm-input' %>
+    <div class="lp__field">
+      <label class="lp__field-label" for="user_password">Nova senha</label>
+      <div class="lp__field-wrap">
+        <span class="lp__field-icon">
+          <svg width="17" height="17" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/>
+          </svg>
+        </span>
+        <%= f.password_field :password, id: 'user_password', autofocus: true, required: true, autocomplete: 'new-password', class: 'lp__field-input' %>
+      </div>
     </div>
 
-    <div class="field">
-      <%= f.label :password_confirmation, "Confirm new password", class: 'crm-label' %>
-      <%= f.password_field :password_confirmation, autocomplete: "new-password", class: 'crm-input' %>
+    <div class="lp__field">
+      <label class="lp__field-label" for="user_password_confirmation">Repita a nova senha</label>
+      <div class="lp__field-wrap">
+        <span class="lp__field-icon">
+          <svg width="17" height="17" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/>
+          </svg>
+        </span>
+        <%= f.password_field :password_confirmation, id: 'user_password_confirmation', required: true, autocomplete: 'new-password', class: 'lp__field-input' %>
+      </div>
     </div>
 
-    <div class="actions">
-      <%= f.submit "Change my password", class: 'crm-btn crm-btn--primary' %>
-    </div>
+    <%= f.submit 'Salvar nova senha', class: 'lp__submit' %>
   <% end %>
 
-  <%= render "devise/shared/links" %>
-</div>
+  <%= link_to 'Pedir outro link', new_password_path(resource_name), class: 'lp__forgot lp__back' %>
+<% end %>

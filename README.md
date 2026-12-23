@@ -83,6 +83,9 @@ docker-compose up --build -d   # http://localhost:3000
 | `AR_ENCRYPTION_PRIMARY_KEY`, `AR_ENCRYPTION_DETERMINISTIC_KEY`, `AR_ENCRYPTION_KEY_DERIVATION_SALT` | Criptografia dos dados sensíveis (tokens das lojas) |
 | `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET` | App da Shopify |
 | `AWS_SES_ACCESS_KEY_ID`, `AWS_SES_SECRET_ACCESS_KEY`, `AWS_SES_REGION` | Envio de e-mails (Amazon SES) |
+| `TWO_STEP_LOGIN_ENABLED` | `true` liga o código por e-mail no login (desligado por padrão) |
+| `ACCOUNT_MAIL_FROM` | Remetente dos e-mails de acesso (padrão: `Convertria <naoresponda@convertria.com.br>`) |
+| `APP_HOST` | Host dos links nos e-mails (padrão: `app.convertria.com.br`) |
 | `EVOLUTION_API_URL`, `EVOLUTION_API_KEY` | WhatsApp pela Evolution API |
 | `ZAPI_INSTANCE_ID`, `ZAPI_INSTANCE_TOKEN`, `ZAPI_CLIENT_TOKEN` | WhatsApp pela Z-API |
 | `GOOGLE_ADS_*` | Custos de anúncios do Google Ads |

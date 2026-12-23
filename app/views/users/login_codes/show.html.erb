@@ -1,0 +1,25 @@
+<% title 'Código de acesso' %>
+<%= render layout: 'devise/shared/auth_shell',
+           locals: { heading: 'Confira seu e-mail',
+                     subtitle: "Digite o código de #{LoginCode::DIGITS} dígitos enviado para #{@user.email}. Ele vale por #{LoginCode::TTL.in_minutes.to_i} minutos." } do %>
+  <%= form_with url: user_login_code_path, class: 'lp__form' do |f| %>
+    <div class="lp__field">
+      <%= f.label :otp_code, 'Código', class: 'lp__field-label' %>
+      <%= f.text_field :otp_code, value: nil, autofocus: true, required: true, autocomplete: 'one-time-code', inputmode: 'numeric',
+                       maxlength: LoginCode::DIGITS + 1, class: 'lp__field-input lp__code-input' %>
+    </div>
+
+    <label class="lp__remember">
+      <%= f.check_box :trust_device, { class: 'lp__remember-input' }, '1', '0' %>
+      <span class="lp__remember-box"></span>
+      <span class="lp__remember-text">Confiar neste dispositivo por 30 dias</span>
+    </label>
+
+    <%= f.submit 'Confirmar', class: 'lp__submit' %>
+  <% end %>
+
+  <div class="lp__code-actions">
+    <%= button_to 'Reenviar código', resend_user_login_code_path, class: 'lp__forgot lp__link-button' %>
+    <%= link_to 'Usar outra conta', new_user_session_path, class: 'lp__forgot' %>
+  </div>
+<% end %>

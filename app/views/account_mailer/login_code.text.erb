@@ -1,0 +1,6 @@
+Seu código de acesso à Convertria: <%= @code %>
+
+Ele vale por <%= LoginCode::TTL.in_minutes.to_i %> minutos e só pode ser usado uma vez.
+
+Não foi você? Alguém pode ter a sua senha. Não repasse o código e troque sua senha:
+<%= new_user_password_url %>

@@ -77,6 +77,14 @@
           </div>
         </div>
 
+        <div class="users-form-page__field">
+          <label>
+            <%= form.check_box :two_step_exempt %>
+            Dispensar o código por e-mail no login
+          </label>
+          <p class="users-form-page__section-hint">Use só para quem não tem acesso ao e-mail do cadastro: a conta fica protegida apenas pela senha.</p>
+        </div>
+
         <% if user.client.present? %>
           <div class="users-form-page__section">
             <div class="users-form-page__section-header">

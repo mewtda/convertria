@@ -270,7 +270,7 @@
   color: #4b5060;
   user-select: none;
 }
-.lp__remember-input { display: none; }
+.lp__remember-input { position: absolute; opacity: 0; }
 .lp__remember-box {
   width: 17px;
   height: 17px;
@@ -302,7 +302,49 @@
   text-decoration: none;
   transition: color 0.15s;
 }
-.lp__forgot:hover { color: #2c3bbf; text-decoration: underline; }
+.lp__forgot:hover { color: var(--primary-hover); text-decoration: underline; }
+
+.lp__forgot:focus-visible,
+.lp__submit:focus-visible,
+.lp__remember-input:focus-visible + .lp__remember-box {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.lp__back {
+  display: block;
+  margin-top: 1.25rem;
+  text-align: center;
+}
+
+.lp__code-input {
+  padding-left: 1rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.35em;
+  text-align: center;
+}
+.lp__code-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.25rem;
+}
+.lp__link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.lp__errors {
+  padding: 0.75rem 1rem 0.75rem 2rem;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 0.85rem;
+}
 
 .lp__submit {
   width: 100%;

@@ -179,7 +179,12 @@ Rails.application.routes.draw do
   end
 
   scope '/crm' do
-    devise_for :user, skip: [:registrations]
+    devise_for :user, skip: [:registrations], controllers: { sessions: 'users/sessions', passwords: 'users/passwords' }
+    scope '/user/codigo', controller: 'users/login_codes' do
+      get  '/', action: :show, as: :user_login_code
+      post '/', action: :create
+      post 'reenviar', action: :resend, as: :resend_user_login_code
+    end
 
     namespace :busca_frete, path: 'busca_frete', module: 'busca_frete/admin', as: 'busca_frete_admin' do
       resources :clients, only: %i[index show] do
