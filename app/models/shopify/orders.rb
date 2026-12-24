@@ -26,7 +26,7 @@ class Shopify::Orders
       order_fields = %w[
         id name created_at line_items note_attributes customer total_price subtotal_price
         total_discounts total_tax total_shipping_price_set tags cancelled_at fulfillments
-        discount_codes
+        discount_codes processed_at
       ].join(',')
 
       query_params = {
@@ -159,10 +159,22 @@ class Shopify::Orders
       total
     end
 
+    # Pedido trazido de outra plataforma (ex.: histórico da VTEX): na Shopify, created_at, envio e cancelamento
+    # ficam com o dia da importação; só o processed_at guarda a data da compra.
+    def imported_order?(shopify_order)
+      processed_at = shopify_order['processed_at'].presence
+      processed_at.present? && Time.parse(processed_at) < Time.parse(shopify_order['created_at']) - 1.day
+    end
+
+    def order_date(shopify_order)
+      Time.parse(shopify_order[imported_order?(shopify_order) ? 'processed_at' : 'created_at'])
+    end
+
     def create_or_update_order_from_shopify(shopify_order, session:, client:)
       shopify_order_id     = shopify_order['id'].to_s
       shopify_order_number = shopify_order['name']
-      shopify_created_at   = Time.parse(shopify_order['created_at'])
+      shopify_created_at   = order_date(shopify_order)
+      imported             = imported_order?(shopify_order)
 
       note_attributes = extract_note_attributes_from_hash(
         shopify_order['note_attributes']
@@ -212,11 +224,13 @@ class Shopify::Orders
         total_price: shopify_order['total_price'],
         total_tax: shopify_order['total_tax'] || 0,
         total_shipping_price: shopify_order.dig('total_shipping_price_set', 'shop_money', 'amount') || 0,
-        cancelled_at: shopify_order['cancelled_at'].presence && Time.parse(shopify_order['cancelled_at']),
+        cancelled_at: shopify_order['cancelled_at'].presence &&
+                      (imported ? shopify_created_at : Time.parse(shopify_order['cancelled_at'])),
         tracking_number: fulfillment&.dig('tracking_number').presence,
         tracking_company: fulfillment&.dig('tracking_company').presence,
         tracking_url: fulfillment&.dig('tracking_url').presence,
-        fulfilled_at: fulfillment&.dig('created_at').presence && Time.parse(fulfillment['created_at'])
+        fulfilled_at: fulfillment&.dig('created_at').presence &&
+                      (imported ? shopify_created_at : Time.parse(fulfillment['created_at']))
       )
 
       order.created_at = shopify_created_at if order.new_record?

@@ -57,6 +57,28 @@ class Shopify::OrdersTest < ActiveSupport::TestCase
     assert order.reload.cancelled_at.present?
   end
 
+  test 'pedido importado de outra plataforma fica com a data da compra, não a da importação' do
+    order = Shopify::Orders.create_or_update_order_from_shopify(
+      shopify_order_payload('id' => 555_010, 'created_at' => '2026-12-24T02:00:00-03:00', 'processed_at' => '2023-05-31T21:01:52-03:00',
+                            'cancelled_at' => '2026-12-24T02:00:05-03:00',
+                            'fulfillments' => [{ 'created_at' => '2026-12-24T02:00:02-03:00' }]),
+      session: nil, client: build_client
+    ).reload
+
+    purchase = Time.parse('2023-05-31T21:01:52-03:00')
+    assert_equal [purchase] * 4, [order.shopify_creation_date, order.created_at, order.cancelled_at, order.fulfilled_at].map(&:to_time)
+  end
+
+  test 'pedido da própria loja continua com as datas da Shopify' do
+    order = Shopify::Orders.create_or_update_order_from_shopify(
+      shopify_order_payload('id' => 555_011, 'processed_at' => '2026-03-10T11:59:58-03:00', 'cancelled_at' => '2026-03-11T09:00:00-03:00'),
+      session: nil, client: build_client
+    ).reload
+
+    assert_equal [Time.parse('2026-03-10T12:00:00-03:00'), Time.parse('2026-03-11T09:00:00-03:00')],
+                 [order.shopify_creation_date, order.cancelled_at].map(&:to_time)
+  end
+
   test 'attributes the order to the landing page from the _landing_page note attribute' do
     client = build_client
     landing_page = client.landing_pages.create!(name: 'Drop', slug: 'drop-01', template: 'drop_01_1822')
