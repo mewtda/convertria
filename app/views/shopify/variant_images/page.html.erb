@@ -1,251 +1,642 @@
 <% content_for :title, 'Imagens por variação' %>
+<%
+  choice = lambda do |key, options|
+    safe_join(options.map do |value, title, detail|
+      tag.label(class: 'cv-choice') do
+        safe_join([tag.input(type: 'radio', name: key, value:, data: { choice: key }), tag.strong(title), (tag.small(detail) if detail)].compact)
+      end
+    end)
+  end
+  toggle = lambda do |key, title, detail|
+    tag.div(tag.public_send('s-switch', '', 'data-switch': key, label: title, details: detail), class: 'cv-row')
+  end
+  segments = lambda do |key, options|
+    tag.div(safe_join(options.map { |value, title| tag.button(title, type: 'button', data: { set: key, value: }) }), class: 'cv-seg')
+  end
+  sizes = [%w[pp PP], %w[p P], %w[m M], %w[g G], %w[gg GG]]
+  methods = [['automatico', 'Automático', 'Tenta pelo nome, depois pelo SKU e por último pela ordem.'],
+             ['nomes', 'Pelo nome', 'A cor está no texto alternativo ou no nome do arquivo.'],
+             ['sku', 'Pelo SKU', 'O SKU da variante está no texto alternativo ou no nome do arquivo.'],
+             ['ordem', 'Pela ordem', 'A foto da variante abre o grupo e as seguintes são da mesma cor.']]
+%>
+<%= render 'shopify/app/module_styles' %>
 <style>
-  .vi-row { border-top: 1px solid #e3e3e3; padding: 14px 0; }
+  [hidden] { display: none !important; }
+  .vi-row { border-top: 1px solid #ebebeb; padding: 14px 0; }
   .vi-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-  .vi-strip, .vi-grid { display: flex; flex-wrap: wrap; gap: 8px; }
-  .vi-photo { position: relative; width: 72px; height: 96px; padding: 0; border: 2px solid #e3e3e3; border-radius: 8px; background: #f7f7f7; overflow: hidden; cursor: pointer; }
+  .vi-strip, .vi-grid { display: flex; flex-wrap: wrap; gap: 8px; min-height: 34px; }
+  .vi-photo { position: relative; width: var(--vi-size, 72px); aspect-ratio: 3/4; padding: 0; border: 2px solid #e3e3e3; border-radius: 8px; background: #f7f7f7; overflow: hidden; cursor: pointer; }
   .vi-photo img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-  .vi-photo[aria-pressed="true"] { border-color: #303030; }
+  .vi-photo[aria-pressed="true"] { border-color: #303030; box-shadow: 0 0 0 1px #303030; }
   .vi-photo:focus-visible { outline: 2px solid #005bd3; outline-offset: 2px; }
   .vi-photo.is-dragging { opacity: .4; }
   .vi-strip .vi-photo { cursor: grab; }
+  .vi-strip.is-over { outline: 2px dashed #8a8a8a; outline-offset: 4px; border-radius: 6px; }
   .vi-tag { position: absolute; left: 4px; bottom: 4px; max-width: calc(100% - 8px); padding: 1px 5px; border-radius: 6px; background: rgba(0,0,0,.72); color: #fff; font-size: 11px; line-height: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vi-grid { margin-top: 10px; padding: 12px; border-radius: 10px; background: #f3f3f3; }
+  .vi-editor { display: grid; gap: 16px; }
+  .vi-product { display: flex; align-items: center; gap: 12px; }
+  .vi-product img, .vi-noimg { width: 40px; height: 52px; object-fit: cover; border-radius: 6px; background: #ebebeb; flex: none; }
+  .vi-progress { height: 8px; border-radius: 4px; background: #ebebeb; overflow: hidden; }
+  .vi-progress i { display: block; height: 100%; background: #303030; transition: width .2s; }
+  .vi-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 16px; max-height: 360px; overflow: auto; }
+  .vi-color { display: flex; align-items: center; gap: 8px; font: 13px/20px Inter, sans-serif; color: #303030; }
+  .vi-color span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vi-color input { width: 32px; height: 28px; padding: 0; border: 1px solid #ccc; border-radius: 6px; background: none; }
+  .vi-color button { border: 0; background: none; color: #616161; text-decoration: underline; font: inherit; cursor: pointer; }
+  .vi-demo { padding: 14px; border-radius: 10px; background: #f7f7f7; font: 13px/18px Inter, sans-serif; color: #303030; }
+  .vi-demo + .vi-demo { margin-top: 10px; }
+  .vi-demo__photo { display: grid; place-items: center; aspect-ratio: 4/3; margin-bottom: 10px; border-radius: 8px; background: #e6e1d9; }
+  .vi-demo__photo svg { width: 38%; }
+  .vi-sw-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; padding: 5px; }
+  .vi-sw-list[data-line="rolagem"] { flex-wrap: nowrap; overflow-x: auto; }
+  .vi-sw { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; flex: none; font-size: 11px; line-height: 14px; }
+  .vi-sw i { display: grid; place-items: center; width: var(--s); height: var(--h, var(--s)); border-radius: var(--r); background: var(--bg, #e6e1d9); overflow: hidden; }
+  .vi-sw i svg { width: 80%; }
+  .vi-sw[data-format="pilula"] { flex-direction: row; padding: 4px 12px 4px 4px; border: 1px solid #ccc; border-radius: 99px; }
+  .vi-sw[data-border="fina"] i { box-shadow: 0 0 0 1px #ccc; }
+  .vi-sw[data-border="fina"].is-on i { box-shadow: 0 0 0 1px #303030; }
+  .vi-sw[data-border="marcada"].is-on i { box-shadow: 0 0 0 2px #303030; }
+  .vi-sw[data-border="anel"].is-on i { box-shadow: 0 0 0 2px #f7f7f7, 0 0 0 3.5px #303030; }
+  .vi-sw[data-border="nenhuma"].is-on { opacity: 1; } .vi-sw[data-border="nenhuma"] { opacity: .6; }
+  .vi-sw.is-off i { background: linear-gradient(to top right, transparent 48%, #616161 49% 51%, transparent 52%), var(--bg, #e6e1d9); opacity: .55; }
+  .vi-sw.is-off i svg { opacity: .35; }
+  .cv-choice b { font-weight: 550; }
 </style>
+
 <s-page heading="Imagens por variação">
-  <s-section>
-    <s-stack gap="base">
-      <s-paragraph>Diga quais fotos são de cada cor. Na página do produto, a cliente escolhe a cor e a galeria mostra só as fotos dela.</s-paragraph>
-      <s-switch id="active" label="Mostrar só as fotos da cor escolhida" disabled></s-switch>
-      <s-switch id="hide" label="Esconder fotos sem cor" details="Desligado, as fotos que não são de nenhuma cor aparecem em todas." disabled></s-switch>
-    </s-stack>
-  </s-section>
-
-  <div id="editor" hidden>
-    <s-section>
-      <s-stack gap="base">
-        <s-stack direction="inline" gap="base" alignItems="center" justifyContent="space-between">
-          <s-heading id="editor-title"></s-heading>
-          <s-stack direction="inline" gap="small-200">
-            <s-button id="suggest-ordem">Preencher pela ordem das fotos</s-button>
-            <s-button id="suggest-nomes">Preencher pelo nome das fotos</s-button>
-          </s-stack>
-        </s-stack>
-        <s-select id="option" label="As fotos mudam por"></s-select>
-        <s-text color="subdued">Clique em “Escolher fotos” e marque as da cor. Arraste as escolhidas para mudar a ordem.</s-text>
-        <div id="rows"></div>
-        <s-stack direction="inline" gap="base" justifyContent="end">
-          <s-button id="cancel">Cancelar</s-button>
-          <s-button id="save" variant="primary">Salvar</s-button>
-        </s-stack>
-      </s-stack>
-    </s-section>
+  <div id="error"></div>
+  <div class="cv-tabs" role="tablist" id="tabs">
+    <% [%w[painel Painel], %w[produtos Produtos], ['massa', 'Em massa'], %w[amostras Amostras], %w[configuracoes Configurações]].each_with_index do |(id, title), i| %>
+      <button type="button" role="tab" data-tab="<%= id %>" aria-selected="<%= i.zero? %>"><%= title %></button>
+    <% end %>
   </div>
+  <div id="loading"><s-spinner accessibilityLabel="Carregando"></s-spinner></div>
 
-  <s-section heading="Preencher vários produtos de uma vez">
-    <s-stack gap="base">
-      <s-select id="bulk-method" label="Como descobrir a cor de cada foto">
-        <s-option value="ordem">Pela ordem: a foto da variante abre o grupo e as seguintes são da mesma cor</s-option>
-        <s-option value="nomes">Pelo nome: a cor está no texto alternativo ou no nome do arquivo</s-option>
-      </s-select>
-      <s-checkbox id="bulk-overwrite" label="Refazer também os produtos já configurados"></s-checkbox>
-      <s-stack direction="inline" gap="base" alignItems="center">
-        <s-button id="bulk-run">Preencher todos os produtos</s-button>
-        <s-text id="bulk-status" color="subdued"></s-text>
-      </s-stack>
-      <div id="bulk-skipped"></div>
-    </s-stack>
-  </s-section>
+  <div id="app" hidden>
+    <div class="cv-panel" data-panel="painel">
+      <s-section>
+        <s-stack gap="base">
+          <s-stack direction="inline" gap="small-200" alignItems="center"><s-heading>Na sua loja</s-heading><span id="status"></span></s-stack>
+          <s-switch data-switch="ativo" label="Mostrar só as fotos da cor escolhida" details="Desligado, a página do produto mostra todas as fotos."></s-switch>
+        </s-stack>
+      </s-section>
+      <s-section heading="Para começar">
+        <s-stack gap="base" id="guide"></s-stack>
+      </s-section>
+      <div class="cv-shortcuts">
+        <button type="button" class="cv-shortcut" data-goto="produtos" data-situation="configurados"><strong>Configurados</strong><span id="sum-done"></span></button>
+        <button type="button" class="cv-shortcut" data-goto="produtos" data-situation="pendentes"><strong>Não configurados</strong><span id="sum-todo"></span></button>
+        <button type="button" class="cv-shortcut" data-goto="produtos" data-situation="incompletos"><strong>Com cor nova sem fotos</strong><span id="sum-missing"></span></button>
+        <button type="button" class="cv-shortcut" data-goto="amostras"><strong>Amostras</strong><span id="sum-swatches"></span></button>
+      </div>
+      <%= render 'shopify/app/pode_trocar' %>
+    </div>
 
-  <s-section heading="Produtos">
-    <s-stack gap="base">
-      <s-search-field id="search" label="Buscar produto" labelAccessibilityVisibility="exclusive" placeholder="Buscar produto"></s-search-field>
-      <div id="list"><s-spinner accessibilityLabel="Carregando"></s-spinner></div>
-      <s-button id="more" hidden>Carregar mais</s-button>
-    </s-stack>
-  </s-section>
+    <div class="cv-panel" data-panel="produtos" hidden>
+      <div id="editor" class="vi-editor" hidden>
+        <s-section>
+          <s-stack gap="base">
+            <s-stack direction="inline" gap="base" alignItems="center" justifyContent="space-between">
+              <s-stack direction="inline" gap="small-200" alignItems="center"><s-button id="back" icon="arrow-left" accessibilityLabel="Voltar para a lista"></s-button><s-heading id="editor-title"></s-heading></s-stack>
+              <s-button id="view" target="_blank" variant="tertiary">Ver na loja</s-button>
+            </s-stack>
+            <div class="cv-tools">
+              <div class="cv-seg" id="option-tabs"></div>
+              <s-stack direction="inline" gap="small-200" alignItems="center">
+                <s-text color="subdued">Tamanho das fotos</s-text>
+                <div class="cv-seg" id="thumbs"><button type="button" data-thumb="56">P</button><button type="button" data-thumb="72">M</button><button type="button" data-thumb="112">G</button></div>
+              </s-stack>
+            </div>
+            <s-text color="subdued" id="editor-help"></s-text>
+            <s-stack direction="inline" gap="small-200" id="suggestions">
+              <% methods.each do |value, title| %><s-button data-suggest="<%= value %>"><%= value == 'automatico' ? 'Preencher sozinho' : title %></s-button><% end %>
+              <s-button id="reset" variant="tertiary" tone="critical">Limpar</s-button>
+            </s-stack>
+            <div id="rows"></div>
+          </s-stack>
+        </s-section>
+        <s-section heading="Fotos sem cor">
+          <s-stack gap="small-200"><s-text color="subdued" id="free-help"></s-text><div class="vi-strip" id="free"></div></s-stack>
+        </s-section>
+        <div class="cv-bar" id="editor-bar" hidden><span>Fotos não salvas</span><s-button id="cancel">Descartar</s-button><s-button id="save-photos" variant="primary">Salvar fotos</s-button></div>
+      </div>
+
+      <div id="catalog">
+        <s-section>
+          <div class="cv-tools">
+            <div class="cv-seg" id="situations"></div>
+            <s-search-field id="search" label="Buscar produto" labelAccessibilityVisibility="exclusive" placeholder="Buscar produto"></s-search-field>
+            <s-select id="sort" label="Ordenar" labelAccessibilityVisibility="exclusive">
+              <s-option value="recentes">Alterados há pouco</s-option><s-option value="nome">Nome</s-option><s-option value="fotos">Mais fotos</s-option><s-option value="variantes">Mais variantes</s-option>
+            </s-select>
+          </div>
+          <s-text color="subdued" id="catalog-status"></s-text>
+          <div class="cv-scroll">
+            <table class="cv-table">
+              <thead><tr><th><input type="checkbox" id="pick-all" aria-label="Marcar todos os da lista"></th><th>Produto</th><th>Variantes</th><th>Fotos</th><th>Situação</th><th></th></tr></thead>
+              <tbody id="list"></tbody>
+            </table>
+          </div>
+          <s-button id="more" hidden>Mostrar mais</s-button>
+        </s-section>
+        <div class="cv-bar" id="pick-bar" hidden><span id="pick-count"></span><s-button id="pick-clear">Limpar fotos</s-button><s-button id="pick-fill" variant="primary">Preencher sozinho</s-button></div>
+      </div>
+    </div>
+
+    <div class="cv-panel" data-panel="massa" hidden>
+      <s-section heading="Preencher todos os produtos">
+        <div class="cv-stack">
+          <div class="cv-choices">
+            <% methods.each_with_index do |(value, title, detail), i| %>
+              <label class="cv-choice"><input type="radio" name="method" value="<%= value %>" <%= 'checked' if i.zero? %>><strong><%= title %></strong><small><%= detail %></small></label>
+            <% end %>
+          </div>
+          <s-checkbox id="overwrite" label="Refazer também os produtos já configurados" details="Troca as fotos escolhidas à mão."></s-checkbox>
+          <s-stack direction="inline" gap="base" alignItems="center"><s-button id="bulk-run" variant="primary">Preencher</s-button><s-text id="bulk-scope" color="subdued"></s-text></s-stack>
+          <div id="bulk-progress" hidden><div class="vi-progress"><i></i></div><s-text id="bulk-status"></s-text></div>
+        </div>
+      </s-section>
+      <s-section heading="Últimos preenchimentos"><div id="history"></div></s-section>
+    </div>
+
+    <div class="cv-panel" data-panel="amostras" hidden>
+      <div class="cv-settings">
+        <div class="cv-stack">
+          <s-section>
+            <s-switch data-switch="amostras" label="Usar as amostras do Convertria" details="Desligado, a loja usa as bolinhas de cor do tema."></s-switch>
+          </s-section>
+          <s-section heading="Modelos prontos"><div class="cv-choices" id="presets"></div></s-section>
+          <s-section heading="Estilo">
+            <div class="cv-stack">
+              <div><p class="cv-label">O que a amostra mostra</p><div class="cv-choices"><%= choice.call('fonte', [['variante', 'Foto da variante'], ['primeira', 'Primeira foto escolhida', 'A primeira da lista da cor.'], ['cor', 'Cor', 'A cor definida abaixo ou a do tema.']]) %></div></div>
+              <div><p class="cv-label">Formato</p><%= segments.call('formato', [%w[circulo Círculo], %w[arredondado Arredondado], %w[quadrado Quadrado], %w[retrato Retrato], %w[pilula Pílula]]) %></div>
+              <div><p class="cv-label">Tamanho na página do produto</p><%= segments.call('tamanho', sizes) %></div>
+              <div><p class="cv-label">Tamanho nos cards</p><%= segments.call('tamanho_card', sizes) %></div>
+              <div><p class="cv-label">Destaque da escolhida</p><%= segments.call('borda', [%w[anel Anel], %w[marcada Marcada], %w[fina Fina], %w[nenhuma Nenhum]]) %></div>
+              <div><p class="cv-label">Muitas cores</p><%= segments.call('linha', [['quebra', 'Quebrar em linhas'], ['rolagem', 'Rolar para o lado']]) %></div>
+              <%= toggle.call('rotulo', 'Nome da cor embaixo', 'Só na página do produto.') %>
+              <%= toggle.call('preco_amostra', 'Preço embaixo', 'Só na página do produto.') %>
+              <%= toggle.call('dica', 'Nome ao passar o mouse', nil) %>
+            </div>
+          </s-section>
+          <s-section heading="Onde aparece">
+            <div class="cv-stack">
+              <s-text-field id="options" label="Opções com amostra" details="Separe por vírgula: Cor, Estampa. As outras continuam como botões."></s-text-field>
+              <%= toggle.call('amostras_produto', 'Página do produto', nil) %>
+              <%= toggle.call('amostras_cards', 'Cards de produto', 'Coleções, busca e vitrines.') %>
+              <%= toggle.call('amostras_nao_configurados', 'Produtos não configurados', 'Desligado, eles ficam com as bolinhas do tema.') %>
+            </div>
+          </s-section>
+          <s-section heading="Esgotadas">
+            <div class="cv-stack">
+              <div><p class="cv-label">Amostras</p><%= segments.call('amostras_esgotadas', [%w[mostrar Normais], %w[riscar Riscadas], %w[esconder Escondidas]]) %></div>
+              <div><p class="cv-label">Botões, como o tamanho</p><%= segments.call('botoes_esgotados', [%w[riscar Riscados], %w[esconder Escondidos]]) %></div>
+              <s-text color="subdued">Com os botões escondidos, a cliente não consegue pedir “Avise-me” de um tamanho esgotado.</s-text>
+            </div>
+          </s-section>
+          <s-section heading="Cores">
+            <div class="cv-stack">
+              <s-text color="subdued">Usadas quando a amostra mostra a cor. Sem cor definida aqui, vale a do tema.</s-text>
+              <s-search-field id="color-search" label="Buscar cor" labelAccessibilityVisibility="exclusive" placeholder="Buscar cor"></s-search-field>
+              <div class="vi-colors" id="colors"></div>
+            </div>
+          </s-section>
+        </div>
+        <div class="cv-aside"><s-section heading="Prévia"><div id="demo"></div></s-section></div>
+      </div>
+    </div>
+
+    <div class="cv-panel" data-panel="configuracoes" hidden>
+      <s-section heading="Galeria">
+        <div class="cv-stack">
+          <%= toggle.call('ocultar_sem_atribuicao', 'Esconder fotos sem cor', 'Desligado, as fotos que não são de nenhuma cor aparecem em todas.') %>
+          <%= toggle.call('repetir_foto', 'Mesma foto em mais de uma cor', 'Desligado, escolher a foto numa cor tira ela da outra.') %>
+        </div>
+      </s-section>
+      <s-section heading="Onde vale, além da página do produto">
+        <div class="cv-stack">
+          <%= toggle.call('vitrines', 'Produto em destaque', 'A seção que mostra um produto inteiro em outras páginas.') %>
+          <%= toggle.call('compra_rapida', 'Compra rápida', 'A janela que abre pelo card do produto.') %>
+        </div>
+      </s-section>
+    </div>
+    <div class="cv-bar" id="bar" hidden><span>Alterações não salvas</span><s-button id="discard">Descartar</s-button><s-button id="save" variant="primary">Salvar</s-button></div>
+  </div>
   <%= render 'shopify/app/footer' %>
 </s-page>
 
 <script>
   (() => {
     const base = '<%= shopify_app_variant_images_path(client_slug: @client.slug) %>';
+    const METHODS = <%= raw json_escape(methods.to_h { |value, title| [value, title] }.to_json) %>;
+    const LIST_STEP = 50;
     const $ = (id) => document.getElementById(id);
+    const all = (selector) => [...document.querySelectorAll(selector)];
+    const copy = (value) => JSON.parse(JSON.stringify(value));
     const { esc } = CV;
-    const fail = (e) => shopify.toast.show(e.message, { isError: true });
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     const post = (path, body) => CV.api(`${base}${path}`, { method: 'POST', body: JSON.stringify(body) });
+    const fail = (e) => shopify.toast.show(e.message, { isError: true });
     const thumb = (url, width) => (url ? `${url}${url.includes('?') ? '&' : '?'}width=${width}` : '');
+    const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const isColor = (name) => ['cor', 'cores', 'color', 'colour'].includes(plain(name).trim());
 
-    /* ---------- Configurações ---------- */
-    const showSettings = (s) => {
-      $('active').checked = s.ativo;
-      $('hide').checked = s.ocultar_sem_atribuicao;
-      $('active').disabled = $('hide').disabled = false;
+    let saved, state, history = [], catalog = [], loaded = false, situation = 'todos', shown = LIST_STEP, running = false;
+    const picked = new Set();
+
+    const go = (tab) => {
+      all('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
+      all('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
     };
-    const saveSettings = async () => {
-      const before = { ativo: $('active').checked, ocultar_sem_atribuicao: $('hide').checked };
-      $('active').disabled = $('hide').disabled = true;
+
+    /* ---------- Catálogo ---------- */
+    const usable = (p) => p.media > 0 && p.options.some((o) => o.values.length > 1);
+    const hasColors = (p) => p.media > 0 && p.options.some((o) => isColor(o.name) && o.values.length > 1);
+    const SETS = {
+      todos: ['Todos', () => true],
+      pendentes: ['Não configurados', (p) => !p.configured && hasColors(p)],
+      configurados: ['Configurados', (p) => p.configured],
+      incompletos: ['Cor nova sem fotos', (p) => p.configured && p.missing.length > 0],
+      simples: ['Uma cor só', (p) => !p.configured && !hasColors(p)],
+    };
+    const count = (key) => catalog.filter(SETS[key][1]).length;
+    const SORTS = {
+      recentes: (a, b) => String(b.updated_at).localeCompare(String(a.updated_at)), nome: (a, b) => a.title.localeCompare(b.title, 'pt-BR'),
+      fotos: (a, b) => b.media - a.media, variantes: (a, b) => b.variants - a.variants,
+    };
+    const visible = () => {
+      const term = plain($('search').value || '').trim();
+      return catalog.filter(SETS[situation][1]).filter((p) => plain(p.title).includes(term)).sort(SORTS[$('sort').value || 'recentes']);
+    };
+    const badge = (p) => {
+      if (p.configured && p.missing.length) return `<s-badge tone="warning">Sem fotos: ${esc(p.missing.slice(0, 2).join(', '))}${p.missing.length > 2 ? ` e mais ${p.missing.length - 2}` : ''}</s-badge>`;
+      if (p.configured) return '<s-badge tone="success">Configurado</s-badge>';
+      return hasColors(p) ? '<s-badge tone="info">Não configurado</s-badge>' : '<s-badge>Uma cor só</s-badge>';
+    };
+    const renderCatalog = () => {
+      $('situations').innerHTML = Object.entries(SETS).map(([key, [title]]) => `<button type="button" data-filter="${key}" aria-pressed="${key === situation}">${title} ${count(key)}</button>`).join('');
+      const rows = visible();
+      $('list').innerHTML = rows.slice(0, shown).map((p) => `<tr>
+        <td><input type="checkbox" data-pick-product="${p.id}" aria-label="Marcar ${esc(p.title)}" ${picked.has(p.id) ? 'checked' : ''}></td>
+        <td><div class="vi-product">${p.image ? `<img src="${esc(thumb(p.image, 100))}" alt="" loading="lazy">` : '<span class="vi-noimg"></span>'}<strong>${esc(p.title)}</strong></div></td>
+        <td>${p.variants}</td><td>${p.media}</td><td>${badge(p)}</td>
+        <td><s-stack direction="inline" gap="small-200"><s-button data-edit="${p.id}" ${usable(p) ? '' : 'disabled'}>Escolher fotos</s-button>${p.url ? `<s-button href="${esc(p.url)}" target="_blank" variant="tertiary">Ver na loja</s-button>` : ''}</s-stack></td></tr>`).join('')
+        || `<tr><td colspan="6">${loaded ? 'Nenhum produto encontrado.' : 'Carregando…'}</td></tr>`;
+      $('more').hidden = rows.length <= shown;
+      $('catalog-status').textContent = loaded ? plural(rows.length, 'produto', 'produtos') : `Carregando o catálogo: ${plural(catalog.length, 'produto', 'produtos')}…`;
+      $('pick-bar').hidden = !picked.size;
+      $('pick-count').textContent = plural(picked.size, 'produto marcado', 'produtos marcados');
+      $('pick-all').checked = rows.length > 0 && rows.every((p) => picked.has(p.id));
+      const wait = loaded ? '' : ' até agora';
+      $('sum-done').textContent = plural(count('configurados'), 'produto', 'produtos') + wait;
+      $('sum-todo').textContent = plural(count('pendentes'), 'produto', 'produtos') + wait;
+      $('sum-missing').textContent = plural(count('incompletos'), 'produto', 'produtos') + wait;
+      renderBulk();
+      renderGuide();
+    };
+    const loadCatalog = async () => {
+      let after = null;
       try {
-        showSettings((await post('/configuracoes', { settings: before })).settings);
-        shopify.toast.show('Configuração salva');
+        do {
+          const page = await CV.api(`${base}/produtos?${CV.query({ after })}`);
+          catalog.push(...page.products);
+          after = page.next;
+          loaded = !after;
+          renderCatalog();
+        } while (after);
+        renderColors();
       } catch (e) {
-        fail(e);
-        CV.api(`${base}/dados`).then((d) => showSettings(d.settings)).catch(() => {});
+        $('catalog-status').textContent = `O catálogo não carregou inteiro: ${e.message}`;
       }
     };
-    $('active').addEventListener('change', saveSettings);
-    $('hide').addEventListener('change', saveSettings);
-
-    /* ---------- Lista ---------- */
-    let rows = [];
-    let next = null;
-    let request = 0;
-    const renderList = () => {
-      if (!rows.length) {
-        $('list').innerHTML = '<s-paragraph color="subdued">Nenhum produto encontrado.</s-paragraph>';
-        return;
-      }
-      $('list').innerHTML = `<s-table>
-        <s-table-header-row><s-table-header listSlot="primary">Produto</s-table-header><s-table-header format="numeric">Fotos</s-table-header><s-table-header>Situação</s-table-header><s-table-header></s-table-header></s-table-header-row>
-        <s-table-body>${rows.map((p) => {
-          const usable = p.media > 0 && p.options.some((o) => o.values.length > 1);
-          return `<s-table-row>
-            <s-table-cell><s-stack direction="inline" gap="base" alignItems="center"><s-thumbnail size="small" alt="" src="${esc(thumb(p.image, 100))}"></s-thumbnail><s-text>${esc(p.title)}</s-text></s-stack></s-table-cell>
-            <s-table-cell>${p.media}</s-table-cell>
-            <s-table-cell>${p.configured ? '<s-badge tone="success">Configurado</s-badge>' : '<s-badge>Não configurado</s-badge>'}</s-table-cell>
-            <s-table-cell><s-button variant="tertiary" data-edit="${p.id}" ${usable ? '' : 'disabled'}>Escolher fotos</s-button></s-table-cell>
-          </s-table-row>`;
-        }).join('')}</s-table-body></s-table>`;
+    const renderGuide = () => {
+      const steps = [
+        ['Módulo ligado', state.ativo, null],
+        ['Fotos escolhidas nos produtos com mais de uma cor', loaded && count('pendentes') === 0, 'massa', 'Preencher'],
+        ['Cores novas com fotos', loaded && count('incompletos') === 0, 'produtos', 'Ver produtos'],
+        ['Amostras do Convertria (opcional)', state.amostras, 'amostras', 'Configurar'],
+      ];
+      const html = steps.map(([title, done, tab, action]) => `<s-stack direction="inline" gap="base" alignItems="center" justifyContent="space-between">
+        <s-stack direction="inline" gap="small-200" alignItems="center"><s-badge tone="${done ? 'success' : 'info'}">${done ? 'Feito' : 'Falta'}</s-badge><s-text>${title}</s-text></s-stack>
+        ${done || !tab ? '' : `<s-button data-goto="${tab}" ${tab === 'produtos' ? 'data-situation="incompletos"' : ''}>${action}</s-button>`}</s-stack>`).join('');
+      if ($('guide').dataset.html !== html) { $('guide').innerHTML = html; $('guide').dataset.html = html; }
     };
-    const load = async (more = false) => {
-      const current = ++request;
-      $('more').loading = more;
-      try {
-        const data = await CV.api(`${base}/produtos?${CV.query({ q: $('search').value, after: more ? next : '' })}`);
-        if (current !== request) return;
-        rows = more ? rows.concat(data.products) : data.products;
-        next = data.next;
-        renderList();
-        $('more').hidden = !next;
-      } catch (e) {
-        if (current === request) $('list').innerHTML = `<s-banner tone="critical">${esc(e.message)}</s-banner>`;
-      } finally {
-        $('more').loading = false;
-      }
+
+    /* ---------- Escolher fotos de um produto ---------- */
+    let product = null, chosen = {}, before = {}, current = '', openValue = null;
+    const option = () => product.options.find((o) => o.name === current);
+    const mainOption = () => {
+      const names = product.options.map((o) => o.name).filter((n) => Object.values(chosen[n] || {}).some((ids) => ids.length));
+      return names.find(isColor) || names[0] || product.options[0].name;
     };
-    let typing;
-    $('search').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => load(), 350); });
-    $('more').addEventListener('click', () => load(true));
-    $('list').addEventListener('click', (e) => {
-      const button = e.target.closest('[data-edit]');
-      if (button) openEditor(button.dataset.edit);
-    });
-
-    /* ---------- Editor ---------- */
-    let product = null;
-    let chosen = {};
-    let openValue = null;
-    const option = () => product.options.find((o) => o.name === $('option').value);
-    const photo = (media, attrs, tag) => `<button type="button" class="vi-photo" ${attrs}><img src="${esc(thumb(media.url, 160))}" alt="${esc(media.alt)}">${tag ? `<span class="vi-tag">${esc(tag)}</span>` : ''}</button>`;
-
-    const renderRows = () => {
+    const tidy = (value) => Object.fromEntries(Object.entries(value).map(([name, values]) => [name, Object.fromEntries(Object.entries(values).filter(([, ids]) => ids.length))]).filter(([, values]) => Object.keys(values).length));
+    const photo = (media, attrs, tag) => `<button type="button" class="vi-photo" ${attrs}><img src="${esc(thumb(media.url, 240))}" alt="${esc(media.alt)}">${tag ? `<span class="vi-tag">${esc(tag)}</span>` : ''}</button>`;
+    const renderEditor = () => {
       const byId = Object.fromEntries(product.media.map((m) => [m.id, m]));
-      $('rows').innerHTML = option().values.map((value, i) => {
-        const ids = chosen[value] || [];
-        const owner = (id) => option().values.find((v) => v !== value && (chosen[v] || []).includes(id));
+      const values = option().values;
+      const mine = chosen[current] ||= {};
+      const owners = (id, except) => values.filter((v) => v !== except && (mine[v] || []).includes(id));
+      $('option-tabs').innerHTML = product.options.filter((o) => o.values.length > 1).map((o) => {
+        const n = o.values.filter((v) => chosen[o.name]?.[v]?.length).length;
+        return `<button type="button" data-option="${esc(o.name)}" aria-pressed="${o.name === current}">${esc(o.name)} ${n}/${o.values.length}</button>`;
+      }).join('');
+      const used = Object.keys(tidy(chosen));
+      $('editor-help').textContent = used.length > 1 ? `Aparecem só as fotos que servem para ${used.join(' e ')} ao mesmo tempo.` : 'Arraste as fotos para uma cor ou clique em “Escolher fotos”. A ordem aqui é a ordem na loja.';
+      $('suggestions').hidden = !isColor(current);
+      $('rows').innerHTML = values.map((value, i) => {
+        const ids = (mine[value] || []).filter((id) => byId[id]);
         return `<div class="vi-row">
-          <div class="vi-head"><s-text type="strong">${esc(value)}</s-text><s-button data-open="${i}">${openValue === value ? 'Fechar' : 'Escolher fotos'}</s-button></div>
-          <div class="vi-strip" data-value="${i}">${ids.length ? ids.map((id) => photo(byId[id], `draggable="true" data-drag="${id}" aria-label="Foto de ${esc(value)}"`)).join('') : '<s-text color="subdued">Nenhuma foto. Esta cor mostra a galeria inteira.</s-text>'}</div>
-          ${openValue === value ? `<div class="vi-grid" data-value="${i}">${product.media.map((m) => photo(m, `data-pick="${m.id}" aria-pressed="${ids.includes(m.id)}"`, owner(m.id))).join('')}</div>` : ''}
+          <div class="vi-head"><s-stack direction="inline" gap="small-200"><s-text type="strong">${esc(value)}</s-text><s-text color="subdued">${plural(ids.length, 'foto', 'fotos')}</s-text></s-stack><s-button data-open="${i}">${openValue === value ? 'Fechar' : 'Escolher fotos'}</s-button></div>
+          <div class="vi-strip" data-drop="${i}">${ids.length ? ids.map((id) => photo(byId[id], `draggable="true" data-drag="${id}" data-from="${i}" aria-label="Foto de ${esc(value)}"`)).join('') : '<s-text color="subdued">Nenhuma foto. Mostra a galeria inteira.</s-text>'}</div>
+          ${openValue === value ? `<div class="vi-grid" data-value="${i}">${product.media.map((m) => photo(m, `data-pick="${m.id}" aria-pressed="${ids.includes(m.id)}"`, owners(m.id, value)[0])).join('')}</div>` : ''}
         </div>`;
       }).join('');
+      const free = product.media.filter((m) => !owners(m.id).length);
+      $('free').innerHTML = free.map((m) => photo(m, `draggable="true" data-drag="${m.id}" aria-label="Foto sem cor"`)).join('') || '<s-text color="subdued">Todas as fotos já têm lugar.</s-text>';
+      $('free-help').textContent = state.ocultar_sem_atribuicao ? 'Não aparecem na loja quando a cor tem fotos escolhidas.' : 'Aparecem em todas as cores.';
+      all('[data-thumb]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.thumb === size));
+      $('editor').style.setProperty('--vi-size', `${size}px`);
+      $('editor-bar').hidden = same(tidy(chosen), before);
     };
-    const useAssignment = (assignment) => {
-      if (assignment.opcao && product.options.some((o) => o.name === assignment.opcao)) $('option').value = assignment.opcao;
+    let size = '72';
+    const put = (value, id, at) => {
+      const mine = chosen[current];
+      if (!state.repetir_foto) Object.keys(mine).forEach((v) => { if (v !== value) mine[v] = mine[v].filter((x) => x !== id); });
+      const ids = (mine[value] || []).filter((x) => x !== id);
+      ids.splice(at ?? ids.length, 0, id);
+      mine[value] = ids;
+    };
+    const drop = (value, id) => { chosen[current][value] = (chosen[current][value] || []).filter((x) => x !== id); };
+    const fromAssignment = (a) => {
       const known = new Set(product.media.map((m) => m.id));
-      chosen = Object.fromEntries(Object.entries(assignment.valores || {}).map(([v, ids]) => [v, ids.filter((id) => known.has(id))]));
-      renderRows();
+      const only = (values) => Object.fromEntries(Object.entries(values || {}).map(([v, ids]) => [v, ids.filter((id) => known.has(id))]));
+      return a.opcao ? { [a.opcao]: only(a.valores), ...Object.fromEntries(Object.entries(a.outras || {}).map(([n, values]) => [n, only(values)])) } : {};
     };
     const openEditor = async (id) => {
       shopify.loading(true);
       try {
         product = await CV.api(`${base}/produtos/${id}`);
-        const usable = product.options.filter((o) => o.values.length > 1);
-        $('editor-title').textContent = product.title;
-        $('option').innerHTML = usable.map((o) => `<s-option value="${esc(o.name)}">${esc(o.name)}</s-option>`).join('');
-        $('option').value = usable.some((o) => o.name === product.color_option) ? product.color_option : usable[0].name;
+        const many = product.options.filter((o) => o.values.length > 1);
+        chosen = fromAssignment(product.assignment);
+        before = tidy(chosen);
+        current = many.find((o) => o.name === (product.assignment.opcao || product.color_option))?.name || many[0].name;
         openValue = null;
-        useAssignment(product.assignment);
+        $('editor-title').textContent = product.title;
+        $('view').hidden = !product.url;
+        if (product.url) $('view').href = product.url;
+        $('catalog').hidden = true;
         $('editor').hidden = false;
-        $('editor').scrollIntoView({ behavior: 'smooth' });
+        renderEditor();
       } catch (e) {
         fail(e);
       } finally {
         shopify.loading(false);
       }
     };
-    const closeEditor = () => { product = null; $('editor').hidden = true; };
-
-    $('option').addEventListener('change', () => { chosen = {}; openValue = null; renderRows(); });
-    $('rows').addEventListener('click', (e) => {
-      const toggle = e.target.closest('[data-open]');
-      const pick = e.target.closest('[data-pick]');
-      if (toggle) {
-        const value = option().values[toggle.dataset.open];
-        openValue = openValue === value ? null : value;
-        renderRows();
-      } else if (pick) {
-        const value = option().values[pick.closest('[data-value]').dataset.value];
-        const id = Number(pick.dataset.pick);
-        const ids = chosen[value] || [];
-        chosen[value] = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
-        renderRows();
-        document.querySelector(`[data-pick="${id}"]`)?.focus();
-      }
-    });
-    let dragged = null;
-    $('rows').addEventListener('dragstart', (e) => {
-      const item = e.target.closest('[data-drag]');
-      if (!item) return;
-      dragged = { id: Number(item.dataset.drag), row: item.closest('[data-value]').dataset.value };
-      item.classList.add('is-dragging');
-      e.dataTransfer.effectAllowed = 'move';
-    });
-    $('rows').addEventListener('dragover', (e) => { if (dragged && e.target.closest('[data-drag]')) e.preventDefault(); });
-    $('rows').addEventListener('drop', (e) => {
-      const target = e.target.closest('[data-drag]');
-      if (!dragged || !target || target.closest('[data-value]').dataset.value !== dragged.row) return;
-      e.preventDefault();
-      const value = option().values[dragged.row];
-      const to = chosen[value].indexOf(Number(target.dataset.drag));
-      const ids = chosen[value].filter((id) => id !== dragged.id);
-      ids.splice(to, 0, dragged.id);
-      chosen[value] = ids;
-      renderRows();
-    });
-    $('rows').addEventListener('dragend', () => { dragged = null; renderRows(); });
-
-    ['ordem', 'nomes'].forEach((method) => $(`suggest-${method}`).addEventListener('click', async () => {
-      $(`suggest-${method}`).loading = true;
+    const closeEditor = () => { product = null; $('editor').hidden = true; $('catalog').hidden = false; renderCatalog(); };
+    const savePhotos = async () => {
+      $('save-photos').loading = true;
       try {
-        useAssignment((await CV.api(`${base}/produtos/${product.id}/sugestao?method_name=${method}`)).assignment);
+        const values = tidy(chosen);
+        const main = mainOption();
+        const { [main]: mainValues = {}, ...others } = values;
+        const result = await post(`/produtos/${product.id}`, { option: main, values: mainValues, others });
+        const row = catalog.find((p) => p.id === product.id);
+        if (row) Object.assign(row, { configured: result.configured, missing: result.configured ? product.options.find((o) => o.name === main).values.filter((v) => !mainValues[v]) : [] });
+        before = values;
+        renderEditor();
+        shopify.toast.show('Fotos salvas');
+      } catch (e) {
+        fail(e);
+      } finally {
+        $('save-photos').loading = false;
+      }
+    };
+    const suggest = async (button) => {
+      button.loading = true;
+      try {
+        const { assignment } = await CV.api(`${base}/produtos/${product.id}/sugestao?method_name=${button.dataset.suggest}`);
+        Object.assign(chosen, fromAssignment(assignment));
+        current = assignment.opcao;
+        renderEditor();
         shopify.toast.show('Confira as fotos e salve');
       } catch (e) {
         shopify.toast.show(`Não deu para preencher: ${e.message}`, { isError: true });
       } finally {
-        $(`suggest-${method}`).loading = false;
+        button.loading = false;
       }
-    }));
-    $('cancel').addEventListener('click', closeEditor);
+    };
+
+    let dragged = null;
+    document.addEventListener('dragstart', (e) => {
+      const item = e.target.closest?.('[data-drag]');
+      if (!item) return;
+      dragged = { id: Number(item.dataset.drag), from: item.dataset.from };
+      item.classList.add('is-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    document.addEventListener('dragover', (e) => {
+      const strip = dragged && e.target.closest?.('[data-drop], #free');
+      all('.is-over').forEach((el) => el !== strip && el.classList.remove('is-over'));
+      if (strip) { e.preventDefault(); strip.classList.add('is-over'); }
+    });
+    document.addEventListener('drop', (e) => {
+      const strip = dragged && e.target.closest?.('[data-drop], #free');
+      if (!strip) return;
+      e.preventDefault();
+      const { values } = option();
+      if (strip.id === 'free') {
+        if (dragged.from !== undefined) drop(values[dragged.from], dragged.id);
+      } else {
+        const value = values[strip.dataset.drop];
+        const target = e.target.closest('[data-drag]');
+        const at = target ? (chosen[current][value] || []).indexOf(Number(target.dataset.drag)) : undefined;
+        if (dragged.from !== undefined && dragged.from !== strip.dataset.drop) drop(values[dragged.from], dragged.id);
+        put(value, dragged.id, at);
+      }
+      renderEditor();
+    });
+    document.addEventListener('dragend', () => { if (dragged) { dragged = null; renderEditor(); } });
+
+    /* ---------- Em massa ---------- */
+    const renderBulk = () => {
+      const n = catalog.filter((p) => hasColors(p) && ($('overwrite').checked || !p.configured)).length;
+      $('bulk-scope').textContent = loaded ? `${plural(n, 'produto', 'produtos')} com mais de uma cor` : 'Carregando o catálogo…';
+      $('bulk-run').disabled = !loaded || running || !n;
+    };
+    const renderHistory = () => {
+      $('history').innerHTML = history.length ? `<div class="cv-stack">${history.map((h, i) => `<div class="cv-row"><s-stack gap="small-200">
+        <s-stack direction="inline" gap="small-200" alignItems="center"><s-text type="strong">${CV.dateTime(h.at)}</s-text><s-badge>${esc(METHODS[h.method_name] || h.method_name)}</s-badge></s-stack>
+        <s-text>${h.feito} preenchidos, ${h.mantido} mantidos, ${h.pulado} pulados</s-text>
+        ${h.skipped.length ? `<details ${i ? '' : 'open'}><summary>Para escolher à mão</summary>${h.skipped.map((s) => `<div class="vi-head"><s-text>${esc(s.title)}: ${esc(s.reason)}</s-text><s-button data-edit="${s.id}" variant="tertiary">Escolher fotos</s-button></div>`).join('')}</details>` : ''}
+      </s-stack></div>`).join('')}</div>` : '<s-paragraph color="subdued">Nenhum preenchimento ainda.</s-paragraph>';
+    };
+    const runBulk = async (ids, { method = 'automatico', overwrite = false, clear = false } = {}) => {
+      if (running) return;
+      running = true;
+      const total = { feito: 0, mantido: 0, pulado: 0 }, skipped = [];
+      const report = (prefix) => {
+        const done = total.feito + total.mantido + total.pulado;
+        $('bulk-progress').hidden = false;
+        $('bulk-progress').querySelector('i').style.width = `${(done / ids.length) * 100}%`;
+        $('bulk-status').textContent = `${prefix} ${done} de ${ids.length}: ${total.feito} ${clear ? 'limpos' : 'preenchidos'}, ${total.mantido} mantidos, ${total.pulado} pulados.`;
+      };
+      go('massa');
+      report('Processando…');
+      renderBulk();
+      let end = 'Pronto.';
+      try {
+        for (let i = 0; i < ids.length; i += <%= Shopify::VariantImagesController::BULK_SIZE %>) {
+          const { results } = await post('/em-massa', { ids: ids.slice(i, i + <%= Shopify::VariantImagesController::BULK_SIZE %>), method_name: method, overwrite, clear });
+          results.forEach((r) => {
+            total[r.status] += 1;
+            if (r.status === 'pulado') skipped.push({ id: r.id, title: r.title, reason: r.reason });
+            const row = catalog.find((p) => p.id === r.id);
+            if (row && r.status === 'feito') Object.assign(row, { configured: !clear, missing: [] });
+          });
+          report('Processando…');
+        }
+      } catch (e) {
+        end = `Parou: ${e.message}`;
+      }
+      running = false;
+      picked.clear();
+      report(end);
+      renderCatalog();
+      if (clear) return;
+      try {
+        ({ history } = await post('/historico', { item: { method_name: method, ...total, skipped } }));
+        renderHistory();
+      } catch (e) { fail(e); }
+    };
+
+    /* ---------- Amostras ---------- */
+    const PX = { pp: 24, p: 32, m: 40, g: 52, gg: 68 };
+    const RADIUS = { circulo: '50%', arredondado: '8px', quadrado: '0', retrato: '6px', pilula: '50%' };
+    const PRESETS = [
+      ['Bolinhas', 'Cores em círculos pequenos', { fonte: 'cor', formato: 'circulo', tamanho: 'p', borda: 'anel', linha: 'quebra', rotulo: false, preco_amostra: false }],
+      ['Círculos com foto', 'A foto da peça em círculo', { fonte: 'variante', formato: 'circulo', tamanho: 'g', borda: 'anel', linha: 'quebra', rotulo: false, preco_amostra: false }],
+      ['Suave', 'Fotos com cantos arredondados', { fonte: 'variante', formato: 'arredondado', tamanho: 'g', borda: 'marcada', linha: 'quebra', rotulo: false, preco_amostra: false }],
+      ['Editorial', 'Fotos em pé, borda fina', { fonte: 'variante', formato: 'retrato', tamanho: 'g', borda: 'fina', linha: 'quebra', rotulo: false, preco_amostra: false }],
+      ['Com legenda', 'Foto em pé e nome da cor', { fonte: 'variante', formato: 'retrato', tamanho: 'gg', borda: 'marcada', linha: 'quebra', rotulo: true, preco_amostra: false }],
+      ['Com preço', 'Foto, nome e preço', { fonte: 'variante', formato: 'retrato', tamanho: 'gg', borda: 'marcada', linha: 'quebra', rotulo: true, preco_amostra: true }],
+      ['Pílula', 'Foto pequena com o nome ao lado', { fonte: 'variante', formato: 'pilula', tamanho: 'pp', borda: 'nenhuma', linha: 'quebra', rotulo: true, preco_amostra: false }],
+      ['Vitrine', 'Fotos grandes que rolam para o lado', { fonte: 'variante', formato: 'retrato', tamanho: 'gg', borda: 'marcada', linha: 'rolagem', rotulo: true, preco_amostra: false }],
+    ];
+    $('presets').innerHTML = PRESETS.map(([title, detail], i) => `<label class="cv-choice"><input type="radio" name="preset" data-preset="${i}"><strong>${title}</strong><small>${detail}</small></label>`).join('');
+    const shirt = (color) => `<svg viewBox="0 0 40 40" aria-hidden="true"><path fill="${color}" stroke="#0002" d="M13 5l-9 6 4 7 4-2v19h16V16l4 2 4-7-9-6c-2 4-12 4-14 0z"/></svg>`;
+    const SAMPLE = [['Marrom', '#8a5a3b', 199], ['Preto', '#2b2b2b', 199], ['Azul', '#33507a', 219], ['Verde', '#6b7d4f', 199, true], ['Rosa', '#c98a98', 219]];
+    const swatches = (px, inCard) => `<div class="vi-sw-list" data-line="${state.linha}">${SAMPLE.map(([name, color, price, off], i) => {
+      if (off && state.amostras_esgotadas === 'esconder') return '';
+      const text = [(state.rotulo || state.formato === 'pilula') && !inCard && name, state.preco_amostra && !inCard && CV.money(price)].filter(Boolean).join('<br>');
+      const flat = state.fonte === 'cor';
+      return `<span class="vi-sw ${i ? '' : 'is-on'} ${off && state.amostras_esgotadas === 'riscar' ? 'is-off' : ''}" data-format="${inCard && state.formato === 'pilula' ? 'circulo' : state.formato}" data-border="${state.borda}" title="${state.dica ? name : ''}"
+        style="--s:${px}px;--r:${RADIUS[state.formato]};${state.formato === 'retrato' ? `--h:${Math.round(px * 4 / 3)}px;` : ''}${flat ? `--bg:${color}` : ''}"><i>${flat ? '' : shirt(color)}</i>${text ? `<span>${text}</span>` : ''}</span>`;
+    }).join('')}</div>`;
+    const renderDemo = () => {
+      $('demo').innerHTML = state.amostras ? `
+        <div class="vi-demo"><div class="vi-demo__photo">${shirt(SAMPLE[0][1])}</div><strong>Página do produto</strong><br>Cor: Marrom${state.amostras_produto ? swatches(PX[state.tamanho]) : '<br>Bolinhas do tema'}</div>
+        <div class="vi-demo"><div class="vi-demo__photo">${shirt(SAMPLE[0][1])}</div><strong>Card de produto</strong><br>${CV.money(199)}${state.amostras_cards ? swatches(PX[state.tamanho_card], true) : '<br>Bolinhas do tema'}</div>`
+        : '<s-paragraph color="subdued">Ligue as amostras para ver a prévia.</s-paragraph>';
+    };
+    const renderColors = () => {
+      const names = new Map();
+      const wanted = state.amostras_opcoes.map(plain);
+      catalog.forEach((p) => p.options.filter((o) => wanted.includes(plain(o.name))).forEach((o) => o.values.forEach((v) => { const key = v.trim().toLowerCase(); names.set(key, [names.get(key)?.[0] || v, (names.get(key)?.[1] || 0) + 1]); })));
+      const term = plain($('color-search').value || '').trim();
+      const rows = [...names].filter(([key]) => plain(key).includes(term)).sort((a, b) => b[1][1] - a[1][1]);
+      $('colors').innerHTML = rows.map(([key, [name, uses]]) => `<label class="vi-color"><input type="color" data-color="${esc(key)}" value="${state.cores[key] || '#d9d9d9'}"><span title="${esc(name)}">${esc(name)} (${uses})</span>${state.cores[key] ? `<button type="button" data-uncolor="${esc(key)}">Tirar</button>` : ''}</label>`).join('')
+        || `<s-text color="subdued">${loaded ? 'Nenhuma cor encontrada.' : 'Carregando as cores…'}</s-text>`;
+    };
+
+    /* ---------- Configurações ---------- */
+    const render = () => {
+      all('[data-switch]').forEach((el) => { const v = state[el.dataset.switch]; if (el.checked !== v) el.checked = v; });
+      all('[data-choice]').forEach((el) => { el.checked = state[el.dataset.choice] === el.value; });
+      all('[data-set]').forEach((el) => el.setAttribute('aria-pressed', state[el.dataset.set] === el.dataset.value));
+      all('[data-preset]').forEach((el) => { el.checked = Object.entries(PRESETS[el.dataset.preset][2]).every(([k, v]) => state[k] === v); });
+      if (document.activeElement !== $('options')) $('options').value = state.amostras_opcoes.join(', ');
+      $('status').innerHTML = `<s-badge tone="${state.ativo ? 'success' : 'warning'}">${state.ativo ? 'Ligado' : 'Desligado'}</s-badge>`;
+      $('sum-swatches').textContent = state.amostras ? 'Do Convertria' : 'Do tema';
+      $('bar').hidden = same(state, saved);
+      renderDemo();
+      renderGuide();
+    };
+    const set = (changes) => { Object.assign(state, changes); render(); };
+    const load = (settings) => { saved = settings; state = copy(settings); render(); renderColors(); };
+
+    document.addEventListener('click', (e) => {
+      const el = e.target.closest?.('[data-tab],[data-goto],[data-filter],[data-edit],[data-set],[data-open],[data-pick],[data-option],[data-thumb],[data-suggest],[data-uncolor]');
+      if (!el || el.disabled) return;
+      const d = el.dataset;
+      if (d.tab) go(d.tab);
+      else if (d.goto) { if (d.situation) { situation = d.situation; shown = LIST_STEP; if (product) closeEditor(); else renderCatalog(); } go(d.goto); }
+      else if (d.filter) { situation = d.filter; shown = LIST_STEP; renderCatalog(); }
+      else if (d.edit) { go('produtos'); openEditor(d.edit); }
+      else if (d.set) set({ [d.set]: d.value });
+      else if (d.suggest) suggest(el);
+      else if (d.thumb) { size = d.thumb; renderEditor(); }
+      else if (d.option) { current = d.option; openValue = null; renderEditor(); }
+      else if (d.open) { const value = option().values[d.open]; openValue = openValue === value ? null : value; renderEditor(); }
+      else if (d.pick) {
+        const value = option().values[el.closest('[data-value]').dataset.value];
+        const id = Number(d.pick);
+        if ((chosen[current][value] || []).includes(id)) drop(value, id); else put(value, id);
+        renderEditor();
+        document.querySelector(`[data-pick="${id}"]`)?.focus();
+      } else if (d.uncolor) { e.preventDefault(); const cores = { ...state.cores }; delete cores[d.uncolor]; set({ cores }); renderColors(); }
+    });
+    document.addEventListener('change', (e) => {
+      const el = e.target;
+      const d = el.dataset;
+      if (!state || !d) return;
+      if (d.switch) set({ [d.switch]: el.checked });
+      else if (d.choice) set({ [d.choice]: el.value });
+      else if (d.preset) set(PRESETS[d.preset][2]);
+      else if (d.color) { set({ cores: { ...state.cores, [d.color]: el.value } }); renderColors(); }
+      else if (d.pickProduct) { const id = Number(d.pickProduct); if (el.checked) picked.add(id); else picked.delete(id); renderCatalog(); }
+      else if (el.id === 'pick-all') { visible().forEach((p) => (el.checked ? picked.add(p.id) : picked.delete(p.id))); renderCatalog(); }
+      else if (el.id === 'sort') renderCatalog();
+      else if (el.id === 'overwrite') renderBulk();
+    });
+    $('options').addEventListener('input', () => { set({ amostras_opcoes: $('options').value.split(',').map((v) => v.trim()).filter(Boolean) }); renderColors(); });
+    $('search').addEventListener('input', () => { shown = LIST_STEP; renderCatalog(); });
+    $('color-search').addEventListener('input', renderColors);
+    $('more').addEventListener('click', () => { shown += LIST_STEP; renderCatalog(); });
+    $('back').addEventListener('click', () => {
+      if ($('editor-bar').hidden) closeEditor();
+      else shopify.toast.show('Salve ou descarte as fotos antes de voltar', { isError: true });
+    });
+    $('cancel').addEventListener('click', () => { chosen = copy(before); renderEditor(); });
+    $('reset').addEventListener('click', () => { chosen[current] = {}; renderEditor(); });
+    $('save-photos').addEventListener('click', savePhotos);
+    $('pick-fill').addEventListener('click', () => runBulk([...picked], { overwrite: true }));
+    // Limpar apaga escolhas feitas à mão: o primeiro clique só pede a confirmação.
+    let confirming = null;
+    $('pick-clear').addEventListener('click', () => {
+      clearTimeout(confirming);
+      if ($('pick-clear').dataset.sure) {
+        $('pick-clear').textContent = 'Limpar fotos';
+        delete $('pick-clear').dataset.sure;
+        runBulk([...picked], { clear: true });
+        return;
+      }
+      $('pick-clear').dataset.sure = '1';
+      $('pick-clear').textContent = `Limpar ${plural(picked.size, 'produto', 'produtos')}? Clique de novo`;
+      confirming = setTimeout(() => { delete $('pick-clear').dataset.sure; $('pick-clear').textContent = 'Limpar fotos'; }, 5000);
+    });
+    $('bulk-run').addEventListener('click', () => {
+      const overwrite = $('overwrite').checked;
+      runBulk(catalog.filter((p) => hasColors(p) && (overwrite || !p.configured)).map((p) => p.id), { method: document.querySelector('[name=method]:checked').value, overwrite });
+    });
+    $('discard').addEventListener('click', () => load(saved));
     $('save').addEventListener('click', async () => {
       $('save').loading = true;
       try {
-        const saved = await post(`/produtos/${product.id}`, { option: option().name, values: chosen });
-        const row = rows.find((r) => r.id === product.id);
-        if (row) row.configured = saved.configured;
-        renderList();
-        closeEditor();
-        shopify.toast.show('Fotos salvas');
+        load((await post('/configuracoes', { settings: state })).settings);
+        shopify.toast.show('Configuração salva');
       } catch (e) {
         fail(e);
       } finally {
@@ -253,32 +644,14 @@
       }
     });
 
-    /* ---------- Em massa ---------- */
-    $('bulk-run').addEventListener('click', async () => {
-      const total = { feito: 0, mantido: 0, pulado: 0 };
-      const skipped = [];
-      let after = null;
-      const report = (prefix) => { $('bulk-status').textContent = `${prefix} ${total.feito} preenchidos, ${total.mantido} mantidos, ${total.pulado} pulados.`; };
-      $('bulk-run').loading = true;
-      $('bulk-skipped').innerHTML = '';
-      try {
-        do {
-          const data = await post('/em-massa', { method_name: $('bulk-method').value, overwrite: $('bulk-overwrite').checked, after });
-          data.results.forEach((r) => { total[r.status] += 1; if (r.status === 'pulado' && r.reason !== 'sem mais de uma cor') skipped.push(r); });
-          after = data.next;
-          report('Preenchendo…');
-        } while (after);
-        report('Pronto:');
-      } catch (e) {
-        report(`Parou: ${e.message}`);
-      } finally {
-        $('bulk-run').loading = false;
-        if (skipped.length) $('bulk-skipped').innerHTML = `<s-stack gap="small-200"><s-text type="strong">Para escolher à mão</s-text>${skipped.map((r) => `<s-text>${esc(r.title)}: ${esc(r.reason)}</s-text>`).join('')}</s-stack>`;
-        load();
-      }
-    });
-
-    CV.api(`${base}/dados`).then((d) => showSettings(d.settings)).catch(fail);
-    load();
+    CV.api(`${base}/dados`).then((data) => {
+      history = data.history;
+      load(data.settings);
+      renderHistory();
+      renderCatalog();
+      $('app').hidden = false;
+      loadCatalog();
+    }).catch((e) => { $('error').innerHTML = `<s-banner tone="critical">${esc(e.message)}</s-banner>`; })
+      .finally(() => { $('loading').hidden = true; });
   })();
 </script>

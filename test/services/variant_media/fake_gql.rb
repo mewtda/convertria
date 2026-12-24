@@ -33,7 +33,7 @@ module VariantMedia
         'metafield' => nil,
         'variants' => { 'pageInfo' => { 'hasNextPage' => false }, 'nodes' => starts.flat_map do |color, id|
           %w[36 38].map do |size|
-            { 'selectedOptions' => [{ 'name' => 'Cor', 'value' => color }, { 'name' => 'Tamanho', 'value' => size }],
+            { 'sku' => "850-#{color}-#{size}", 'selectedOptions' => [{ 'name' => 'Cor', 'value' => color }, { 'name' => 'Tamanho', 'value' => size }],
               'media' => { 'nodes' => id ? [{ 'id' => "gid://shopify/MediaImage/#{id}" }] : [] } }
           end
         end } }

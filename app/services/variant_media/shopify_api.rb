@@ -2,7 +2,9 @@ module VariantMedia
   # O que os módulos "Imagens por variação" e "Variantes na coleção" leem e gravam na Shopify da loja.
   # Nada fica no banco: as escolhas moram em metafields (namespace convertria), que o tema lê direto no Liquid.
   #   produto  imagens_variacao         { "opcao" => "Cor", "valores" => { "AZUL" => [id da mídia, ...] } }
+  #            "outras" => { "Tamanho" => { "36" => [id, ...] } } quando as fotos também mudam por outra opção
   #   loja     imagens_variacao_config  Settings::IMAGES
+  #   loja     imagens_variacao_historico  { "itens" => [últimos preenchimentos em massa] }
   #   loja     variantes_colecao        Settings::COLLECTION
   class ShopifyApi
     class Error < StandardError; end
@@ -22,7 +24,8 @@ module VariantMedia
           products(first: $first, after: $after, query: $q, sortKey: TITLE) {
             pageInfo { hasNextPage endCursor }
             nodes {
-              id title status
+              id title status updatedAt onlineStorePreviewUrl
+              variantsCount { count }
               mediaCount { count }
               featuredMedia { preview { image { url } } }
               options { name optionValues { name } }
@@ -32,9 +35,11 @@ module VariantMedia
         }
       GQL
       rows = page['nodes'].map do |p|
+        assignment = parse(p.dig('metafield', 'value'))
         { id: legacy_id(p['id']), title: p['title'], status: p['status'], media: p.dig('mediaCount', 'count').to_i,
           image: p.dig('featuredMedia', 'preview', 'image', 'url'), options: options(p),
-          configured: parse(p.dig('metafield', 'value')).present? }
+          variants: p.dig('variantsCount', 'count').to_i, updated_at: p['updatedAt'], url: p['onlineStorePreviewUrl'],
+          configured: assignment.present?, missing: missing_values(p, assignment) }
       end
       { products: rows, next: page.dig('pageInfo', 'hasNextPage') ? page.dig('pageInfo', 'endCursor') : nil }
     end
@@ -59,7 +64,7 @@ module VariantMedia
         end,
         variants: variants.map do |v|
           media = v.dig('media', 'nodes', 0, 'id')
-          { options: v['selectedOptions'].to_h { |o| [o['name'], o['value']] }, media_id: media && legacy_id(media) }
+          { sku: v['sku'], options: v['selectedOptions'].to_h { |o| [o['name'], o['value']] }, media_id: media && legacy_id(media) }
         end,
         assignment: parse(data.dig('metafield', 'value')) }
     end
@@ -113,7 +118,7 @@ module VariantMedia
           metafield(namespace: "convertria", key: "imagens_variacao") { value }
           variants(first: 100, after: $after) {
             pageInfo { hasNextPage endCursor }
-            nodes { selectedOptions { name value } media(first: 1) { nodes { id } } }
+            nodes { sku selectedOptions { name value } media(first: 1) { nodes { id } } }
           }
         }
       }
@@ -147,6 +152,12 @@ module VariantMedia
       return message unless message.match?(/access denied|access scope|not authorized|permission/i)
 
       'A loja ainda não autorizou o app a editar produtos. Conecte a Shopify de novo em Integrações, no Convertria.'
+    end
+
+    # Produto já configurado que ganhou uma cor nova: ela ainda não tem fotos escolhidas.
+    def missing_values(node, assignment)
+      option = options(node).find { |o| o[:name] == assignment['opcao'] }
+      option ? option[:values] - assignment['valores'].to_h.keys : []
     end
 
     def options(node) = node['options'].map { |o| { name: o['name'], values: o['optionValues'].pluck('name') } }

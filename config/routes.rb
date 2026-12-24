@@ -120,6 +120,7 @@ Rails.application.routes.draw do
       post 'produtos/:id',          action: :save,          as: :save
       get  'produtos/:id/sugestao', action: :suggest,       as: :suggest
       post 'em-massa',              action: :bulk,          as: :bulk
+      post 'historico',             action: :save_history,  as: :history
     end
     scope 'variantes-na-colecao', controller: 'shopify/collection_variants', as: :collection_variants do
       get  '/',             action: :page

@@ -2,6 +2,8 @@ module Shopify
   # Módulo "Imagens por variação" do app da loja: quais fotos cada cor mostra na página do produto.
   class VariantImagesController < AppBaseController
     BULK_SIZE = 5
+    CATALOG_SIZE = 50
+    HISTORY_SIZE = 10
 
     before_action :authenticate_session_token!, except: :page
     before_action -> { require_module!('imagens_variacao') }
@@ -12,18 +14,17 @@ module Shopify
     def page; end
 
     def data
-      render json: { settings: }
+      render json: { settings:, history: }
     end
 
     def save_settings
-      merged = VariantMedia::Settings.merge(VariantMedia::Settings::IMAGES, settings,
-                                            params.require(:settings).permit(*VariantMedia::Settings::IMAGES.keys))
+      merged = VariantMedia::Settings.merge(VariantMedia::Settings::IMAGES, settings, settings_params)
       api.save_shop_setting(VariantMedia::Settings::IMAGES_KEY, merged)
       render json: { settings: merged }
     end
 
     def products
-      render json: api.products(search: params[:q].to_s.first(100), after: params[:after])
+      render json: api.products(after: params[:after], first: CATALOG_SIZE)
     end
 
     def product
@@ -32,13 +33,11 @@ module Shopify
     end
 
     def save
-      assignment = VariantMedia::Assignment.build(api.product(params[:id]), option_name: params[:option].to_s, values: values_param)
-      if assignment['valores'].empty?
-        api.clear_assignment(params[:id])
-      else
-        api.save_assignment(params[:id], assignment)
-      end
-      render json: { assignment:, configured: assignment['valores'].any? }
+      assignment = VariantMedia::Assignment.build(api.product(params[:id]), option_name: params[:option].to_s, values: hash_param(:values),
+                                                                            others: hash_param(:others))
+      configured = assignment['valores'].any?
+      configured ? api.save_assignment(params[:id], assignment) : api.clear_assignment(params[:id])
+      render json: { assignment:, configured: }
     end
 
     # Sugestão para a tela: não grava nada, a pessoa confere e salva.
@@ -46,12 +45,20 @@ module Shopify
       render json: { assignment: VariantMedia::Assignment.automatic(api.product(params[:id]), method: method_param) }
     end
 
-    # Em massa, uma página de produtos por chamada; a tela chama de novo com o `next` até acabar.
+    # Em massa, poucos produtos por chamada; a tela chama de novo com os próximos até acabar.
     def bulk
-      page = api.products(after: params[:after], first: BULK_SIZE)
+      ids = Array(params[:ids]).map(&:to_i).select(&:positive?).first(BULK_SIZE)
       overwrite = ActiveModel::Type::Boolean.new.cast(params[:overwrite])
-      results = page[:products].map { |row| bulk_row(row, overwrite) }
-      render json: { results:, next: page[:next] }
+      render json: { results: ids.map { |id| params[:clear] ? bulk_clear(id) : bulk_fill(id, overwrite) } }
+    end
+
+    # No fim de cada preenchimento em massa a tela guarda o resultado, para consultar depois.
+    def save_history
+      item = params.require(:item).permit(:method_name, :feito, :mantido, :pulado, skipped: %i[id title reason]).to_h
+      item = item.merge('at' => Time.current.iso8601, 'skipped' => item['skipped'].to_a.first(100))
+      items = [item, *history].first(HISTORY_SIZE)
+      api.save_shop_setting(VariantMedia::Settings::HISTORY_KEY, { itens: items })
+      render json: { history: items }
     end
 
     private
@@ -62,19 +69,32 @@ module Shopify
       @settings ||= VariantMedia::Settings.merge(VariantMedia::Settings::IMAGES, api.shop_setting(VariantMedia::Settings::IMAGES_KEY))
     end
 
-    def method_param = params[:method_name].presence_in(VariantMedia::Assignment::METHODS) || 'ordem'
+    def history = @history ||= api.shop_setting(VariantMedia::Settings::HISTORY_KEY)['itens'].to_a
 
-    def values_param = params[:values].respond_to?(:to_unsafe_h) ? params[:values].to_unsafe_h : {}
+    def settings_params
+      defaults = VariantMedia::Settings::IMAGES
+      lists, simple = defaults.except('cores').partition { |_, default| default.is_a?(Array) }.map { |pairs| pairs.map(&:first) }
+      params.require(:settings).permit(*simple, **lists.index_with { [] }, cores: {})
+    end
 
-    def bulk_row(row, overwrite)
-      base = row.slice(:id, :title)
-      return base.merge(status: 'mantido') if row[:configured] && !overwrite
-      return base.merge(status: 'pulado', reason: 'sem mais de uma cor') if (VariantMedia::Assignment.color_option(row)&.dig(:values)&.size || 0) < 2
+    def method_param = params[:method_name].presence_in(VariantMedia::Assignment::METHODS) || 'automatico'
 
-      api.save_assignment(row[:id], VariantMedia::Assignment.automatic(api.product(row[:id]), method: method_param))
+    def hash_param(key) = params[key].respond_to?(:to_unsafe_h) ? params[key].to_unsafe_h : {}
+
+    def bulk_fill(id, overwrite)
+      product = api.product(id)
+      base = product.slice(:id, :title)
+      return base.merge(status: 'mantido') if product[:assignment].present? && !overwrite
+
+      api.save_assignment(id, VariantMedia::Assignment.automatic(product, method: method_param))
       base.merge(status: 'feito')
     rescue VariantMedia::Assignment::Invalid => e
       base.merge(status: 'pulado', reason: e.message)
+    end
+
+    def bulk_clear(id)
+      api.clear_assignment(id)
+      { id:, status: 'feito' }
     end
   end
 end

@@ -30,6 +30,26 @@ class VariantMedia::AssignmentTest < ActiveSupport::TestCase
     assert_raises(VariantMedia::Assignment::Invalid) { VariantMedia::Assignment.build(product, option_name: 'Estampa', values: {}) }
   end
 
+  test 'by SKU, and automatic falls back from name to SKU to order' do
+    media = [['', 'https://cdn/850-cherry-38_1.jpg'], ['850 marrom 36', 'https://cdn/2.jpg'], ['detalhe', 'https://cdn/3.jpg']]
+    skus = { 'CHERRY' => [1], 'MARROM' => [2] }
+    assert_equal skus, automatic('sku', starts: { 'CHERRY' => nil, 'MARROM' => nil }, media:)
+    assert_match 'SKU de CHERRY', assert_raises(VariantMedia::Assignment::Invalid) { automatic('sku') }.message
+    assert_equal skus, automatic('automatico', starts: { 'CHERRY' => nil, 'MARROM' => nil }, media:)
+    assert_equal({ 'CHERRY' => [1, 2, 3], 'MARROM' => [4, 5, 6] }, automatic('automatico'))
+  end
+
+  test 'photos can also depend on another option' do
+    built = VariantMedia::Assignment.build(product, option_name: 'Cor', values: { 'CHERRY' => [1, 2] },
+                                                    others: { 'Tamanho' => { '36' => [1, 99], '38' => [] }, 'Cor' => { 'CHERRY' => [5] } })
+    assert_equal({ 'opcao' => 'Cor', 'valores' => { 'CHERRY' => [1, 2] }, 'outras' => { 'Tamanho' => { '36' => [1] } } }, built)
+  end
+
+  test 'swatch settings accept only known choices and real colors' do
+    merged = VariantMedia::Settings.merge(VariantMedia::Settings::IMAGES, {}, { formato: 'retrato', tamanho: 'enorme', cores: { ' AZUL ' => '#0033FF', 'X' => 'red;}' } })
+    assert_equal ['retrato', 'm', { 'azul' => '#0033ff' }], merged.values_at('formato', 'tamanho', 'cores')
+  end
+
   test 'settings ignore unknown keys and keep what was saved' do
     merged = VariantMedia::Settings.merge(VariantMedia::Settings::COLLECTION, { 'ativo' => true, 'x' => 1 }, { misturar: 'false', opcoes: ['Cor ', ''] })
     assert_equal [true, false, ['Cor'], true], merged.values_at('ativo', 'misturar', 'opcoes', 'ocultar_esgotados')

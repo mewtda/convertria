@@ -64,18 +64,40 @@ class ShopifyVariantModulesTest < ActionDispatch::IntegrationTest
       assert_equal [4, 5, 6], response.parsed_body.dig('assignment', 'valores', 'MARROM')
       assert_empty gql.metafields
 
-      post shopify_app_variant_images_bulk_path(**@slug), headers: bearer, as: :json, params: { method_name: 'ordem' }
+      post shopify_app_variant_images_bulk_path(**@slug), headers: bearer, as: :json, params: { method_name: 'ordem', ids: [10] }
       assert_equal %w[feito], response.parsed_body['results'].pluck('status')
       assert_equal [1, 2, 3], saved(gql).dig('valores', 'CHERRY')
     end
 
-    configured = VariantMedia::FakeGql.new(product: @product, products: [VariantMedia::FakeGql.row(@product, configured: true)])
+    filled = @product.merge('metafield' => { 'value' => '{"opcao":"Cor","valores":{"CHERRY":[1]}}' })
+    configured = VariantMedia::FakeGql.new(product: filled, products: [VariantMedia::FakeGql.row(@product, configured: true)])
     with_shopify(configured) do |gql|
-      post shopify_app_variant_images_bulk_path(**@slug), headers: bearer, as: :json, params: { method_name: 'ordem' }
+      post shopify_app_variant_images_bulk_path(**@slug), headers: bearer, as: :json, params: { method_name: 'ordem', ids: [10] }
       assert_equal %w[mantido], response.parsed_body['results'].pluck('status')
       assert_empty gql.metafields
-      post shopify_app_variant_images_bulk_path(**@slug), headers: bearer, as: :json, params: { method_name: 'ordem', overwrite: true }
+      post shopify_app_variant_images_bulk_path(**@slug), headers: bearer, as: :json, params: { method_name: 'ordem', overwrite: true, ids: [10] }
       assert_equal %w[feito], response.parsed_body['results'].pluck('status')
+      assert_equal %w[CHERRY MARROM], saved(gql)['valores'].keys
+
+      post shopify_app_variant_images_bulk_path(**@slug), headers: bearer, as: :json, params: { clear: true, ids: [10] }
+      assert_empty gql.metafields
+
+      get shopify_app_variant_images_products_path(**@slug), headers: bearer
+      assert_equal [true, ['MARROM']], response.parsed_body['products'].first.values_at('configured', 'missing'), 'cor nova ainda sem fotos'
+    end
+  end
+
+  test 'bulk history keeps the latest runs, and swatch settings are saved' do
+    with_shopify do |gql|
+      11.times { |i| post shopify_app_variant_images_history_path(**@slug), headers: bearer, as: :json, params: { item: { method_name: 'ordem', feito: i, skipped: [{ id: 1, title: 'Calça', reason: 'x', outro: 1 }] } } }
+      assert_response :success
+      get shopify_app_variant_images_data_path(**@slug), headers: bearer
+      items = response.parsed_body['history']
+      assert_equal [10, 10, { 'id' => 1, 'title' => 'Calça', 'reason' => 'x' }], [items.size, items.first['feito'], items.first['skipped'].first]
+      assert_equal false, response.parsed_body.dig('settings', 'amostras'), 'amostras começam desligadas'
+
+      post shopify_app_variant_images_settings_path(**@slug), headers: bearer, as: :json, params: { settings: { amostras: true, amostras_opcoes: ['Cor', 'Estampa'], cores: { Azul: '#0000ff' } } }
+      assert_equal [true, %w[Cor Estampa], { 'azul' => '#0000ff' }, true], JSON.parse(gql.metafields[%w[shop imagens_variacao_config]]).values_at('amostras', 'amostras_opcoes', 'cores', 'ativo')
     end
   end
 
@@ -90,7 +112,7 @@ class ShopifyVariantModulesTest < ActionDispatch::IntegrationTest
   test 'settings of both modules go to the shop metafields' do
     with_shopify do |gql|
       post shopify_app_variant_images_settings_path(**@slug), headers: bearer, as: :json, params: { settings: { ativo: true, ocultar_sem_atribuicao: true } }
-      assert_equal({ 'ativo' => true, 'ocultar_sem_atribuicao' => true }, JSON.parse(gql.metafields[%w[shop imagens_variacao_config]]))
+      assert_equal VariantMedia::Settings::IMAGES.merge('ocultar_sem_atribuicao' => true), JSON.parse(gql.metafields[%w[shop imagens_variacao_config]])
 
       get shopify_app_collection_variants_data_path(**@slug), headers: bearer
       assert_equal [true, ['Cor'], 'calcas'], [response.parsed_body.dig('settings', 'ativo'), response.parsed_body.dig('settings', 'opcoes'), response.parsed_body.dig('collections', 0, 'handle')]
