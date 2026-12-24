@@ -8,8 +8,6 @@ class Shopify::Orders
   class << self
     def sync_shopify_orders_to_rails(session:, client:, limit: 100, status: 'any', time_range: :all,
                                      created_at_min: nil, created_at_max: nil)
-      api_client = ShopifyAPI::Clients::Rest::Admin.new(session: session)
-
       total = 0
       @customers_synced = {}
 
@@ -44,15 +42,12 @@ class Shopify::Orders
         loc.client_id = client.id
       end
 
-      response = api_client.get(
-        path: 'orders',
-        query: query_params,
-        tries: API_TRIES
-      )
+      response = orders_page(session, client, query_params)
 
       loop do
         response.body['orders'].each do |shopify_order|
           sleep(API_PAUSE)
+          renew_session(session, client)
           create_or_update_order_from_shopify(
             shopify_order,
             session: session,
@@ -68,15 +63,8 @@ class Shopify::Orders
 
         break unless response.next_page_info
 
-        response = api_client.get(
-          path: 'orders',
-          query: {
-            limit: limit,
-            fields: order_fields,
-            page_info: response.next_page_info
-          },
-          tries: API_TRIES
-        )
+        response = orders_page(session, client,
+                               { limit: limit, fields: order_fields, page_info: response.next_page_info })
       end
 
       @customers_synced = nil
@@ -84,6 +72,19 @@ class Shopify::Orders
 
       Rails.logger.info "[Shopify::Orders] Sincronizados #{total} pedidos para client #{client.id} (#{client.name})"
       total
+    end
+
+    # O token da Shopify vale 1 hora e a importação completa pode durar mais: antes de cada chamada a sessão
+    # recebe o token atual (Client#shopify_access_token renova quando está para vencer).
+    def renew_session(session, client)
+      token = client.shopify_access_token
+      session.access_token = token if token.present?
+    end
+
+    # O client da API copia o token ao ser criado, por isso é um novo a cada página.
+    def orders_page(session, client, query)
+      renew_session(session, client)
+      ShopifyAPI::Clients::Rest::Admin.new(session: session).get(path: 'orders', query: query, tries: API_TRIES)
     end
 
     # Sincroniza reembolsos processados num período, independente da data de criação do

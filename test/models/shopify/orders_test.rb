@@ -1,6 +1,14 @@
 require 'test_helper'
 
 class Shopify::OrdersTest < ActiveSupport::TestCase
+  FakePage = Struct.new(:body, :next_page_info)
+  FakeTokenResponse = Struct.new(:code, :parsed_response) do
+    def success? = code == 200
+  end
+  FakeApi = Struct.new(:handler) do
+    def get(**args) = FakePage.new(*handler.call(**args).values_at(:body, :next_page_info))
+  end
+
   setup do
     # Shopify::Orders memoizes @location as a class-level ivar across calls (pre-existing
     # behavior, out of scope for this task). Reset it so each test resolves its own
@@ -105,5 +113,44 @@ class Shopify::OrdersTest < ActiveSupport::TestCase
     )
 
     assert_nil order.reload.landing_page_id
+  end
+
+  test 'token que vence no meio da importação é trocado e a leitura segue até a última página' do
+    client = build_client
+    client.update_columns(shopify_shop_url: 'loja-teste.myshopify.com', shopify_access_token: 'velho',
+                          shopify_refresh_token: 'shprt', shopify_api_key: 'key', shopify_api_secret: 'secret',
+                          shopify_token_expires_at: 30.minutes.from_now)
+    session = ShopifyAPI::Auth::Session.new(shop: client.shopify_shop_url, access_token: client.shopify_access_token)
+    used = []
+
+    api = lambda do |session:|
+      token = session.access_token # como na gem: o token é copiado quando o client é criado
+      get = lambda do |path:, query: nil, **|
+        used << [path, token]
+        if path != 'orders'
+          { body: { 'customer' => { 'id' => 777_001, 'first_name' => 'Ana', 'email' => 'ana@example.com' } } }
+        elsif query[:page_info]
+          { body: { 'orders' => [shopify_order_payload('id' => 555_102, 'name' => '#1102')] } }
+        else
+          client.shopify_token_expires_at = 1.minute.from_now
+          client.save!(validate: false)
+          { body: { 'orders' => [shopify_order_payload('id' => 555_101, 'name' => '#1101',
+                                                       'customer' => { 'id' => 777_001 })] }, next_page_info: 'p2' }
+        end
+      end
+      FakeApi.new(get)
+    end
+    renewed = { 'access_token' => 'novo', 'refresh_token' => 'shprt2', 'expires_in' => 3600,
+                'refresh_token_expires_in' => 7_776_000 }
+
+    total = ShopifyAPI::Clients::Rest::Admin.stub(:new, api) do
+      HTTParty.stub(:post, FakeTokenResponse.new(200, renewed)) do
+        Shopify::Orders.sync_shopify_orders_to_rails(session:, client:)
+      end
+    end
+
+    assert_equal 2, total
+    assert_equal [%w[orders velho], ['customers/777001.json', 'novo'], %w[orders novo]], used
+    assert_equal %w[#1101 #1102], Order.where(client_id: client.id).order(:shopify_order_id).pluck(:shopify_order_number)
   end
 end
