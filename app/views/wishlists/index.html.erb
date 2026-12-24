@@ -12,7 +12,7 @@
   <div class="scr-header">
     <div>
       <h1><i class="fa-solid fa-bookmark" style="color: var(--primary)"></i> Favoritos</h1>
-      <p>O que as clientes salvam na bandeirinha dos produtos da loja de <%= @client.name %>. Quem está logada tem os favoritos salvos na conta.</p>
+      <p>O que as clientes salvam no botão de favoritos dos produtos da loja de <%= @client.name %>. Quem está logada tem os favoritos salvos na conta.</p>
     </div>
   </div>
 
@@ -28,7 +28,7 @@
 
   <% unless report.any? %>
     <div class="crm-card ss-empty">
-      Ninguém favoritou produtos neste período. Os favoritos aparecem aqui quando as clientes clicam na bandeirinha dos produtos.
+      Ninguém favoritou produtos neste período. Os favoritos aparecem aqui quando as clientes clicam no botão de favoritos dos produtos.
     </div>
   <% else %>
     <div class="ss-kpis">
@@ -56,7 +56,7 @@
 
     <div class="crm-card ss-card">
       <div class="ss-card__title">Favoritadas por dia</div>
-      <p class="ss-card__hint">Quantas vezes clicaram na bandeirinha para salvar um produto, por dia.</p>
+      <p class="ss-card__hint">Quantas vezes clicaram no botão de favoritos para salvar um produto, por dia.</p>
       <div class="wl-bars">
         <% daily.each do |day, value| %>
           <span class="wl-bars__bar <%= 'wl-bars__bar--zero' if value.zero? %>" style="height: <%= [(value * 100.0 / max_day).round(1), 2].max %>%"

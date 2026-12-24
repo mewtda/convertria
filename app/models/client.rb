@@ -175,12 +175,27 @@ class Client < ApplicationRecord
       ActiveSupport::SecurityUtils.secure_compare(OpenSSL::HMAC.hexdigest('SHA256', wishlist_secret, customer_id.to_s), signature.to_s)
   end
 
-  # Só o site e o domínio Shopify da própria loja (mesma regra do provador e do Avise-me).
+  # Só os endereços da própria loja: o site, o domínio Shopify e os outros domínios ligados a ela na Shopify.
   def storefront_origin?(origin)
     return false if origin.blank?
 
     host = ->(url) { URI.parse(url.match?(%r{\Ahttps?://}) ? url : "https://#{url}").host.to_s.delete_prefix('www.') rescue '' }
-    [site_url, shopify_shop_url].compact_blank.map(&host).include?(host.call(origin))
+    asked = host.call(origin)
+    return false if asked.blank?
+
+    [site_url, shopify_shop_url].compact_blank.map(&host).include?(asked) || shopify_domains.include?(asked)
+  end
+
+  # Falha ao consultar não fica guardada: a próxima visita tenta de novo.
+  def shopify_domains
+    return [] unless shopify_configured?
+
+    Rails.cache.fetch(['shopify_domains', id, shopify_shop_url], expires_in: 1.hour, skip_nil: true) do
+      Shopify::Client.new(self).query('{ shop { domains { host } } }').dig('shop', 'domains')&.map { |d| d['host'].delete_prefix('www.') }
+    rescue StandardError => e
+      Rails.logger.warn("[Client] Domínios da Shopify do cliente #{id}: #{e.message}")
+      nil
+    end || []
   end
 
   # Textos da pré-venda (editáveis no app da loja). {dias} vira "8 dias"/"1 dia"; {data} vira a data de envio.

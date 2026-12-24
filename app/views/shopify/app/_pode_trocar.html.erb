@@ -1,0 +1,21 @@
+<%# Propaganda do Pode Trocar, nosso app de trocas e devoluções. %>
+<s-section>
+  <div class="cv-ad">
+    <div class="cv-ad__brand"><%= image_tag 'landing/pode-trocar-logo.png', alt: 'Pode Trocar' %></div>
+    <s-stack gap="base">
+      <s-heading>Trocas e devoluções sem trabalho para a sua equipe</s-heading>
+      <s-unordered-list>
+        <s-list-item>A cliente pede a troca sozinha, numa página com a marca da loja</s-list-item>
+        <s-list-item>Vale-troca em cupom criado direto na Shopify</s-list-item>
+        <s-list-item>Código de postagem reversa dos Correios e estoque de volta quando a peça chega</s-list-item>
+      </s-unordered-list>
+      <s-stack direction="inline"><s-button href="https://apps.shopify.com/pode-trocar" target="_blank" variant="primary">Conhecer o Pode Trocar</s-button></s-stack>
+    </s-stack>
+  </div>
+</s-section>
+<style>
+  .cv-ad { display: grid; grid-template-columns: minmax(160px, 260px) 1fr; gap: 24px; align-items: center; }
+  .cv-ad__brand { display: grid; place-items: center; min-height: 150px; padding: 24px; border-radius: 12px; background: #f1f2f4; }
+  .cv-ad__brand img { max-width: 100%; max-height: 90px; }
+  @media (max-width: 600px) { .cv-ad { grid-template-columns: 1fr; } }
+</style>

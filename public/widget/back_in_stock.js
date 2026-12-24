@@ -122,7 +122,15 @@
   const initialVariant = (product) =>
     selectedVariant(product, productForm(product)) || product.variants.find((variant) => !variant.available);
 
+  // O tema pode marcar o lugar do botão com <div data-convertria-avise-me></div> dentro do form do produto.
   const placeButton = (button, form) => {
+    const spot = form?.querySelector("[data-convertria-avise-me]");
+    if (spot) {
+      button.classList.remove("mewtda-bis-button--floating");
+      if (button.parentElement !== spot) spot.append(button);
+      return;
+    }
+
     button.classList.toggle("mewtda-bis-button--floating", !form);
 
     if (form && button.previousElementSibling !== form) form.after(button);

@@ -79,7 +79,7 @@ class StoreIntegrationsController < ApplicationController
     'tabela_medidas' => { icon: 'fa-ruler',
                           description: 'Tabela de medidas e provador “Descubra seu tamanho” nos produtos, com quem usa e se comprou no tamanho indicado.' },
     'favoritos' => { icon: 'fa-bookmark',
-                     description: 'Bandeirinha de favoritos nos produtos: os mais favoritados e as clientes com favoritos na conta, e se já compraram.' },
+                     description: 'Botão de favoritos nos produtos: os mais favoritados e as clientes com favoritos na conta, e se já compraram.' },
     'imagens_variacao' => { icon: 'fa-images',
                             description: 'A cliente escolhe a cor e a galeria do produto mostra só as fotos daquela cor.' },
     'variantes_colecao' => { icon: 'fa-table-cells-large',

@@ -1,64 +1,310 @@
 <% content_for :title, 'Variantes na coleção' %>
+<%
+  choice = lambda do |key, options|
+    safe_join(options.map do |value, title, detail|
+      tag.label(class: 'cv-choice') do
+        safe_join([tag.input(type: 'radio', name: key, value:, data: { choice: key }), tag.strong(title), (tag.small(detail) if detail)].compact)
+      end
+    end)
+  end
+  toggle = lambda do |key, title, detail|
+    tag.div(tag.public_send('s-switch', '', 'data-switch': key, label: title, details: detail), class: 'cv-row')
+  end
+%>
+<style>
+  .cv-tabs, .cv-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 10px; background: #e3e3e3; }
+  .cv-tabs button, .cv-seg button { border: 0; border-radius: 8px; padding: 6px 12px; background: none; font: 550 13px/20px Inter, sans-serif; color: #303030; cursor: pointer; }
+  .cv-tabs button[aria-selected=true], .cv-seg button[aria-pressed=true] { background: #fff; box-shadow: 0 1px 2px #0003; }
+  .cv-tabs { margin-bottom: 16px; }
+  .cv-panel, .cv-stack { display: grid; gap: 16px; }
+  .cv-panel[hidden], .cv-bar[hidden], [data-only][hidden] { display: none; }
+  .cv-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .cv-shortcut { display: grid; gap: 2px; text-align: left; padding: 16px; border: 1px solid #e3e3e3; border-radius: 12px; background: #fff; font: 13px/20px Inter, sans-serif; color: #616161; cursor: pointer; }
+  .cv-shortcut:hover { border-color: #8a8a8a; }
+  .cv-shortcut strong { color: #303030; }
+  .cv-settings { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 16px; align-items: start; }
+  .cv-aside { position: sticky; top: 16px; }
+  .cv-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .cv-choice { position: relative; display: grid; gap: 2px; padding: 12px 36px 12px 12px; border: 1px solid #ccc; border-radius: 10px; font: 13px/20px Inter, sans-serif; cursor: pointer; }
+  .cv-choice small { color: #616161; font-size: 12px; }
+  .cv-choice input { position: absolute; top: 12px; right: 12px; margin: 0; accent-color: #303030; }
+  .cv-choice:has(input:checked) { border-color: #303030; box-shadow: inset 0 0 0 1px #303030; }
+  .cv-choice:has(input:focus-visible), .cv-tabs button:focus-visible, .cv-seg button:focus-visible, .cv-shortcut:focus-visible { outline: 2px solid #005bd3; outline-offset: 2px; }
+  .cv-row + .cv-row { border-top: 1px solid #ebebeb; padding-top: 12px; }
+  .cv-label { font: 550 13px/20px Inter, sans-serif; margin: 0 0 6px; color: #303030; }
+  .cv-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px; border-radius: 10px; background: #f3f3f3; font: 12px/16px Inter, sans-serif; color: #303030; }
+  .cv-cards b { display: block; margin-top: 2px; }
+  .cv-pic { display: grid; place-items: center; aspect-ratio: 3/4; margin-bottom: 6px; border-radius: 8px; background: #e6e1d9; }
+  .cv-pic svg { width: 62%; }
+  .cv-table { width: 100%; border-collapse: collapse; font: 13px/20px Inter, sans-serif; color: #303030; }
+  .cv-table th { text-align: left; font-weight: 550; color: #616161; background: #f7f7f7; }
+  .cv-table th, .cv-table td { padding: 10px 12px; border-bottom: 1px solid #ebebeb; vertical-align: middle; }
+  .cv-table small { display: block; color: #616161; }
+  .cv-scroll { overflow-x: auto; }
+  .cv-tools { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .cv-tools s-search-field { flex: 1 1 220px; max-width: 320px; }
+  .cv-bar { position: sticky; bottom: 12px; z-index: 5; display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 16px; padding: 10px 14px; border-radius: 12px; background: #1a1a1a; color: #fff; font: 550 13px/20px Inter, sans-serif; }
+  .cv-bar span { margin-right: auto; }
+  @media (max-width: 800px) { .cv-settings { grid-template-columns: 1fr; } .cv-aside { position: static; } }
+</style>
+
 <s-page heading="Variantes na coleção">
-  <s-section>
-    <s-stack gap="base">
-      <s-paragraph>Nas páginas de coleção, cada cor do produto vira um card com a foto, o preço e o link daquela cor.</s-paragraph>
-      <s-switch data-setting="ativo" label="Mostrar um card por cor" disabled></s-switch>
-    </s-stack>
-  </s-section>
-  <s-section heading="Cards">
-    <s-stack gap="base">
-      <s-text-field id="options" label="Opção que separa os cards" details="O nome igual ao do produto. Para mais de um, separe por vírgula: Cor, Estampa." disabled></s-text-field>
-      <s-switch data-setting="titulo_com_cor" label="Mostrar a cor no nome" details="Calça Reta - Marrom" disabled></s-switch>
-      <s-switch data-setting="misturar" label="Espalhar as cores" details="Mostra primeiro uma cor de cada produto da página, depois as outras. Desligado, as cores do mesmo produto ficam lado a lado." disabled></s-switch>
-    </s-stack>
-  </s-section>
-  <s-section heading="Esconder">
-    <s-stack gap="base">
-      <s-switch data-setting="ocultar_esgotados" label="Cores esgotadas" details="Se todas as cores esgotarem, o produto continua com um card só." disabled></s-switch>
-      <s-switch data-setting="ocultar_sem_foto" label="Cores sem foto própria" details="Desligado, elas mostram a foto principal do produto." disabled></s-switch>
-    </s-stack>
-  </s-section>
-  <s-section heading="Coleções">
-    <s-stack gap="base">
-      <s-paragraph color="subdued">Desmarque as coleções que devem continuar com um card por produto.</s-paragraph>
-      <div id="collections"><s-spinner accessibilityLabel="Carregando"></s-spinner></div>
-    </s-stack>
-  </s-section>
-  <s-section>
-    <s-stack direction="inline" gap="base" alignItems="center" justifyContent="end">
-      <s-button id="save" variant="primary" disabled>Salvar</s-button>
-    </s-stack>
-  </s-section>
+  <div id="error"></div>
+  <div class="cv-tabs" role="tablist">
+    <button type="button" role="tab" data-tab="painel" aria-selected="true">Painel</button>
+    <button type="button" role="tab" data-tab="colecoes" aria-selected="false">Coleções</button>
+    <button type="button" role="tab" data-tab="configuracoes" aria-selected="false">Configurações</button>
+  </div>
+  <div id="loading"><s-spinner accessibilityLabel="Carregando"></s-spinner></div>
+
+  <div id="app" hidden>
+    <div class="cv-panel" data-panel="painel">
+      <s-section>
+        <s-stack gap="base">
+          <s-stack direction="inline" gap="small-200" alignItems="center"><s-heading>Na sua loja</s-heading><span id="status"></span></s-stack>
+          <s-switch data-switch="ativo" label="Módulo ligado na loja" details="Desligado, as páginas voltam a mostrar um card por produto."></s-switch>
+        </s-stack>
+      </s-section>
+      <div class="cv-shortcuts">
+        <button type="button" class="cv-shortcut" data-goto="configuracoes"><strong>Exibição dos cards</strong><span id="sum-cards"></span></button>
+        <button type="button" class="cv-shortcut" data-goto="colecoes"><strong>Coleções</strong><span id="sum-collections"></span></button>
+        <button type="button" class="cv-shortcut" data-goto="configuracoes"><strong>Onde aparece</strong><span id="sum-places"></span></button>
+      </div>
+      <%= render 'shopify/app/pode_trocar' %>
+    </div>
+
+    <div class="cv-panel" data-panel="colecoes" hidden>
+      <s-section>
+        <s-stack direction="inline" gap="base" alignItems="center" justifyContent="space-between">
+          <s-switch id="all-collections" label="Ligar em todas as coleções"></s-switch>
+          <s-text color="subdued" id="count"></s-text>
+        </s-stack>
+      </s-section>
+      <s-section>
+        <div class="cv-tools">
+          <div class="cv-seg" id="filters"></div>
+          <s-search-field id="search" label="Buscar coleção" labelAccessibilityVisibility="exclusive" placeholder="Buscar coleção"></s-search-field>
+        </div>
+        <div class="cv-scroll">
+          <table class="cv-table">
+            <thead><tr><th>Coleção</th><th>Módulo</th><th>Configuração</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </s-section>
+    </div>
+
+    <div class="cv-panel" data-panel="configuracoes" hidden>
+      <div class="cv-settings">
+        <div class="cv-stack">
+          <s-section>
+            <s-stack gap="small-200">
+              <s-select id="scope" label="Editando"></s-select>
+              <div id="own" hidden><s-button id="use-general" variant="tertiary">Voltar a usar a configuração geral</s-button></div>
+            </s-stack>
+          </s-section>
+          <s-section heading="Cards">
+            <div class="cv-stack">
+              <div class="cv-choices"><%= choice.call('modo', [['separados', 'Cards separados', 'Cada cor ou tamanho vira um card.'], ['unico', 'Um card por produto', 'As variantes ficam dentro do card.']]) %></div>
+              <div data-only="separados" class="cv-stack">
+                <div>
+                  <p class="cv-label">Dividir por</p>
+                  <div class="cv-seg">
+                    <% [['nome', 'Nome'], ['opcao1', '1ª opção'], ['opcao2', '2ª opção'], ['opcoes12', 'As duas juntas'], ['todas', 'Todas']].each do |value, title| %>
+                      <button type="button" data-split="<%= value %>"><%= title %></button>
+                    <% end %>
+                  </div>
+                </div>
+                <div id="names"><s-text-field id="options" label="Nome da opção" details="Separe por vírgula: Cor, Estampa. Vale a primeira que o produto tiver. Maiúsculas não importam."></s-text-field></div>
+                <s-text color="subdued">A tag convertria-card-unico mantém um produto com um card só.</s-text>
+                <%= toggle.call('misturar', 'Espalhar as variantes', 'Mostra uma variante de cada produto da página por vez, para não ficarem lado a lado.') %>
+                <%= toggle.call('foto_produto', 'Usar a foto do produto', 'Variante sem foto própria mostra a foto principal. Desligado, mostra um espaço sem foto.') %>
+              </div>
+            </div>
+          </s-section>
+          <s-section heading="Nome e preço">
+            <div class="cv-stack">
+              <s-select data-select="titulo" label="Nome no card">
+                <s-option value="produto_variante">Vestido - Marrom</s-option>
+                <s-option value="variante_produto">Marrom - Vestido</s-option>
+                <s-option value="produto">Vestido</s-option>
+                <s-option value="variante">Marrom</s-option>
+              </s-select>
+              <div>
+                <p class="cv-label">Formato do preço</p>
+                <div class="cv-choices"><%= choice.call('preco', [['normal', 'R$ 199,00', 'Preço normal'], ['a_partir', 'A partir de R$ 199,00', 'Do menor preço'], ['faixa', 'R$ 199,00 - R$ 249,00', 'Do menor ao maior']]) %></div>
+              </div>
+              <s-text color="subdued">Só muda quando as variantes do card têm preços diferentes.</s-text>
+              <div data-only="geral"><s-text-field id="from-text" label="Texto de “A partir de”" maxLength="<%= VariantMedia::Settings::TEXT_LIMIT %>"></s-text-field></div>
+            </div>
+          </s-section>
+          <s-section heading="Esconder">
+            <div class="cv-stack" data-only="separados">
+              <%= toggle.call('ocultar_esgotados', 'Esgotadas', 'Se todas esgotarem, o produto continua com um card só.') %>
+              <%= toggle.call('ocultar_zerados', 'Sem estoque, mas à venda', 'Também esconde as variantes que continuam vendendo com estoque zerado.') %>
+              <%= toggle.call('ocultar_sem_foto', 'Sem foto própria', 'Desligado, elas seguem a opção “Usar a foto do produto”.') %>
+            </div>
+            <div data-only="unico"><s-paragraph color="subdued">Disponível com cards separados.</s-paragraph></div>
+          </s-section>
+          <div data-only="geral" class="cv-stack">
+            <s-section heading="Onde aparece">
+              <div class="cv-stack">
+                <div class="cv-row"><s-stack direction="inline" justifyContent="space-between" alignItems="center"><s-text id="where-collections"></s-text><s-button data-goto="colecoes">Escolher coleções</s-button></s-stack></div>
+                <%= toggle.call('busca', 'Página de busca', 'Não vale para as sugestões que aparecem enquanto a cliente digita.') %>
+                <%= toggle.call('todos_produtos', 'Página com todos os produtos', 'O endereço collections/all da loja.') %>
+                <%= toggle.call('home', 'Vitrines da página inicial', 'Os carrosséis de coleção. A quantidade de produtos continua a do tema.') %>
+              </div>
+            </s-section>
+            <s-section heading="Carregar mais produtos">
+              <div class="cv-choices"><%= choice.call('carregar', [['tema', 'Como está no tema'], ['paginas', 'Números de página'], ['botao', 'Botão “ver mais”'], ['rolagem', 'Ao rolar a página']]) %></div>
+            </s-section>
+          </div>
+        </div>
+        <div class="cv-aside">
+          <s-section heading="Prévia">
+            <div class="cv-stack">
+              <s-text color="subdued">Produtos de exemplo. Na loja, o card segue o desenho do seu tema.</s-text>
+              <div id="hidden-items"></div>
+              <div class="cv-cards" id="preview"></div>
+            </div>
+          </s-section>
+        </div>
+      </div>
+    </div>
+    <div class="cv-bar" id="bar" hidden><span>Alterações não salvas</span><s-button id="discard">Descartar</s-button><s-button id="save" variant="primary">Salvar</s-button></div>
+  </div>
   <%= render 'shopify/app/footer' %>
 </s-page>
 
 <script>
   (() => {
     const base = '<%= shopify_app_collection_variants_path(client_slug: @client.slug) %>';
+    const CARD = <%= raw json_escape(VariantMedia::Settings::CARD.keys.to_json) %>;
     const $ = (id) => document.getElementById(id);
-    const switches = [...document.querySelectorAll('[data-setting]')];
-    const show = (s) => {
-      switches.forEach((el) => { el.checked = s[el.dataset.setting]; el.disabled = false; });
-      $('options').value = s.opcoes.join(', ');
-      $('options').disabled = $('save').disabled = false;
+    const all = (selector) => [...document.querySelectorAll(selector)];
+    const copy = (value) => JSON.parse(JSON.stringify(value));
+    let saved, state, collections = [], scope = '', filter = 'todas';
+
+    // Quem recebe a mudança: a coleção em edição (só as opções do card) ou a configuração geral.
+    const card = () => (scope && state.por_colecao[scope]) || state;
+    const set = (key, value) => {
+      if (scope && CARD.includes(key)) {
+        state.por_colecao[scope] ||= Object.fromEntries(CARD.map((k) => [k, copy(state[k])]));
+        state.por_colecao[scope][key] = value;
+      } else state[key] = value;
+      render();
+    };
+    const isOn = (c) => !state.colecoes_desligadas.includes(c.handle);
+    const turn = (handles, on) => {
+      const off = new Set(state.colecoes_desligadas);
+      handles.forEach((h) => (on ? off.delete(h) : off.add(h)));
+      state.colecoes_desligadas = [...off];
+      render();
+    };
+    const go = (tab) => {
+      all('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
+      all('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
     };
 
-    CV.api(`${base}/dados`).then(({ settings, collections }) => {
-      show(settings);
-      const off = new Set(settings.colecoes_desligadas);
-      $('collections').innerHTML = collections.length
-        ? `<s-stack gap="small-200">${collections.map((c) => `<s-checkbox data-collection="${CV.esc(c.handle)}" label="${CV.esc(c.title)} (${c.products})" ${off.has(c.handle) ? '' : 'checked'}></s-checkbox>`).join('')}</s-stack>`
-        : '<s-paragraph color="subdued">A loja ainda não tem coleções.</s-paragraph>';
-    }).catch((e) => { $('collections').innerHTML = `<s-banner tone="critical">${CV.esc(e.message)}</s-banner>`; });
+    const shirt = (color) => `<svg viewBox="0 0 40 40" aria-hidden="true"><path fill="${color}" stroke="#0002" d="M13 5l-9 6 4 7 4-2v19h16V16l4 2 4-7-9-6c-2 4-12 4-14 0z"/></svg>`;
+    const SAMPLE = [
+      { name: 'Vestido', main: '#8a5a3b', items: [['Marrom', '#8a5a3b', [199, 249]], ['Preto', '#2b2b2b', [199]], ['Verde', '#6b7d4f', [199], 'esgotado']] },
+      { name: 'Camisa', main: '#ffffff', items: [['Branca', '#ffffff', [159]], ['Azul', '#33507a', [159], 'zerado'], ['Rosa', null, [159]]] },
+    ];
+    const money = (n) => CV.money(n);
+    const price = (list, c) => {
+      const [min, max] = [Math.min(...list), Math.max(...list)];
+      if (min === max || c.preco === 'normal') return money(list[0]);
+      return c.preco === 'faixa' ? `${money(min)} - ${money(max)}` : `${state.texto_a_partir} ${money(min)}`;
+    };
+    const renderPreview = () => {
+      const c = card();
+      const hidden = [];
+      const groups = SAMPLE.map((p) => {
+        if (c.modo === 'unico') return [{ title: p.name, color: p.main, price: price(p.items.flatMap((i) => i[2]), c) }];
+        return p.items.filter(([name, color, , stock]) => {
+          const why = (stock === 'esgotado' && c.ocultar_esgotados && 'esgotada') || (stock === 'zerado' && c.ocultar_zerados && 'sem estoque') || (!color && c.ocultar_sem_foto && 'sem foto');
+          if (why) hidden.push(`${p.name} - ${name}: ${why}`);
+          return !why;
+        }).map(([name, color, prices]) => ({
+          title: { produto_variante: `${p.name} - ${name}`, variante_produto: `${name} - ${p.name}`, produto: p.name, variante: name }[c.titulo],
+          color: color || (c.foto_produto ? p.main : null), price: price(prices, c),
+        }));
+      });
+      const cards = c.misturar ? [0, 1, 2].flatMap((i) => groups.map((g) => g[i]).filter(Boolean)) : groups.flat();
+      $('preview').innerHTML = cards.map((x) => `<div><div class="cv-pic">${x.color ? shirt(x.color) : 'Sem foto'}</div>${CV.esc(x.title)}<b>${CV.esc(x.price)}</b></div>`).join('');
+      $('hidden-items').innerHTML = hidden.length ? `<s-banner tone="info" heading="Escondidas">${hidden.map((h) => `<s-paragraph>${CV.esc(h)}</s-paragraph>`).join('')}</s-banner>` : '';
+    };
 
+    const renderCollections = () => {
+      const on = collections.filter(isOn);
+      const own = (c) => Boolean(state.por_colecao[c.handle]);
+      const sets = { todas: ['Todas', collections], ligadas: ['Ligadas', on], desligadas: ['Desligadas', collections.filter((c) => !isOn(c))], proprias: ['Com configuração própria', collections.filter(own)] };
+      $('filters').innerHTML = Object.entries(sets).map(([key, [title, list]]) => `<button type="button" data-filter="${key}" aria-pressed="${key === filter}">${title} ${list.length}</button>`).join('');
+      const term = ($('search').value || '').trim().toLowerCase();
+      const rows = sets[filter][1].filter((c) => c.title.toLowerCase().includes(term));
+      $('rows').innerHTML = rows.map((c) => {
+        const s = state.por_colecao[c.handle] || state;
+        const h = CV.esc(c.handle);
+        return `<tr><td><strong>${CV.esc(c.title)}</strong><small>${c.products} ${c.products === 1 ? 'produto' : 'produtos'}</small></td>
+          <td><s-switch data-collection="${h}" label="Ligado em ${CV.esc(c.title)}" labelAccessibilityVisibility="exclusive" ${isOn(c) ? 'checked' : ''}></s-switch></td>
+          <td><s-badge ${own(c) ? 'tone="info"' : ''}>${own(c) ? 'Própria' : 'Geral'}</s-badge><small>${s.modo === 'unico' ? 'Um card por produto' : `Cards separados · Esgotadas ${s.ocultar_esgotados ? 'escondidas' : 'visíveis'}`}</small></td>
+          <td><s-stack direction="inline" gap="small-200"><s-button data-edit="${h}">Configurar</s-button><s-button href="https://<%= j @client.shopify_shop_url.to_s.sub(%r{\Ahttps?://}, '') %>/collections/${h}" target="_blank" variant="tertiary">Ver na loja</s-button></s-stack></td></tr>`;
+      }).join('') || '<tr><td colspan="4">Nenhuma coleção encontrada.</td></tr>';
+      const total = `${on.length} de ${collections.length} coleções`;
+      $('count').textContent = $('sum-collections').textContent = `Ligado em ${total}`;
+      $('where-collections').textContent = `Páginas de coleção: ligado em ${total}`;
+      $('all-collections').checked = on.length === collections.length;
+    };
+
+    const render = () => {
+      const c = card();
+      all('[data-switch]').forEach((el) => { const v = (CARD.includes(el.dataset.switch) ? c : state)[el.dataset.switch]; if (el.checked !== v) el.checked = v; });
+      all('[data-choice]').forEach((el) => { el.checked = (CARD.includes(el.dataset.choice) ? c : state)[el.dataset.choice] === el.value; });
+      all('[data-select]').forEach((el) => { el.value = c[el.dataset.select]; });
+      all('[data-split]').forEach((el) => el.setAttribute('aria-pressed', el.dataset.split === c.dividir_por));
+      all('[data-only]').forEach((el) => { el.hidden = el.dataset.only === 'geral' ? Boolean(scope) : el.dataset.only !== c.modo; });
+      $('names').hidden = c.dividir_por !== 'nome';
+      if (document.activeElement !== $('options')) $('options').value = c.opcoes.join(', ');
+      if (document.activeElement !== $('from-text')) $('from-text').value = state.texto_a_partir;
+      $('own').hidden = !(scope && state.por_colecao[scope]);
+      $('status').innerHTML = `<s-badge tone="${state.ativo ? 'success' : 'warning'}">${state.ativo ? 'Ligado' : 'Desligado'}</s-badge>`;
+      $('sum-cards').textContent = state.modo === 'unico' ? 'Um card por produto' : 'Um card por variante';
+      $('sum-places').textContent = ['Coleções', state.busca && 'busca', state.home && 'página inicial'].filter(Boolean).join(', ');
+      $('bar').hidden = JSON.stringify(state) === JSON.stringify(saved);
+      renderCollections();
+      renderPreview();
+    };
+    const load = (settings) => { saved = settings; state = copy(settings); render(); };
+    const edit = (handle) => { scope = handle; $('scope').value = handle || 'geral'; render(); };
+
+    document.addEventListener('click', (e) => {
+      const hit = (attr) => e.target.closest?.(`[data-${attr}]`)?.dataset[attr];
+      if (hit('tab')) go(hit('tab'));
+      else if (hit('goto')) go(hit('goto'));
+      else if (hit('split')) set('dividir_por', hit('split'));
+      else if (hit('filter')) { filter = hit('filter'); renderCollections(); }
+      else if (hit('edit')) { edit(hit('edit')); go('configuracoes'); }
+    });
+    document.addEventListener('change', (e) => {
+      const el = e.target;
+      if (!state || !el.dataset) return;
+      if (el.dataset.switch) set(el.dataset.switch, el.checked);
+      else if (el.dataset.choice) set(el.dataset.choice, el.value);
+      else if (el.dataset.select) set(el.dataset.select, el.value);
+      else if (el.dataset.collection) turn([el.dataset.collection], el.checked);
+      else if (el.id === 'all-collections') turn(collections.map((c) => c.handle), el.checked);
+      else if (el.id === 'scope') edit(el.value === 'geral' ? '' : el.value);
+    });
+    $('options').addEventListener('input', () => set('opcoes', $('options').value.split(',').map((v) => v.trim()).filter(Boolean)));
+    $('from-text').addEventListener('input', () => set('texto_a_partir', $('from-text').value));
+    $('search').addEventListener('input', renderCollections);
+    $('use-general').addEventListener('click', () => { delete state.por_colecao[scope]; render(); });
+    $('discard').addEventListener('click', () => load(saved));
     $('save').addEventListener('click', async () => {
-      const settings = Object.fromEntries(switches.map((el) => [el.dataset.setting, el.checked]));
-      settings.opcoes = $('options').value.split(',');
-      settings.colecoes_desligadas = [...document.querySelectorAll('[data-collection]')].filter((el) => !el.checked).map((el) => el.dataset.collection);
       $('save').loading = true;
       try {
-        show((await CV.api(`${base}/configuracoes`, { method: 'POST', body: JSON.stringify({ settings }) })).settings);
+        load((await CV.api(`${base}/configuracoes`, { method: 'POST', body: JSON.stringify({ settings: state }) })).settings);
         shopify.toast.show('Configuração salva');
       } catch (e) {
         shopify.toast.show(e.message, { isError: true });
@@ -66,5 +312,14 @@
         $('save').loading = false;
       }
     });
+
+    CV.api(`${base}/dados`).then((data) => {
+      collections = data.collections;
+      $('scope').innerHTML = `<s-option value="geral">Geral: todas as coleções</s-option>${collections.map((c) => `<s-option value="${CV.esc(c.handle)}">${CV.esc(c.title)}</s-option>`).join('')}`;
+      $('scope').value = 'geral';
+      load(data.settings);
+      $('app').hidden = false;
+    }).catch((e) => { $('error').innerHTML = `<s-banner tone="critical">${CV.esc(e.message)}</s-banner>`; })
+      .finally(() => { $('loading').hidden = true; });
   })();
 </script>

@@ -54,7 +54,7 @@
               <% with_favorites = @client.customer_wishlists.with_items.count %>
               <% if with_favorites.positive? %><s-badge tone="success"><%= with_favorites %> <%= with_favorites == 1 ? 'cliente com favoritos' : 'clientes com favoritos' %></s-badge><% end %>
             </s-stack>
-            <s-paragraph color="subdued">Bandeirinha de favoritos nos produtos: os mais favoritados, quem favoritou e se já comprou.</s-paragraph>
+            <s-paragraph color="subdued">Botão de favoritos nos produtos: os mais favoritados, quem favoritou e se já comprou.</s-paragraph>
             <s-button href="<%= shopify_app_wishlists_path(client_slug: @client.slug) %>" variant="primary">Abrir Favoritos</s-button>
           </s-stack>
         </s-box>

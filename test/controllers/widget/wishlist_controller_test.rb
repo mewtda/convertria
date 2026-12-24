@@ -53,4 +53,19 @@ class Widget::WishlistControllerTest < ActionDispatch::IntegrationTest
                                    headers: { 'Origin' => 'https://evil.example' }
     assert_response :forbidden
   end
+
+  test 'aceita os outros domínios da loja na Shopify, e uma falha na consulta só recusa' do
+    @client.update!(shopify_shop_url: 'interno.myshopify.com', shopify_access_token: 'shpat', shopify_api_key: 'k', shopify_api_secret: 's')
+    event = lambda do |origin|
+      post '/widget/wishlist/event', params: { shop: @client.slug, kind: 'add', product_id: '55' }, as: :json, headers: { 'Origin' => origin }
+      response.status
+    end
+    shopify = Object.new
+    def shopify.query(*) = { 'shop' => { 'domains' => [{ 'host' => 'loja-nova.myshopify.com' }, { 'host' => 'www.outra.com.br' }] } }
+
+    Shopify::Client.stub(:new, ->(*) { raise 'fora do ar' }) { assert_equal 403, event.call('https://loja-nova.myshopify.com') }
+    Shopify::Client.stub(:new, shopify) do
+      assert_equal [204, 204, 403], ['https://loja-nova.myshopify.com', 'https://outra.com.br', 'https://evil.example'].map(&event)
+    end
+  end
 end

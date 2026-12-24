@@ -14,16 +14,19 @@ module Shopify
     end
 
     def save_settings
-      changes = params.require(:settings).permit(:ativo, :titulo_com_cor, :ocultar_esgotados, :ocultar_sem_foto, :misturar,
-                                                 opcoes: [], colecoes_desligadas: [])
-      merged = VariantMedia::Settings.merge(VariantMedia::Settings::COLLECTION, settings, changes)
-      return render json: { error: 'Informe ao menos uma opção, como Cor.' }, status: :unprocessable_entity if merged['opcoes'].empty?
+      merged = VariantMedia::Settings.merge(VariantMedia::Settings::COLLECTION, settings, settings_params)
+      return render json: { error: 'Informe ao menos uma opção, como Cor.' }, status: :unprocessable_entity if VariantMedia::Settings.missing_option?(merged)
 
       api.save_shop_setting(VariantMedia::Settings::COLLECTION_KEY, merged)
       render json: { settings: merged }
     end
 
     private
+
+    def settings_params
+      lists = %w[opcoes colecoes_desligadas].index_with { [] }
+      params.require(:settings).permit(*(VariantMedia::Settings::COLLECTION.keys - lists.keys - ['por_colecao']), **lists, por_colecao: {})
+    end
 
     def api = @api ||= VariantMedia::ShopifyApi.new(@client)
 

@@ -105,4 +105,29 @@ class ShopifyVariantModulesTest < ActionDispatch::IntegrationTest
       assert_response :unprocessable_entity
     end
   end
+
+  test 'collection cards: each collection can have its own settings, and unknown values fall back' do
+    with_shopify do |gql|
+      post shopify_app_collection_variants_settings_path(**@slug), headers: bearer, as: :json, params: { settings: {
+        preco: 'faixa', titulo: 'inventado', carregar: 'rolagem', busca: true, texto_a_partir: ' Desde ', por_colecao: { calcas: { modo: 'unico', invasor: 1 } }
+      } }
+      assert_response :success
+      stored = JSON.parse(gql.metafields[%w[shop variantes_colecao]])
+      assert_equal ['faixa', 'produto_variante', 'rolagem', true, 'Desde'], stored.values_at('preco', 'titulo', 'carregar', 'busca', 'texto_a_partir')
+      assert_equal VariantMedia::Settings::CARD.merge('modo' => 'unico'), stored.dig('por_colecao', 'calcas')
+
+      post shopify_app_collection_variants_settings_path(**@slug), headers: bearer, as: :json, params: { settings: { por_colecao: {} } }
+      assert_equal [{}, 'faixa'], response.parsed_body['settings'].values_at('por_colecao', 'preco'), 'a coleção volta para a geral'
+
+      post shopify_app_collection_variants_settings_path(**@slug), headers: bearer, as: :json, params: { settings: { por_colecao: { calcas: { opcoes: [''] } } } }
+      assert_response :unprocessable_entity
+      post shopify_app_collection_variants_settings_path(**@slug), headers: bearer, as: :json, params: { settings: { dividir_por: 'opcao1', opcoes: [] } }
+      assert_response :success
+    end
+  end
+
+  test 'the collection variants page advertises Pode Trocar' do
+    get shopify_app_collection_variants_path(**@slug)
+    assert_select "s-button[href='https://apps.shopify.com/pode-trocar']"
+  end
 end
