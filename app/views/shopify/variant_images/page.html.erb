@@ -61,7 +61,8 @@
   .vi-sw[data-border="nenhuma"].is-on { opacity: 1; } .vi-sw[data-border="nenhuma"] { opacity: .6; }
   .vi-sw.is-off i { background: linear-gradient(to top right, transparent 48%, #616161 49% 51%, transparent 52%), var(--bg, #e6e1d9); opacity: .55; }
   .vi-sw.is-off i svg { opacity: .35; }
-  .cv-choice b { font-weight: 550; }
+  .vi-actions { display: flex; gap: 8px; justify-content: flex-end; white-space: nowrap; }
+  .vi-sort { flex: 0 0 180px; }
 </style>
 
 <s-page heading="Imagens por variação">
@@ -127,9 +128,9 @@
           <div class="cv-tools">
             <div class="cv-seg" id="situations"></div>
             <s-search-field id="search" label="Buscar produto" labelAccessibilityVisibility="exclusive" placeholder="Buscar produto"></s-search-field>
-            <s-select id="sort" label="Ordenar" labelAccessibilityVisibility="exclusive">
+            <div class="vi-sort"><s-select id="sort" label="Ordenar" labelAccessibilityVisibility="exclusive">
               <s-option value="recentes">Alterados há pouco</s-option><s-option value="nome">Nome</s-option><s-option value="fotos">Mais fotos</s-option><s-option value="variantes">Mais variantes</s-option>
-            </s-select>
+            </s-select></div>
           </div>
           <s-text color="subdued" id="catalog-status"></s-text>
           <div class="cv-scroll">
@@ -282,7 +283,7 @@
         <td><input type="checkbox" data-pick-product="${p.id}" aria-label="Marcar ${esc(p.title)}" ${picked.has(p.id) ? 'checked' : ''}></td>
         <td><div class="vi-product">${p.image ? `<img src="${esc(thumb(p.image, 100))}" alt="" loading="lazy">` : '<span class="vi-noimg"></span>'}<strong>${esc(p.title)}</strong></div></td>
         <td>${p.variants}</td><td>${p.media}</td><td>${badge(p)}</td>
-        <td><s-stack direction="inline" gap="small-200"><s-button data-edit="${p.id}" ${usable(p) ? '' : 'disabled'}>Escolher fotos</s-button>${p.url ? `<s-button href="${esc(p.url)}" target="_blank" variant="tertiary">Ver na loja</s-button>` : ''}</s-stack></td></tr>`).join('')
+        <td><div class="vi-actions"><s-button data-edit="${p.id}" ${usable(p) ? '' : 'disabled'}>Escolher fotos</s-button>${p.url ? `<s-button href="${esc(p.url)}" target="_blank" variant="tertiary">Ver na loja</s-button>` : ''}</div></td></tr>`).join('')
         || `<tr><td colspan="6">${loaded ? 'Nenhum produto encontrado.' : 'Carregando…'}</td></tr>`;
       $('more').hidden = rows.length <= shown;
       $('catalog-status').textContent = loaded ? plural(rows.length, 'produto', 'produtos') : `Carregando o catálogo: ${plural(catalog.length, 'produto', 'produtos')}…`;
@@ -588,6 +589,7 @@
         document.querySelector(`[data-pick="${id}"]`)?.focus();
       } else if (d.uncolor) { e.preventDefault(); const cores = { ...state.cores }; delete cores[d.uncolor]; set({ cores }); renderColors(); }
     });
+    // O change dos componentes da Shopify não sobe até o document; na captura ele passa por aqui.
     document.addEventListener('change', (e) => {
       const el = e.target;
       const d = el.dataset;
@@ -600,7 +602,7 @@
       else if (el.id === 'pick-all') { visible().forEach((p) => (el.checked ? picked.add(p.id) : picked.delete(p.id))); renderCatalog(); }
       else if (el.id === 'sort') renderCatalog();
       else if (el.id === 'overwrite') renderBulk();
-    });
+    }, true);
     $('options').addEventListener('input', () => { set({ amostras_opcoes: $('options').value.split(',').map((v) => v.trim()).filter(Boolean) }); renderColors(); });
     $('search').addEventListener('input', () => { shown = LIST_STEP; renderCatalog(); });
     $('color-search').addEventListener('input', renderColors);

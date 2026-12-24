@@ -251,6 +251,7 @@
       else if (hit('filter')) { filter = hit('filter'); renderCollections(); }
       else if (hit('edit')) { edit(hit('edit')); go('configuracoes'); }
     });
+    // O change dos componentes da Shopify não sobe até o document; na captura ele passa por aqui.
     document.addEventListener('change', (e) => {
       const el = e.target;
       if (!state || !el.dataset) return;
@@ -260,7 +261,7 @@
       else if (el.dataset.collection) turn([el.dataset.collection], el.checked);
       else if (el.id === 'all-collections') turn(collections.map((c) => c.handle), el.checked);
       else if (el.id === 'scope') edit(el.value === 'geral' ? '' : el.value);
-    });
+    }, true);
     $('options').addEventListener('input', () => set('opcoes', $('options').value.split(',').map((v) => v.trim()).filter(Boolean)));
     $('from-text').addEventListener('input', () => set('texto_a_partir', $('from-text').value));
     $('search').addEventListener('input', renderCollections);
