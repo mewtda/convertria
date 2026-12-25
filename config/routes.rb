@@ -1,6 +1,8 @@
 require 'sidekiq/web'
 
 Rails.application.routes.draw do
+  get '/health', to: ->(env) { HealthCheck.call(env) }
+
   # Em app.convertria.com.br (só o painel) a raiz vai direto para o login; nos outros hosts
   # abre a landing pública. O painel fica em /crm.
   constraints(->(req) { req.host.start_with?('app.') }) do
