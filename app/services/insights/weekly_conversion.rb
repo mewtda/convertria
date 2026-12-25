@@ -45,7 +45,7 @@ module Insights
       ConversionInsight.find_by(client: @client, week_start: @week_start)
     end
 
-    # Números da semana, no mesmo cálculo da tela Trackeamento site.
+    # Números da semana, calculados pelo Tracking::DashboardReport.
     def self.metrics_for(client)
       report = Tracking::DashboardReport.new(client: client, period: '7').assigns
       return if report[:empty_state] || report[:unique_sessions].to_i.zero?

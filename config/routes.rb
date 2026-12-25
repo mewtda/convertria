@@ -321,8 +321,9 @@ Rails.application.routes.draw do
 
     post 'update_selected_client', to: 'clients#update_selected_client'
     get '/', to: 'site_summary#index', as: :crm
-    get 'trackeamento', to: 'dashboard#index', as: :tracking_dashboard
-    get '/session/:session_id', to: 'dashboard#session_detail', as: :crm_session
+    # A tela Trackeamento site saiu (os eventos do pixel não são mais gravados); links antigos caem no Resumo.
+    get 'trackeamento', to: redirect('/crm'), as: nil
+    get 'dashboard', to: redirect('/crm'), as: nil
 
     get 'clients/:id/shopify/auth', to: 'shopify_auth#auth', as: :client_shopify_auth
     get '/shopify/callback', to: 'shopify_auth#callback'
@@ -331,8 +332,6 @@ Rails.application.routes.draw do
     get    'clients/:id/google_ads/connect', to: 'google_ads#connect', as: :client_google_ads_connect
     get    'google_ads/callback', to: 'google_ads#callback', as: :google_ads_callback
     delete 'clients/:id/google_ads/disconnect', to: 'google_ads#disconnect', as: :client_google_ads_disconnect
-
-    resources :dashboard, only: [:index]
 
     get  'vendas',               to: 'sales_dashboard#index', as: :sales_dashboard
     get  'vendas/export_xlsx',   to: 'sales_dashboard#export_xlsx',   as: :export_xlsx_sales_dashboard

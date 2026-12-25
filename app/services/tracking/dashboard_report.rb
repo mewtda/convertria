@@ -1,7 +1,6 @@
 module Tracking
-  # Relatório da tela "Trackeamento site" (eventos do pixel da Shopify). As
-  # consultas são pesadas, então roda no TrackingReportJob, fora da requisição
-  # web; o resultado vira as variáveis do partial dashboard/_report.
+  # Números de conversão a partir dos eventos do pixel da Shopify. A tela que os mostrava saiu;
+  # hoje só o resumo semanal (Insights::WeeklyConversion) usa.
   class DashboardReport
     def initialize(client:, period:, year: nil, month: nil)
       @client = client

@@ -19,10 +19,17 @@ class SiteSummaryControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, 'Faturamento × investimento por dia'
   end
 
-  test 'old tracking links are sent to the tracking dashboard' do
+  test 'the removed tracking screen leaves the menu and its old links open the summary' do
     sign_in_client_user
     get crm_path(period: '7')
 
-    assert_redirected_to tracking_dashboard_path(period: '7')
+    assert_response :success
+    assert_no_match 'Tráfego do site', response.body
+    assert_select "a[href='#{sales_dashboard_path}']"
+
+    ['/crm/trackeamento?period=7', '/crm/dashboard'].each do |old_link|
+      get old_link
+      assert_redirected_to '/crm'
+    end
   end
 end

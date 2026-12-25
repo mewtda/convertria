@@ -31,7 +31,7 @@ class HeaderHelperTest < ActionView::TestCase
     labels = searchable_nav_items(user).map { |i| i[:label] }
 
     refute_includes labels, 'Vendas e metas'
-    assert_includes labels, 'Tráfego do site'
+    refute_includes labels, 'Tráfego do site'
     assert_includes labels, 'Pedidos'
     assert_includes labels, 'Configurações'
   end

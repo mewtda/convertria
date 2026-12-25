@@ -41,17 +41,14 @@ module SidebarHelper
   def path_starts?(path) = request.path.start_with?(path)
 
   def analytics_group(user)
-    items = [nav_item('Tráfego do site', 'De onde vêm as visitas e o que fazem no site', 'fa-chart-line',
-                      tracking_dashboard_path, current_page?(tracking_dashboard_path))]
-    if user.admin? || user.client.present?
-      items += [
-        nav_item('Vendas e metas', 'Faturamento do mês contra a meta, ROAS e CAC', 'fa-chart-pie',
-                 sales_dashboard_path, current_page?(sales_dashboard_path)),
-        nav_item('Metas', 'Defina o objetivo de faturamento do mês', 'fa-bullseye', edit_goal_path, current_page?(edit_goal_path)),
-        nav_item('Custos', 'Gastos com anúncios e outros custos', 'fa-money-bill-wave', ad_costs_path, path_starts?(ad_costs_path))
-      ]
-    end
-    Group.new(label: 'Análises', desc: 'Números do site e das vendas', icon: 'fa-chart-simple', items:)
+    return unless user.admin? || user.client.present?
+
+    Group.new(label: 'Análises', desc: 'Números das vendas', icon: 'fa-chart-simple', items: [
+      nav_item('Vendas e metas', 'Faturamento do mês contra a meta, ROAS e CAC', 'fa-chart-pie',
+               sales_dashboard_path, current_page?(sales_dashboard_path)),
+      nav_item('Metas', 'Defina o objetivo de faturamento do mês', 'fa-bullseye', edit_goal_path, current_page?(edit_goal_path)),
+      nav_item('Custos', 'Gastos com anúncios e outros custos', 'fa-money-bill-wave', ad_costs_path, path_starts?(ad_costs_path))
+    ])
   end
 
   def store_group
