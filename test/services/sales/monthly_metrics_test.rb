@@ -179,7 +179,8 @@ class Sales::MonthlyMetricsTest < ActiveSupport::TestCase
     create_page_view('s1')
     create_page_view('s2')
 
-    result = call
+    result = ShopifyEvent.stub(:recording?, true) { call }
+    assert_nil call[:conversion_rate]
 
     assert_equal 200.0, result[:avg_ticket].to_f
     assert_equal 200.0, result[:avg_ticket_target_progress_pct]

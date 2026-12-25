@@ -1,4 +1,7 @@
 class ShopifyEvent < ApplicationRecord
+  # Desligado em 25/12/2026: ocupava quase todo o banco. Para voltar a gravar: SHOPIFY_EVENTS_ENABLED=true.
+  def self.recording? = ENV['SHOPIFY_EVENTS_ENABLED'] == 'true'
+
   belongs_to :client
   belongs_to :integration_user
 

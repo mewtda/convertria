@@ -195,7 +195,8 @@ module Sales
 
     def conversion_rate
       return (report_sessions['conversion_rate'].to_f * 100).round(2) if report_sessions
-      return nil if unique_sessions.zero?
+      # Sem o pixel gravando, as sessões do mês estariam incompletas e a taxa sairia inflada.
+      return nil if !ShopifyEvent.recording? || unique_sessions.zero?
 
       (period_orders_count.to_f / unique_sessions * 100).round(2)
     end
