@@ -16,6 +16,7 @@ class ErrorMonitorTest < ActiveSupport::TestCase
 
   setup do
     @sent = []
+    ErrorMonitor.instance_variable_set(:@coded, nil)
     ErrorMonitor.transport = ->(payload) { @sent << payload }
     # Os erros nascem neste arquivo; para o cliente, ele faz as vezes de app/.
     ErrorMonitor.singleton_class.alias_method(:original_app_line?, :app_line?)
@@ -119,6 +120,25 @@ class ErrorMonitorTest < ActiveSupport::TestCase
     end
 
     assert_equal [ "Bia (#12)", "bia@loja.com (#12)" ], names
+  end
+
+  test "manda o trecho do código na primeira vez e não repete" do
+    2.times { ErrorMonitor.scoped(nil) { Integration.new(nil).fail! rescue nil } }
+
+    code = @sent.first[:codigo].first
+    assert_equal "test/initializers/error_monitor_test.rb", code[:arquivo]
+    assert_match(/^\d+: .*raise\(IOError/, code[:trecho])
+    assert_empty @sent.last[:codigo]
+  end
+
+  test "lê o uso do banco" do
+    usage = ErrorMonitor.database_usage
+
+    assert_operator usage["bytes"], :>, 0
+    assert_operator usage["connections"], :>=, 1
+    assert_not_nil usage["active_ms"]
+    assert_not_empty usage["tables"]
+    assert_kind_of Array, usage["queries"]
   end
 
   test "problema no envio não aparece para quem chamou" do

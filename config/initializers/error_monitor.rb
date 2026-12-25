@@ -10,11 +10,36 @@ require "json"
 #   resposta:    a tela ou a API respondeu 4xx/5xx sem exceção, inclusive 401, 404 e endereço que não existe
 #   externa:     Shopify, gateway, frete etc. respondeu 4xx/5xx a uma chamada nossa
 #
+# O erro leva junto o trecho do código por onde passou, para o monitor sugerir a correção. A cada 5 minutos vai também
+# o uso do banco: tamanho, conexões, processamento, maiores tabelas e consultas mais pesadas.
+#
 # As exceções são anotadas na hora do raise e enviadas no fim da requisição ou do job, em outra thread.
 # Nada daqui pode quebrar o sistema: sem MONITOR_URL e MONITOR_TOKEN fica desligado, e falha no envio só descarta.
 module ErrorMonitor
   MAX_PER_SCOPE = 100
   QUEUE_SIZE = 1_000
+  DATABASE_EVERY = 300
+  CODE_FILES = 4
+  CODE_KEYS = 500
+  DATABASE_SQL = <<~SQL
+    SELECT pg_database_size(datname) AS bytes, active_time::bigint AS active_ms, xact_commit + xact_rollback AS transactions,
+           blks_hit, blks_read, temp_bytes, deadlocks, current_setting('max_connections')::int AS max_connections,
+           (SELECT rolconnlimit FROM pg_roles WHERE rolname = current_user) AS role_limit,
+           (SELECT count(*) FROM pg_stat_activity WHERE usename = current_user) AS connections
+    FROM pg_stat_database WHERE datname = current_database()
+  SQL
+  TABLES_SQL = <<~SQL
+    SELECT relname AS name, pg_total_relation_size(oid) AS bytes, greatest(reltuples, 0)::bigint AS rows
+    FROM pg_class WHERE relkind IN ('r', 'm') AND relnamespace = 'public'::regnamespace ORDER BY 2 DESC LIMIT 8
+  SQL
+  # O Postgres já guarda as consultas sem os valores ($1, $2).
+  QUERIES_SQL = <<~SQL
+    SELECT left(regexp_replace(query, '\\s+', ' ', 'g'), 400) AS query, calls, round(total_exec_time)::bigint AS total_ms
+    FROM pg_stat_statements
+    WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+      AND userid = (SELECT oid FROM pg_roles WHERE rolname = current_user) AND query NOT ILIKE '%pg\\_%'
+    ORDER BY total_exec_time DESC LIMIT 8
+  SQL
   # Fluxo normal quando o código trata (data digitada errada, caractere fora do cupom, registro que já existe).
   # Se derrubar a requisição ou o job, ou se o app registrar no log, é enviado do mesmo jeito.
   IGNORED_CLASSES = %w[ActionController::RoutingError ActiveRecord::RecordNotFound ActiveRecord::Rollback
@@ -79,6 +104,7 @@ module ErrorMonitor
     ensure
       Thread.current.thread_variable_set(:error_monitor_scope, previous)
       flush(scope) if scope
+      sample_database
     end
 
     def watch_job(job)
@@ -161,7 +187,70 @@ module ErrorMonitor
       end
     end
 
+    # Tamanho e contadores acumulados do Postgres; o monitor calcula a diferença entre uma leitura e a outra.
+    def database_usage
+      ActiveRecord::Base.connection_pool.with_connection do |connection|
+        usage = connection.select_one(DATABASE_SQL)
+        usage["tables"] = connection.select_all(TABLES_SQL).to_a
+        usage["queries"] = heavy_queries(connection)
+        usage
+      end
+    end
+
     private
+
+    # Sem a extensão pg_stat_statements o resto continua valendo.
+    def heavy_queries(connection)
+      connection.select_all(QUERIES_SQL).to_a
+    rescue ActiveRecord::StatementInvalid
+      []
+    end
+
+    def sample_database
+      return if !@installed || @transport
+
+      now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      return if @sampled_at && now - @sampled_at < DATABASE_EVERY
+
+      @sampled_at = now
+      enqueue(:database)
+    rescue StandardError
+      nil
+    end
+
+    # Só na primeira vez de cada erro neste processo: repetição não precisa mandar o código de novo.
+    def code_for(kind, error_class, backtrace, source)
+      frames = backtrace.select { |line| app_line?(line) }
+      key = [ kind, error_class, frames.first || source.class.name, (source.action_name if source.respond_to?(:action_name)) ]
+      @coded ||= {}
+      return [] if @coded.key?(key) || @coded.size >= CODE_KEYS
+
+      @coded[key] = true
+      places = frames.filter_map { |line| line.match(/\A(.+?):(\d+)/)&.captures }.map { |path, number| [ path, number.to_i - 25, number.to_i + 15 ] }
+      places = [ action_place(source) ].compact if places.empty?
+      places.uniq(&:first).first(CODE_FILES).filter_map { |path, from, to| excerpt(path, from, to) }
+    rescue StandardError
+      []
+    end
+
+    # Resposta 4xx/5xx sem exceção: o que interessa é a action que respondeu.
+    def action_place(controller)
+      return unless controller.respond_to?(:action_name) && controller.respond_to?(controller.action_name.to_s)
+
+      path, line = controller.method(controller.action_name).source_location
+      [ relative(path), line - 3, line + 45 ] if path && app_line?(relative(path))
+    end
+
+    def excerpt(path, from, to)
+      from = [ from, 1 ].max
+      lines = File.foreach(Rails.root.join(path)).with_index(1).select { |_text, number| number.between?(from, to) }
+      return if lines.empty?
+
+      text = lines.map { |line, number| "#{number}: #{line.chomp.scrub("")[0, 200]}" }.join("\n")
+      { arquivo: path, trecho: text.gsub(*SECRETS[1]) }
+    rescue SystemCallError
+      nil
+    end
 
     def flush(scope)
       return if scope.entries.empty?
@@ -191,7 +280,8 @@ module ErrorMonitor
       context = {}
       quietly { context = Context.build(source, owner) }
       context["status"] = status.to_s if status.to_i >= 400
-      enqueue(kind: kind, error_class: error_class, message: clean(message), backtrace: backtrace.first(40), context: context)
+      enqueue(kind: kind, error_class: error_class, message: clean(message), backtrace: backtrace.first(40), context: context,
+              codigo: code_for(kind, error_class, backtrace, source))
     end
 
     def enqueue(payload)
@@ -220,7 +310,7 @@ module ErrorMonitor
       while (payload = @queue.pop)
         @sending = true
         begin
-          post(payload)
+          payload == :database ? post("/api/database", database_usage) : post("/api/errors", payload)
         rescue StandardError
           nil
         ensure
@@ -229,8 +319,8 @@ module ErrorMonitor
       end
     end
 
-    def post(payload)
-      uri = URI("#{ENV["MONITOR_URL"].chomp("/")}/api/errors")
+    def post(path, payload)
+      uri = URI("#{ENV["MONITOR_URL"].chomp("/")}#{path}")
       Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https", open_timeout: 3, read_timeout: 5) do |http|
         http.post(uri.path, JSON.generate(payload), "Content-Type" => "application/json", "Authorization" => "Bearer #{ENV["MONITOR_TOKEN"]}")
       end
