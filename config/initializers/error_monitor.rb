@@ -20,8 +20,9 @@ module ErrorMonitor
   IGNORED_CLASSES = %w[ActionController::RoutingError ActiveRecord::RecordNotFound ActiveRecord::Rollback
                        ActiveRecord::RecordNotUnique PG::UniqueViolation Date::Error EncodingError
                        StopIteration ClosedQueueError Puma::ConnectionError IO::WaitReadable IO::WaitWritable].freeze
-  # Gems levantam e resolvem estes sozinhas (autoload, respond_to); só interessam quando nascem no código do app.
-  INTERNAL_CLASSES = [ NameError, TypeError, ArgumentError ].freeze
+  # Gems levantam e resolvem estes sozinhas (autoload, arquivo temporário do cache, conexão reaproveitada que fechou);
+  # só interessam quando nascem no código do app.
+  INTERNAL_CLASSES = [ NameError, TypeError, ArgumentError, Errno::ENOENT, EOFError ].freeze
   SECRETS = [
     [ /[\w.+-]+@[\w-]+\.[\w.-]+/, "[email]" ],
     [ /\b(?:shp[a-z]{2}_|sk_|pk_|rk_|EAA)[A-Za-z0-9_]+/, "[token]" ],

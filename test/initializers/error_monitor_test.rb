@@ -69,6 +69,14 @@ class ErrorMonitorTest < ActiveSupport::TestCase
     assert_empty @sent
   end
 
+  test "arquivo temporário que uma gem procura e não acha não conta, mas o do app conta" do
+    ErrorMonitor.scoped(nil) { FileUtils.touch("/nao/existe/cache") rescue nil }
+    assert_empty @sent
+
+    ErrorMonitor.scoped(nil) { File.read("/nao/existe") rescue nil }
+    assert_equal [ "Errno::ENOENT" ], @sent.pluck(:error_class)
+  end
+
   test "nunca chama current_user, que no Devise autenticaria com o formulário" do
     controller = Object.new
     def controller.current_user = raise("não pode chamar")
