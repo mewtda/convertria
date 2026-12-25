@@ -7,14 +7,14 @@ require "json"
 #   nao_tratado: derrubou a requisição ou o job
 #   tratado:     o código fez rescue, mesmo sem registrar nada
 #   log:         logger.warn/error chamado pelo app sem exceção
-#   resposta:    a tela ou a API respondeu 4xx/5xx sem exceção (menos 401 e 404)
+#   resposta:    a tela ou a API respondeu 4xx/5xx sem exceção, inclusive 401, 404 e endereço que não existe
+#   externa:     Shopify, gateway, frete etc. respondeu 4xx/5xx a uma chamada nossa
 #
 # As exceções são anotadas na hora do raise e enviadas no fim da requisição ou do job, em outra thread.
 # Nada daqui pode quebrar o sistema: sem MONITOR_URL e MONITOR_TOKEN fica desligado, e falha no envio só descarta.
 module ErrorMonitor
   MAX_PER_SCOPE = 100
   QUEUE_SIZE = 1_000
-  IGNORED_STATUS = [ 401, 404 ].freeze
   # Fluxo normal quando o código trata (data digitada errada, caractere fora do cupom, registro que já existe).
   # Se derrubar a requisição ou o job, ou se o app registrar no log, é enviado do mesmo jeito.
   IGNORED_CLASSES = %w[ActionController::RoutingError ActiveRecord::RecordNotFound ActiveRecord::Rollback
@@ -34,7 +34,7 @@ module ErrorMonitor
 
   class Scope
     attr_reader :entries
-    attr_accessor :source
+    attr_accessor :source, :status
 
     def initialize(source)
       @source = source
@@ -64,6 +64,7 @@ module ErrorMonitor
       @installed = true
       TracePoint.new(:raise) { |tp| on_raise(tp.raised_exception, tp.self) }.enable
       Rails.logger.extend(LoggerHook)
+      Net::HTTP.prepend(HttpHook)
       ActiveSupport.on_load(:active_job) { around_perform { |job, block| ErrorMonitor.watch_job(job, &block) } }
       at_exit { drain(3) }
     end
@@ -120,10 +121,24 @@ module ErrorMonitor
       nil
     end
 
-    def on_response(controller, status)
-      return if status < 400 || IGNORED_STATUS.include?(status)
+    # source: o controller ou, quando nenhuma rota atendeu, a própria requisição.
+    def on_response(source, status)
+      return if status < 400
 
-      deliver("resposta", "HTTP #{status}", response_message(controller), [], controller, nil)
+      message = source.respond_to?(:response) ? response_message(source) : "Endereço que não existe"
+      deliver("resposta", "HTTP #{status}", message, [], source, nil, status)
+    rescue StandardError
+      nil
+    end
+
+    # Só o host e o caminho: a query pode levar token.
+    def on_external(host, method, path, status)
+      return if status < 400 || Thread.current.thread_variable_get(:error_monitor_busy) || host.to_s.end_with?(".amazonaws.com")
+
+      place = caller_locations(1, 80).to_a.map { |line| relative(line.to_s) }.select { |line| app_line?(line) }
+      return if place.empty?
+
+      deliver("externa", "HTTP #{status} de #{host}", "#{method} #{path.to_s.split("?").first}", place, current_scope&.source, nil, status)
     rescue StandardError
       nil
     end
@@ -155,7 +170,7 @@ module ErrorMonitor
           error = entry.error
           message = error.message.to_s
           message += " (causa: #{error.cause.class}: #{error.cause.message})" if error.cause
-          deliver(entry.kind, error.class.name.to_s, message, error.backtrace.to_a.map { |line| relative(line) }, scope.source, entry.owner)
+          deliver(entry.kind, error.class.name.to_s, message, error.backtrace.to_a.map { |line| relative(line) }, scope.source, entry.owner, scope.status)
         end
       end
     end
@@ -171,9 +186,10 @@ module ErrorMonitor
       Thread.current.thread_variable_set(:error_monitor_busy, busy)
     end
 
-    def deliver(kind, error_class, message, backtrace, source, owner)
+    def deliver(kind, error_class, message, backtrace, source, owner, status = nil)
       context = {}
       quietly { context = Context.build(source, owner) }
+      context["status"] = status.to_s if status.to_i >= 400
       enqueue(kind: kind, error_class: error_class, message: clean(message), backtrace: backtrace.first(40), context: context)
     end
 
@@ -266,8 +282,12 @@ module ErrorMonitor
         user = user_of(source)
         result.merge!("local" => "#{source.class.name}##{source.action_name}", "requisicao" => "#{request.request_method} #{request.path}",
                       "host" => request.host, "request_id" => request.request_id)
-        result["usuario"] = "#{user.id} #{user.try(:name)}".strip if user
+        result["usuario"] = "#{user.try(:name).presence || user.try(:email)} (##{user.id})".strip if user
         client = from_controller(source, user)
+      elsif source.is_a?(ActionDispatch::Request)
+        result.merge!("local" => "Sem rota", "requisicao" => "#{source.request_method} #{source.path}", "host" => source.host,
+                      "request_id" => source.request_id)
+        client = from_request(source)
       elsif source.respond_to?(:arguments)
         result.merge!("local" => source.class.name, "job_id" => source.job_id, "tentativa" => source.executions.to_s)
         client = from_job(source)
@@ -285,8 +305,16 @@ module ErrorMonitor
     def user_of(controller) = controller.instance_variable_get(:@current_user)
 
     def from_controller(controller, user)
-      from_ivars(controller) || find(controller.params[:client_id]) ||
+      from_ivars(controller) || find(controller.params[:client_id]) || from_request(controller.request) ||
         (find(controller.session[:selected_client_id] || controller.session[:client_id]) if controller.respond_to?(:session)) || client_of(user)
+    end
+
+    # Domínio próprio da loja ou o ?shop= que a Shopify manda.
+    def from_request(request)
+      columns = ::Client.column_names
+      shop = request.query_parameters["shop"].presence
+      found = ::Client.find_by(custom_domain: request.host) if columns.include?("custom_domain")
+      found || (%w[shopify_shop_url shop_domain] & columns).lazy.filter_map { |column| ::Client.find_by(column => shop) if shop }.first
     end
 
     def from_job(job)
@@ -344,6 +372,14 @@ module ErrorMonitor
     def error(message = nil, &block) = super.tap { ErrorMonitor.on_log("Erro no log", message || block&.call) }
   end
 
+  module HttpHook
+    def request(req, body = nil, &block)
+      return super unless started?
+
+      super.tap { |response| ErrorMonitor.on_external(address, req.method, req.path, response.code.to_i) }
+    end
+  end
+
   # Fica por dentro do tratamento de erros do Rails: aqui a exceção ainda está passando.
   class Middleware
     def initialize(app)
@@ -355,12 +391,16 @@ module ErrorMonitor
         response = @app.call(env)
         controller = env["action_controller.instance"]
         scope.source = controller
-        ErrorMonitor.on_response(controller, response.first) if controller && ErrorMonitor.reportable(scope).empty?
+        scope.status = response.first
+        if response.first >= 400 && ErrorMonitor.reportable(scope).empty?
+          ErrorMonitor.on_response(controller || ActionDispatch::Request.new(env), response.first)
+        end
         response
       rescue StandardError => e
         scope.source = env["action_controller.instance"]
         status = ActionDispatch::ExceptionWrapper.status_code_for_exception(e.class.name)
-        scope.add(e, kind: status >= 500 ? "nao_tratado" : "tratado", forced: true) unless status == 404
+        scope.status = status
+        scope.add(e, kind: status >= 500 ? "nao_tratado" : "tratado", forced: true)
         raise
       end
     end

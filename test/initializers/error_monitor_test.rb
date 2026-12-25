@@ -76,6 +76,43 @@ class ErrorMonitorTest < ActiveSupport::TestCase
     assert_nil ErrorMonitor::Context.user_of(controller)
   end
 
+  test "toda resposta 4xx e 5xx é enviada, inclusive 401, 404 e endereço sem rota" do
+    [ 400, 401, 404, 422, 500 ].each do |status|
+      ErrorMonitor::Middleware.new(->(_env) { [ status, {}, [] ] }).call(Rack::MockRequest.env_for("/nao-existe?token=abc"))
+    end
+    ErrorMonitor::Middleware.new(->(_env) { [ 200, {}, [] ] }).call(Rack::MockRequest.env_for("/"))
+
+    assert_equal %w[400 401 404 422 500], @sent.map { |payload| payload[:context]["status"] }
+    assert_equal "GET /nao-existe", @sent.first[:context]["requisicao"]
+  end
+
+  test "registro não encontrado que vira 404 é enviado" do
+    app = ErrorMonitor::Middleware.new(->(_env) { raise ActiveRecord::RecordNotFound, "sem pedido" })
+    assert_raises(ActiveRecord::RecordNotFound) { app.call(Rack::MockRequest.env_for("/pedidos/1")) }
+
+    assert_equal [ [ "tratado", "404" ] ], @sent.map { |payload| [ payload[:kind], payload[:context]["status"] ] }
+  end
+
+  test "chamada externa com erro é enviada sem a query" do
+    ErrorMonitor.on_external("loja.myshopify.com", "GET", "/admin/orders.json?access_token=x", 404)
+    ErrorMonitor.on_external("loja.myshopify.com", "GET", "/admin/orders.json", 200)
+
+    assert_equal [ [ "externa", "HTTP 404 de loja.myshopify.com", "GET /admin/orders.json" ] ],
+                 @sent.map { |payload| payload.values_at(:kind, :error_class, :message) }
+  end
+
+  test "mostra o usuário logado, pelo nome ou pelo e-mail" do
+    names = [ "Bia", nil ].map do |name|
+      controller = ActionController::Base.new
+      controller.request = ActionDispatch::TestRequest.create
+      controller.params = {}
+      controller.instance_variable_set(:@current_user, Struct.new(:id, :name, :email).new(12, name, "bia@loja.com"))
+      ErrorMonitor::Context.build(controller, nil)["usuario"]
+    end
+
+    assert_equal [ "Bia (#12)", "bia@loja.com (#12)" ], names
+  end
+
   test "problema no envio não aparece para quem chamou" do
     ErrorMonitor.transport = ->(_payload) { raise "monitor fora" }
 
