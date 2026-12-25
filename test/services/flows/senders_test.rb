@@ -174,4 +174,12 @@ class Flows::SendersTest < ActiveSupport::TestCase
     send_whatsapp(at: Time.current.change(hour: 12))
     assert_equal 1, Billing::Usage.new(@client).count('whatsapp', Time.zone.today.all_day)
   end
+
+  test 'e-mail do funil espera quando a reputação da loja está ruim' do
+    ses = FakeSes.new
+    result, = Ses::Reputation.stub(:new, ->(_client) { Struct.new(:pause_reason).new('spam') }) { send_email(ses) }
+
+    assert_equal :retry, result.first
+    assert_empty ses.calls
+  end
 end

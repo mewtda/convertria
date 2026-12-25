@@ -9,7 +9,7 @@ Rails.application.routes.draw do
     get '/', to: redirect('/crm'), as: nil
   end
   # Busca Frete: no `shopify app dev` a application_url é a raiz do túnel.
-  if Rails.env.development?
+  if Rails.env.development? && BuscaFrete.enabled?
     get '/', to: redirect { |_params, req| "/busca_frete/app?#{req.query_string}" },
              constraints: ->(req) { req.query_parameters['shop'].present? && req.query_parameters['host'].present? }
     post '/webhooks', to: 'busca_frete/webhooks#create'
@@ -30,27 +30,29 @@ Rails.application.routes.draw do
   # O Pode Trocar (ex-Quero Trocar) agora tem site próprio
   get 'quero-trocar', to: redirect('https://www.podetrocar.com.br/')
 
-  scope '/busca_frete', module: 'busca_frete', as: 'busca_frete' do
-    post 'proxy/quote', to: 'proxy#quote'
-    get 'proxy/settings', to: 'proxy#settings'
-    post 'app/webhooks', to: 'webhooks#create'
-    get 'privacidade', to: 'pages#privacy', as: :privacy
+  if BuscaFrete.enabled?
+    scope '/busca_frete', module: 'busca_frete', as: 'busca_frete' do
+      post 'proxy/quote', to: 'proxy#quote'
+      get 'proxy/settings', to: 'proxy#settings'
+      post 'app/webhooks', to: 'webhooks#create'
+      get 'privacidade', to: 'pages#privacy', as: :privacy
 
-    namespace :app, path: 'app' do
-      get 'bounce', to: 'bounce#show'
-      get '/', to: 'home#show', as: :home
-      get 'plans', to: 'plans#index'
-      post 'plans/:plan_key', to: 'plans#subscribe', as: :subscribe
-      get 'providers', to: 'providers#index'
-      post 'providers/:provider', to: 'providers#update', as: :provider
-      post 'providers/:provider/test', to: 'providers#test', as: :provider_test
-      get 'rules', to: 'rules#edit'
-      post 'rules', to: 'rules#update'
-      get 'appearance', to: 'appearance#edit'
-      post 'appearance', to: 'appearance#update'
-      get 'installation', to: 'installation#show'
-      get 'attempts', to: 'attempts#index'
-      get 'attempts/:id', to: 'attempts#show', as: :attempt
+      namespace :app, path: 'app' do
+        get 'bounce', to: 'bounce#show'
+        get '/', to: 'home#show', as: :home
+        get 'plans', to: 'plans#index'
+        post 'plans/:plan_key', to: 'plans#subscribe', as: :subscribe
+        get 'providers', to: 'providers#index'
+        post 'providers/:provider', to: 'providers#update', as: :provider
+        post 'providers/:provider/test', to: 'providers#test', as: :provider_test
+        get 'rules', to: 'rules#edit'
+        post 'rules', to: 'rules#update'
+        get 'appearance', to: 'appearance#edit'
+        post 'appearance', to: 'appearance#update'
+        get 'installation', to: 'installation#show'
+        get 'attempts', to: 'attempts#index'
+        get 'attempts/:id', to: 'attempts#show', as: :attempt
+      end
     end
   end
 
@@ -189,11 +191,13 @@ Rails.application.routes.draw do
       post 'reenviar', action: :resend, as: :resend_user_login_code
     end
 
-    namespace :busca_frete, path: 'busca_frete', module: 'busca_frete/admin', as: 'busca_frete_admin' do
-      resources :clients, only: %i[index show] do
-        member do
-          post :custom_plans, action: :create_custom_plan
-          post :sync
+    if BuscaFrete.enabled?
+      namespace :busca_frete, path: 'busca_frete', module: 'busca_frete/admin', as: 'busca_frete_admin' do
+        resources :clients, only: %i[index show] do
+          member do
+            post :custom_plans, action: :create_custom_plan
+            post :sync
+          end
         end
       end
     end

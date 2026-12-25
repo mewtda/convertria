@@ -95,6 +95,8 @@ class Client < ApplicationRecord
             format: { with: /\A([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}\z/i,
                       message: 'não parece um domínio válido' },
             allow_blank: true
+  normalizes :email_reply_to, with: ->(value) { value.to_s.strip.downcase.presence }
+  validates :email_reply_to, format: { with: URI::MailTo::EMAIL_REGEXP, message: 'não parece um e-mail válido' }, allow_blank: true
   validates :cart_link_domain,
             format: { with: /\A([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}\z/,
                       message: 'não parece um domínio válido' },
@@ -251,7 +253,26 @@ class Client < ApplicationRecord
     end
   end
 
+  def mail_from_domain = "#{Ses::DomainIdentityService::MAIL_FROM_PREFIX}.#{email_sending_domain}"
+
+  # Registros que alinham o SPF ao domínio da loja e, com dmarc: true, a sugestão de DMARC para quem não tem.
+  def email_alignment_records(dmarc: false)
+    return [] if email_sending_domain.blank?
+
+    region = ENV.fetch('AWS_SES_REGION', 'us-east-1')
+    records = [{ name: mail_from_domain, type: 'MX', value: "10 feedback-smtp.#{region}.amazonses.com" },
+               { name: mail_from_domain, type: 'TXT', value: 'v=spf1 include:amazonses.com ~all' }]
+    records << { name: "_dmarc.#{email_sending_domain}", type: 'TXT', value: suggested_dmarc } if dmarc
+    records
+  end
+
   private
+
+  # Relatórios só para um endereço do próprio domínio: em outro, o DMARC exige autorização no DNS de lá.
+  def suggested_dmarc
+    report = [email_reply_to, email].compact.find { |address| address.downcase.end_with?("@#{email_sending_domain.downcase}") }
+    ['v=DMARC1; p=none', ("rua=mailto:#{report}" if report)].compact.join('; ')
+  end
 
   # Dados da loja sem associação com `dependent:` (volumosos, apagados direto no banco), na ordem das
   # chaves estrangeiras.

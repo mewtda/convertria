@@ -65,7 +65,7 @@ module Campaigns
     def audience(campaign, channel)
       @audiences ||= {}
       @audiences[[campaign.id, channel]] ||=
-        Campaigns::Audience.new(client, campaign.segments.to_a, channel:).call.recipients
+        Campaigns::Audience.for_campaign(campaign, channel:).call.recipients
     end
   end
 end

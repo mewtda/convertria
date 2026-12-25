@@ -128,10 +128,13 @@ module Campaigns
       message.whatsapp? ? Whatsapp::Phone.normalize(profile.phone) : profile.email.to_s.strip.downcase.presence
     end
 
+    def not_accepted?(profile) = profile.email_marketing_state != 'subscribed' && campaign.acknowledged_not_subscribed.nil?
+
     def missing_reason(message, profile, address, suppressed)
       return 'A mensagem ainda não começou a sair' unless message.audience_frozen_at
       return(message.whatsapp? ? 'Sem celular válido no cadastro' : 'Sem e-mail no cadastro') unless address
       return 'Está na lista de recusa de e-mail' if message.email? && suppressed.include?(profile.email)
+      return 'Não aceitou receber promoções por e-mail' if message.email? && not_accepted?(profile)
       return 'Entrou no segmento depois; recebe na próxima rodada' if message.continuing?
 
       'Não estava no segmento quando a mensagem saiu'

@@ -67,7 +67,7 @@ module Campaigns
     def freeze_audience
       now = Time.current
       CampaignMessage.transaction do
-        audience = Audience.new(client, campaign.segments.to_a, channel: message.channel)
+        audience = Audience.for_campaign(campaign, channel: message.channel)
         rows = []
         audience.each_recipient do |profile, address|
           rows << recipient_row(profile, address, now)
@@ -84,7 +84,7 @@ module Campaigns
     def add_newcomers
       now = Time.current
       rows = []
-      Audience.new(client, campaign.segments.to_a, channel: message.channel).each_recipient do |profile, address|
+      Audience.for_campaign(campaign, channel: message.channel).each_recipient do |profile, address|
         rows << recipient_row(profile, address, now)
         flush(rows) if rows.size >= 1000
       end
@@ -121,6 +121,9 @@ module Campaigns
 
     def check_limit
       stop_for(message.resume_at, :pause) if Billing::Usage.new(client).limit_reached?(message.channel)
+
+      note = sender.warm_up_note if message.email?
+      stop_for(message.resume_at, :pause, note) if note
     end
 
     # Renova a reserva enquanto o lote ainda está enviando (a Meta pode demorar até 15 s por chamada),

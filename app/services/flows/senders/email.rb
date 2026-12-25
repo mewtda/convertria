@@ -15,6 +15,7 @@ module Flows
         return record(:skipped, error: 'Sem e-mail') if address.blank?
         return record(:blocked, error: 'Na lista de recusa de e-mail') if EmailSuppression.suppressed?(client, address)
         return [:retry, 1.hour.from_now] unless client.ses_domain_verified?
+        return [:retry, 1.hour.from_now] if Ses::Reputation.new(client).pause_reason
         return [:retry, next_morning] if Billing::Usage.new(client).limit_reached?('email')
 
         send_mail(template)
@@ -31,7 +32,8 @@ module Flows
         mail = message_for(template)
         sent = Ses::SendEmailService.new(client).call(
           to: address, subject: mail.subject, html_body: mail.html, text_body: mail.text,
-          unsubscribe_url: mail.unsubscribe_url, tags: { source: 'flow', delivery_id: delivery.id, flow_id: flow.id }
+          unsubscribe_url: mail.unsubscribe_url, marketing: true,
+          tags: { source: 'flow', delivery_id: delivery.id, flow_id: flow.id }
         )
         if sent
           delivery.update!(status: 'sent', sent_at: Time.current, error: nil)

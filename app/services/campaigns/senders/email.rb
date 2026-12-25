@@ -16,7 +16,16 @@ module Campaigns
         return ['O e-mail desta mensagem foi excluído. Escolha outro e confirme de novo.', nil] unless template
         return ['O domínio de envio da loja ainda não foi verificado.', 1.hour.from_now] unless client.ses_domain_verified?
 
-        nil
+        reason = Ses::Reputation.new(client).pause_reason
+        [reason, 1.hour.from_now] if reason
+      end
+
+      # Limite do dia enquanto o domínio ganha histórico; o resto da lista continua amanhã.
+      def warm_up_note
+        @warm_up ||= Ses::WarmUp.new(client)
+        return unless @warm_up.limit_reached?
+
+        "Aquecimento do domínio: até #{@warm_up.daily_limit} e-mails hoje. O restante continua amanhã, às 08:00."
       end
 
       def address(profile) = profile.email.to_s.strip.downcase.presence
@@ -27,7 +36,7 @@ module Campaigns
         mail = mail_for(recipient)
         sent = Ses::SendEmailService.new(client).call(
           to: recipient.email, subject: mail.subject, html_body: mail.html, text_body: mail.text,
-          unsubscribe_url: mail.unsubscribe_url,
+          unsubscribe_url: mail.unsubscribe_url, marketing: true,
           tags: { source: 'campaign', campaign_id: campaign.id, recipient_id: recipient.id }
         )
         return recipient.update!(status: 'sent', sent_at: Time.current) && :sent if sent

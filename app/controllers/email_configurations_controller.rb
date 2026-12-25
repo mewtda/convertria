@@ -10,13 +10,15 @@ class EmailConfigurationsController < ApplicationController
     'failed' => 'A AWS não encontrou os registros de DNS. Confira se foram cadastrados exatamente como abaixo.'
   }.freeze
 
-  def edit; end
+  def edit
+    @dmarc = Ses::DmarcCheck.new(current_client.email_sending_domain).policy if current_client.email_sending_domain.present?
+  end
 
   def update
     current_client.assign_attributes(domain_params)
     return render(:edit, status: :unprocessable_entity) unless current_client.valid?
 
-    configure_domain if current_client.email_sending_domain_changed?
+    current_client.email_sending_domain_changed? ? configure_domain : current_client.save!
     redirect_to edit_email_configuration_path, notice: update_notice
   rescue Aws::Errors::ServiceError => e
     redirect_to edit_email_configuration_path, alert: "Erro ao configurar o domínio na AWS: #{e.message}"
@@ -56,6 +58,6 @@ class EmailConfigurationsController < ApplicationController
   end
 
   def domain_params
-    params.require(:client).permit(:email_sending_domain)
+    params.require(:client).permit(:email_sending_domain, :email_reply_to)
   end
 end

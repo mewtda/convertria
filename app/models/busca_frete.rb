@@ -4,6 +4,14 @@ module BuscaFrete
   API_VERSION = '2026-07'.freeze
   WHATSAPP_NUMBER = '5516991997608'.freeze
 
+  # Fora do ar por enquanto: sem BUSCA_FRETE_ENABLED=true o app não tem rotas, menu nem tarefas agendadas.
+  # O código e as tabelas ficam para poder voltar.
+  def self.enabled? = ENV['BUSCA_FRETE_ENABLED'] == 'true'
+
+  def self.active_schedule(jobs)
+    enabled? ? jobs : jobs.reject { |name, _job| name.start_with?('busca_frete_') }
+  end
+
   def self.table_name_prefix
     'busca_frete_'
   end

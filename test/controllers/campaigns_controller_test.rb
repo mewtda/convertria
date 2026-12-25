@@ -581,16 +581,30 @@ class CampaignsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'scheduled', campaign.reload.status
   end
 
-  test 'schedule needs the confirmation when part of the audience did not accept promotions' do
-    campaign = ready_campaign(subscribed: false)
+  test 'schedule leaves out who did not accept promotions unless the store confirms' do
+    campaign = ready_campaign
+    campaign.segments << segment_with(email: 'nao@example.com', subscribed: false)
 
     post schedule_campaign_path(campaign)
-    assert_redirected_to edit_campaign_path(campaign)
-    assert campaign.reload.draft?
+    assert_equal ['scheduled', nil], campaign.reload.then { |c| [c.status, c.acknowledged_not_subscribed] }
 
-    post schedule_campaign_path(campaign), params: { accept_not_subscribed: '1' }
-    assert_equal 'scheduled', campaign.reload.status
-    assert_equal 1, campaign.acknowledged_not_subscribed
+    other = ready_campaign(subscribed: false)
+    post schedule_campaign_path(other)
+    assert other.reload.draft?
+    assert_match 'aceitou', flash[:alert]
+
+    post schedule_campaign_path(other), params: { accept_not_subscribed: '1' }
+    assert_equal ['scheduled', 1], other.reload.then { |c| [c.status, c.acknowledged_not_subscribed] }
+  end
+
+  test 'the summary shows the warm-up limit when it is lower than the plan' do
+    campaign = ready_campaign
+    patch campaign_path(campaign), params: { campaign: { name: 'Verão' } }, as: :json
+    assert_equal 200, response.parsed_body.dig('channels', 'email', 'daily_limit')
+
+    @client.update!(daily_email_limit: 50)
+    patch campaign_path(campaign), params: { campaign: { name: 'Verão' } }, as: :json
+    assert_equal 50, response.parsed_body.dig('channels', 'email', 'daily_limit')
   end
 
   test 'schedule refuses incomplete campaigns, empty audiences and unverified domains' do

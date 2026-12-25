@@ -61,4 +61,39 @@ class EmailConfigurationsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to edit_email_configuration_path
     fake_service.verify
   end
+
+  test 'edit shows the MAIL FROM records and the DMARC suggestion when it is missing' do
+    client = build_client
+    client.update!(email_sending_domain: 'loja.com.br', ses_dkim_tokens: %w[a b c], ses_verification_status: 'verified')
+    sign_in build_user(client:)
+
+    Ses::DmarcCheck.stub(:new, ->(_domain) { Struct.new(:policy).new(:missing) }) { get edit_email_configuration_path }
+
+    assert_match 'feedback-smtp', response.body
+    assert_match '_dmarc.loja.com.br', response.body
+  end
+
+  test 'update saves the reply address without touching the domain' do
+    client = build_client
+    client.update!(email_sending_domain: 'loja.com.br', ses_verification_status: 'verified')
+    sign_in build_user(client:)
+
+    patch email_configuration_path, params: { client: { email_sending_domain: 'loja.com.br', email_reply_to: 'sac@loja.com.br' } }
+
+    assert_equal ['sac@loja.com.br', 'verified'], client.reload.then { |c| [c.email_reply_to, c.ses_verification_status] }
+  end
+
+  test 'a new domain refused by AWS is not saved as verified' do
+    client = build_client
+    client.update!(email_sending_domain: 'loja.com.br', ses_verification_status: 'verified')
+    sign_in build_user(client:)
+    refused = Object.new
+    refused.define_singleton_method(:register!) { |_domain| raise Aws::SESV2::Errors::LimitExceededException.new(nil, 'limite') }
+
+    Ses::DomainIdentityService.stub(:new, refused) do
+      patch email_configuration_path, params: { client: { email_sending_domain: 'nova.com.br' } }
+    end
+
+    assert_equal 'loja.com.br', client.reload.email_sending_domain
+  end
 end

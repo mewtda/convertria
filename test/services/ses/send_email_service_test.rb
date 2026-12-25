@@ -116,4 +116,20 @@ class Ses::SendEmailServiceTest < ActiveSupport::TestCase
 
     assert fake_ses.verify
   end
+
+  test 'marketing uses its own sender and replies go to the address chosen by the store' do
+    client = build_client
+    client.update!(email_reply_to: 'contato@loja.com.br')
+    sent = []
+    fake_ses = Object.new
+    fake_ses.define_singleton_method(:send_email) { |args| sent << args }
+    message = { to: 'ana@example.com', subject: 'A', html_body: 'B' }
+
+    Ses::SendEmailService.new(client, ses: fake_ses).call(**message, marketing: true)
+    Ses::SendEmailService.new(client, ses: fake_ses).call(**message)
+
+    assert_match 'novidades@loja.com.br', sent.first[:from_email_address]
+    assert_match 'naoresponda@loja.com.br', sent.last[:from_email_address]
+    assert_equal ['contato@loja.com.br'], sent.first[:reply_to_addresses]
+  end
 end

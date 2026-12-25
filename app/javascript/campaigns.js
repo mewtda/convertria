@@ -218,7 +218,7 @@
     const consent = $("[data-summary-consent]");
     consent.textContent = email.enabled && email.recipients
       ? (email.not_subscribed
-        ? `${number(email.subscribed)} já aceitaram receber promoções · ${number(email.not_subscribed)} ainda não aceitaram`
+        ? `${number(email.subscribed)} já aceitaram receber promoções · ${number(email.not_subscribed)} ainda não aceitaram e ficam de fora`
         : "Todos já aceitaram receber promoções")
       : "";
     const left = email.suppressed + email.without_email;
@@ -246,7 +246,7 @@
     const names = over.map((key) => (key === "email" ? "e-mails" : "mensagens de WhatsApp")).join(" e ");
     warn.replaceChildren(
       element("strong", "Passa do seu limite diário"),
-      element("p", `Seu plano tem um limite diário de ${names}. O que não couber no dia continua sozinho no dia seguinte, às 08:00.`),
+      element("p", `Há um limite diário de ${names}, do plano ou do aquecimento do domínio. O que não couber no dia continua sozinho no dia seguinte, às 08:00.`),
     );
   };
 
@@ -381,6 +381,18 @@
   const submit = $("#ec-schedule-submit");
   const accept = $("#ec-accept");
 
+  // Pessoas e custo mudam quando a loja decide incluir quem não aceitou promoções.
+  const fillPeople = () => {
+    const { email, whatsapp } = lastData.channels;
+    const count = email.recipients + (accept.checked ? email.not_subscribed : 0);
+    const people = [];
+    if (email.enabled) people.push(`${plural(count, "pessoa", "pessoas")} por e-mail`);
+    if (whatsapp.enabled) people.push(`${plural(whatsapp.recipients, "número", "números")} de WhatsApp`);
+    $('[data-review="recipients"]', dialog).textContent = people.join(" · ");
+    $('[data-review="cost"]', dialog).textContent = email.enabled ? (accept.checked ? email.cost_with_not_subscribed : email.cost) : "—";
+    submit.disabled = email.enabled && count === 0;
+  };
+
   const openReview = () => {
     if (!lastData?.ready) return;
     const { email, whatsapp } = lastData.channels;
@@ -388,11 +400,6 @@
 
     fill("name", form.elements["campaign[name]"].value);
     fill("segments", lastData.segments.join(", "));
-    const people = [];
-    if (email.enabled) people.push(`${plural(email.recipients, "pessoa", "pessoas")} por e-mail`);
-    if (whatsapp.enabled) people.push(`${plural(whatsapp.recipients, "número", "números")} de WhatsApp`);
-    fill("recipients", people.join(" · "));
-    fill("cost", email.enabled ? email.cost : "—");
     fill("whatsapp-fee", whatsapp.enabled ? `${whatsapp.cost} + tarifa da Meta` : "—");
     $('[data-review="messages"]', dialog).replaceChildren(...lastData.messages.map((message) => {
       const item = document.createElement("li");
@@ -406,9 +413,9 @@
     accept.checked = false;
     if (needsConsent) {
       $('[data-review="consent"]', dialog).textContent =
-        `Entendo que ${number(email.not_subscribed)} pessoas ainda não aceitaram receber promoções por e-mail e que a responsabilidade por esse envio é da loja.`;
+        `Enviar também para ${plural(email.not_subscribed, "pessoa que não aceitou", "pessoas que não aceitaram")} receber promoções por e-mail. Isso aumenta as denúncias de spam, e a responsabilidade é da loja.`;
     }
-    submit.disabled = Boolean(needsConsent);
+    fillPeople();
     dialog.showModal();
   };
 
@@ -416,7 +423,7 @@
     await flush();
     openReview();
   });
-  accept.addEventListener("change", () => { submit.disabled = !accept.checked; });
+  accept.addEventListener("change", fillPeople);
   $("#ec-review-back").addEventListener("click", () => dialog.close());
   dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
   $("#ec-schedule-form").addEventListener("submit", () => window.CrmLeaveGuard?.watch(() => false));

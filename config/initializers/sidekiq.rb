@@ -26,6 +26,10 @@ schedule_file = Rails.root.join('config', 'schedule.yml')
 REMOVED_CRON_JOBS = %w[whatsapp_recovery].freeze
 
 if Sidekiq.server? && File.exist?(schedule_file)
-  REMOVED_CRON_JOBS.each { |name| Sidekiq::Cron::Job.destroy(name) }
-  Sidekiq::Cron::Job.load_from_hash(YAML.load_file(schedule_file))
+  Rails.application.config.after_initialize do
+    jobs = YAML.load_file(schedule_file)
+    active = BuscaFrete.active_schedule(jobs)
+    (REMOVED_CRON_JOBS + (jobs.keys - active.keys)).each { |name| Sidekiq::Cron::Job.destroy(name) }
+    Sidekiq::Cron::Job.load_from_hash(active)
+  end
 end

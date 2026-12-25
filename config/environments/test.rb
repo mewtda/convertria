@@ -5,6 +5,9 @@ require "active_support/core_ext/integer/time"
 # your test database is "scratch space" for the test suite and is wiped
 # and recreated between test runs. Don't rely on the data there!
 
+# O Busca Frete está desligado em produção, mas os testes dele continuam rodando.
+ENV['BUSCA_FRETE_ENABLED'] ||= 'true'
+
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
 

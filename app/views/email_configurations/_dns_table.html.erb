@@ -1,0 +1,34 @@
+<div class="email-config-dns-table-wrap">
+  <table class="crm-table">
+    <thead>
+      <tr>
+        <th>Tipo</th>
+        <th>Nome</th>
+        <th>Valor</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% records.each do |record| %>
+        <tr>
+          <td data-label="Tipo"><%= record[:type] %></td>
+          <td class="email-config-dns-table__mono" data-label="Nome">
+            <span class="email-config-dns-copy">
+              <span><%= record[:name] %></span>
+              <button type="button" class="email-config-dns-copy__btn" data-copy-value="<%= record[:name] %>" aria-label="Copiar nome" title="Copiar nome">
+                <i class="fa-solid fa-copy"></i>
+              </button>
+            </span>
+          </td>
+          <td class="email-config-dns-table__mono" data-label="Valor">
+            <span class="email-config-dns-copy">
+              <span><%= record[:value] %></span>
+              <button type="button" class="email-config-dns-copy__btn" data-copy-value="<%= record[:value] %>" aria-label="Copiar valor" title="Copiar valor">
+                <i class="fa-solid fa-copy"></i>
+              </button>
+            </span>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>

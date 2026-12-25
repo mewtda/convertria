@@ -29,9 +29,10 @@ class DispatchJobTest < ActiveJob::TestCase
     @segment = @client.segments.create!(name: 'Lista', kind: 'static')
   end
 
-  def person(name, email)
+  def person(name, email, state: 'subscribed')
     customer = Customer.create!(first_name: name, email:, shopify_customer_id: SecureRandom.hex(6))
-    CustomerProfile.create!(client: @client, customer:, name:, email:, refreshed_at: Time.current)
+    CustomerProfile.create!(client: @client, customer:, name:, email:, refreshed_at: Time.current,
+                            email_marketing_state: state)
     SegmentMembership.create!(segment: @segment, customer:)
   end
 
@@ -247,5 +248,40 @@ class DispatchJobTest < ActiveJob::TestCase
 
     message.update!(continuous: '0')
     assert_nil message.reload.continuous_until
+  end
+
+  test 'people who did not accept promotions only receive when the store confirmed it' do
+    person('Ana', 'ana@example.com')
+    person('Bia', 'bia@example.com', state: 'not_subscribed')
+    assert_equal ['ana@example.com'], run_job(campaign).calls.pluck(:to)
+
+    confirmed = campaign
+    confirmed.update!(acknowledged_not_subscribed: 1)
+    assert_equal %w[ana@example.com bia@example.com], run_job(confirmed).calls.pluck(:to).sort
+  end
+
+  test 'a new sending domain stops at the warm-up limit and goes on the next day' do
+    travel_to MONDAY do
+      MessageUsage.track!(@client, 'email', 199)
+      3.times { |i| person("P#{i}", "p#{i}@example.com") }
+      campaign = campaign()
+
+      sender = run_job(campaign)
+
+      assert_equal 1, sender.calls.size
+      message = campaign.messages.first
+      assert_equal ['paused', Time.zone.local(2026, 11, 17, 8, 0)], [message.status, message.next_run_at]
+      assert_match 'Aquecimento', message.note
+    end
+  end
+
+  test 'pauses without sending when the reputation of the store is bad' do
+    person('Ana', 'ana@example.com')
+    campaign = campaign()
+
+    sender = Ses::Reputation.stub(:new, ->(_client) { Struct.new(:pause_reason).new('Muitos marcaram como spam') }) { run_job(campaign) }
+
+    assert_empty sender.calls
+    assert_equal ['paused', 'Muitos marcaram como spam'], campaign.messages.first.then { |m| [m.status, m.note] }
   end
 end

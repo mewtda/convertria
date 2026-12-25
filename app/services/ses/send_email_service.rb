@@ -1,6 +1,7 @@
 module Ses
   class SendEmailService
     SENDER_NAME = 'naoresponda'.freeze
+    MARKETING_SENDER_NAME = 'novidades'.freeze
 
     def initialize(client, ses: Aws::SESV2::Client.new, shared: false)
       @client = client
@@ -11,11 +12,13 @@ module Ses
     # Retorna false (sem enviar) quando o domínio não está verificado, quando o
     # destinatário está na lista de recusa da loja ou quando o limite diário de
     # e-mails do cliente já foi atingido. Cada envio conta no uso do dia.
-    def call(to:, subject:, html_body:, text_body: nil, unsubscribe_url: nil, tags: {})
+    # marketing: campanhas e funis saem de um endereço próprio, separado dos avisos.
+    def call(to:, subject:, html_body:, text_body: nil, unsubscribe_url: nil, tags: {}, marketing: false) # rubocop:disable Metrics/ParameterLists
       return false unless domain
       return false if EmailSuppression.suppressed?(client, to)
       return false if Billing::Usage.new(client).limit_reached?('email')
 
+      @sender_name = marketing ? MARKETING_SENDER_NAME : SENDER_NAME
       ses.send_email(email_params(to, subject, html_body, text_body, unsubscribe_url, tags))
       MessageUsage.track!(client, 'email')
       true
@@ -31,8 +34,11 @@ module Ses
       simple = { subject: { data: subject }, body: body_params(html_body, text_body) }
       simple[:headers] = unsubscribe_headers(unsubscribe_url) if unsubscribe_url
 
-      { from_email_address: sender, destination: { to_addresses: [to] }, content: { simple: } }.merge(tracking_params(tags))
+      { from_email_address: sender, destination: { to_addresses: [to] }, content: { simple: } }
+        .merge(reply_params, tracking_params(tags))
     end
+
+    def reply_params = client.email_reply_to.present? ? { reply_to_addresses: [client.email_reply_to] } : {}
 
     def tracking_params(tags)
       configuration_set = ENV['SES_CONFIGURATION_SET'].presence
@@ -55,7 +61,7 @@ module Ses
     end
 
     def sender
-      address = Mail::Address.new("#{SENDER_NAME}@#{domain}")
+      address = Mail::Address.new("#{@sender_name}@#{domain}")
       address.display_name = client.name
       address.encoded
     end

@@ -37,7 +37,7 @@ class Campaigns::InvestmentTest < ActiveSupport::TestCase
       email = "#{SecureRandom.hex(4)}@example.com"
       customer = Customer.create!(first_name: 'C', email:, shopify_customer_id: SecureRandom.hex(6))
       CustomerProfile.create!(client: @client, customer:, name: 'C', email:, phone: "+55119999900#{i}#{i}",
-                              refreshed_at: Time.current)
+                              email_marketing_state: 'subscribed', refreshed_at: Time.current)
       SegmentMembership.create!(segment:, customer:)
     end
     campaign = @client.campaigns.create!(name: 'Agendada', status: 'scheduled', email_enabled: true,

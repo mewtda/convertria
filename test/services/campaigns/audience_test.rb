@@ -23,7 +23,7 @@ class AudienceTest < ActiveSupport::TestCase
                              ] }] })
   end
 
-  test 'counts recipients, leaves out suppressed and missing e-mails, and reports consent without blocking' do
+  test 'counts recipients, leaves out suppressed and missing e-mails, and sends only to subscribers by default' do
     profile('a@example.com', state: 'subscribed')
     profile('b@example.com', state: 'not_subscribed')
     profile('c@example.com')
@@ -36,14 +36,14 @@ class AudienceTest < ActiveSupport::TestCase
     assert_equal 5, result.total
     assert_equal 1, result.without_email
     assert_equal 1, result.suppressed
-    assert_equal 3, result.recipients
+    assert_equal 1, result.recipients
     assert_equal 1, result.subscribed
     assert_equal 2, result.not_subscribed
   end
 
   test 'cost is price per thousand and the daily limit comes from the client plan' do
     @client.update!(daily_email_limit: 5000)
-    2.times { |i| profile("p#{i}@example.com") }
+    2.times { |i| profile("p#{i}@example.com", state: 'subscribed') }
 
     result = Campaigns::Audience.new(@client, everyone).call
 
@@ -60,8 +60,8 @@ class AudienceTest < ActiveSupport::TestCase
   end
 
   test 'a person in two chosen segments counts once' do
-    ana = profile('ana@example.com')
-    bia = profile('bia@example.com')
+    ana = profile('ana@example.com', state: 'subscribed')
+    bia = profile('bia@example.com', state: 'subscribed')
     result = Campaigns::Audience.new(@client, [list(ana, bia), list(ana)]).call
     assert_equal 2, result.total
     assert_equal 2, result.recipients
@@ -87,11 +87,21 @@ class AudienceTest < ActiveSupport::TestCase
   end
 
   test 'e-mail each_recipient yields the address and skips suppressed ones' do
-    profile('a@example.com')
-    profile('d@example.com')
+    profile('a@example.com', state: 'subscribed')
+    profile('d@example.com', state: 'subscribed')
     @client.email_suppressions.create!(email: 'd@example.com', source: 'manual')
     sent = []
     Campaigns::Audience.new(@client, everyone).each_recipient { |_profile, email| sent << email }
     assert_equal ['a@example.com'], sent
+  end
+
+  test 'includes people who did not accept promotions only when asked' do
+    profile('a@example.com', state: 'subscribed')
+    profile('b@example.com', state: 'not_subscribed')
+    profile('c@example.com')
+
+    result = Campaigns::Audience.new(@client, everyone, include_not_subscribed: true).call
+
+    assert_equal [3, 1, 2], [result.recipients, result.subscribed, result.not_subscribed]
   end
 end

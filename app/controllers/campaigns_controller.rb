@@ -133,7 +133,7 @@ class CampaignsController < ApplicationController
     message = campaign_message(template, EmailSuppression.unsubscribe_url(@client, address, template:))
     sent = Ses::SendEmailService.new(@client).call(
       to: address, subject: "[TESTE] #{message.subject}", html_body: message.html,
-      text_body: message.text, unsubscribe_url: message.unsubscribe_url
+      text_body: message.text, unsubscribe_url: message.unsubscribe_url, marketing: true
     )
     return render json: { message: "Teste enviado para #{address}." } if sent
 
@@ -238,14 +238,18 @@ class CampaignsController < ApplicationController
 
     @campaign.enabled_channels.each do |channel|
       next unless audiences[channel].recipients.zero?
+      next if channel == 'email' && accept_not_subscribed?
+      return 'Ninguém deste público aceitou receber promoções por e-mail.' if channel == 'email' && audiences['email'].not_subscribed.positive?
 
       return "Este público não tem ninguém para receber pelo #{channel == 'email' ? 'e-mail' : 'WhatsApp'}."
     end
     return unless @campaign.email_enabled
-    return 'O domínio de envio da loja ainda não foi verificado.' unless @client.ses_domain_verified?
-    return unless audiences['email'].not_subscribed.positive? && params[:accept_not_subscribed] != '1'
 
-    'Confirme que você entende que parte do público ainda não aceitou receber promoções.'
+    'O domínio de envio da loja ainda não foi verificado.' unless @client.ses_domain_verified?
+  end
+
+  def accept_not_subscribed?
+    params[:accept_not_subscribed] == '1' && audiences['email'].not_subscribed.positive?
   end
 
   # Agenda cada mensagem ativa no seu horário e cancela as de canais desligados. Devolve as que já venceram.
@@ -262,7 +266,7 @@ class CampaignsController < ApplicationController
         end
       end
       @campaign.update!(status: 'scheduled', published_at: now, published_by: current_user,
-                        acknowledged_not_subscribed: (email.not_subscribed if @campaign.email_enabled && email.not_subscribed.positive?))
+                        acknowledged_not_subscribed: (email.not_subscribed if @campaign.email_enabled && accept_not_subscribed?))
       @campaign.refresh_from_messages!
     end
     @campaign.messages.select { |message| message.status == 'scheduled' && message.next_run_at <= now }
@@ -309,7 +313,7 @@ class CampaignsController < ApplicationController
       steps: { 'name' => @campaign.name.present?, 'audience' => @campaign.segments.any?, 'messages' => messages_done? },
       missing:,
       timing: @campaign.timing_summary,
-      ready: missing.empty? && @campaign.enabled_channels.all? { |channel| audiences[channel].recipients.positive? },
+      ready: missing.empty? && @campaign.enabled_channels.all? { |channel| audiences[channel].recipients.positive? || (channel == 'email' && audiences[channel].not_subscribed.positive?) },
       segments: @campaign.segments.map(&:name),
       channels: { email: email_json(audiences['email']), whatsapp: whatsapp_json(audiences['whatsapp']) },
       messages: @campaign.active_messages.map do |message|
@@ -332,12 +336,14 @@ class CampaignsController < ApplicationController
 
   def email_json(audience)
     count = @campaign.email_enabled ? @campaign.messages_for('email').size : 0
+    everyone = audience.subscribed + audience.not_subscribed
     {
       enabled: @campaign.email_enabled, messages: count,
       recipients: audience.recipients, subscribed: audience.subscribed, not_subscribed: audience.not_subscribed,
       suppressed: audience.suppressed, without_email: audience.without_email,
       cost: helpers.campaign_cost_label(audience.cost * [count, 1].max),
-      daily_limit: audience.daily_limit, used_today: audience.used_today
+      cost_with_not_subscribed: helpers.campaign_cost_label(everyone * Billing::Invoice::EMAIL_PRICE_PER_THOUSAND / 1000 * [count, 1].max),
+      daily_limit: [audience.daily_limit, Ses::WarmUp.new(@client).daily_limit].compact.min, used_today: audience.used_today
     }
   end
 

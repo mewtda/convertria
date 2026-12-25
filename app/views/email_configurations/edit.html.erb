@@ -68,6 +68,12 @@
             <%= form.text_field :email_sending_domain, class: 'crm-input', placeholder: 'Ex.: loja.com.br' %>
             <span class="cpform-field__hint">As campanhas e os avisos dessa loja serão enviados a partir desse domínio, via AWS SES.</span>
           </div>
+
+          <div class="users-form-page__field">
+            <%= form.label :email_reply_to, 'E-mail para respostas', class: 'crm-label' %>
+            <%= form.email_field :email_reply_to, class: 'crm-input', placeholder: 'Ex.: contato@loja.com.br' %>
+            <span class="cpform-field__hint">Quando um cliente responder a um e-mail da loja, a resposta chega aqui. Use uma caixa que alguém leia.</span>
+          </div>
         </div>
 
         <div class="users-form-page__footer email-config-footer">
@@ -75,7 +81,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            Salvar domínio
+            Salvar
           <% end %>
         </div>
       <% end %>
@@ -93,40 +99,26 @@
             Depois de propagar (pode levar algumas horas), clique em "Verificar novamente".
           </p>
 
-          <div class="email-config-dns-table-wrap">
-            <table class="crm-table">
-              <thead>
-                <tr>
-                  <th>Tipo</th>
-                  <th>Nome</th>
-                  <th>Valor</th>
-                </tr>
-              </thead>
-              <tbody>
-                <% current_client.ses_dns_records.each do |record| %>
-                  <tr>
-                    <td data-label="Tipo"><%= record[:type] %></td>
-                    <td class="email-config-dns-table__mono" data-label="Nome">
-                      <span class="email-config-dns-copy">
-                        <span><%= record[:name] %></span>
-                        <button type="button" class="email-config-dns-copy__btn" data-copy-value="<%= record[:name] %>" aria-label="Copiar nome" title="Copiar nome">
-                          <i class="fa-solid fa-copy"></i>
-                        </button>
-                      </span>
-                    </td>
-                    <td class="email-config-dns-table__mono" data-label="Valor">
-                      <span class="email-config-dns-copy">
-                        <span><%= record[:value] %></span>
-                        <button type="button" class="email-config-dns-copy__btn" data-copy-value="<%= record[:value] %>" aria-label="Copiar valor" title="Copiar valor">
-                          <i class="fa-solid fa-copy"></i>
-                        </button>
-                      </span>
-                    </td>
-                  </tr>
-                <% end %>
-              </tbody>
-            </table>
-          </div>
+          <%= render 'dns_table', records: current_client.ses_dns_records %>
+
+          <p class="cpform-field__hint">
+            <strong>Recomendado:</strong> estes registros fazem o SPF usar o seu domínio e melhoram a entrega.
+            Eles não substituem nenhum registro que já existe.
+          </p>
+          <%= render 'dns_table', records: current_client.email_alignment_records(dmarc: @dmarc == :missing) %>
+
+          <p class="cpform-field__hint">
+            <% case @dmarc %>
+            <% when :missing %>
+              <strong>DMARC não encontrado.</strong> Gmail, Yahoo e Outlook exigem esse registro de quem envia em volume. Cadastre o registro <strong>_dmarc</strong> acima.
+            <% when 'none' %>
+              <strong>DMARC ativo, só monitorando (p=none).</strong> Quando todos os seus envios legítimos estiverem passando, mude para p=quarantine e depois para p=reject.
+            <% when 'quarantine', 'reject' %>
+              <strong>DMARC ativo (p=<%= @dmarc %>).</strong> Seu domínio está protegido contra falsificação.
+            <% else %>
+              Não conseguimos consultar o DMARC agora. Atualize a página para tentar de novo.
+            <% end %>
+          </p>
 
           <%= button_to 'Verificar novamente', refresh_email_configuration_path, method: :post, class: 'crm-btn crm-btn--secondary email-config-dns__verify' %>
         </div>

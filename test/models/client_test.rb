@@ -84,4 +84,23 @@ class ClientTest < ActiveSupport::TestCase
     assert_not Product.exists?(product.id)
     assert_not IntegrationUser.exists?(integration_user.id)
   end
+
+  test 'email_alignment_records brings the MAIL FROM records and DMARC only when it is missing' do
+    client = Client.new(email: 'contato@loja.com.br', email_sending_domain: 'loja.com.br')
+
+    assert_equal [['MX', 'envio.loja.com.br', '10 feedback-smtp.us-east-1.amazonses.com'],
+                  ['TXT', 'envio.loja.com.br', 'v=spf1 include:amazonses.com ~all']],
+                 client.email_alignment_records.map { |r| r.values_at(:type, :name, :value) }
+    assert_equal ['TXT', '_dmarc.loja.com.br', 'v=DMARC1; p=none; rua=mailto:contato@loja.com.br'],
+                 client.email_alignment_records(dmarc: true).last.values_at(:type, :name, :value)
+
+    client.email = 'dona@gmail.com'
+    assert_equal 'v=DMARC1; p=none', client.email_alignment_records(dmarc: true).last[:value]
+  end
+
+  test 'email_reply_to must be an e-mail address' do
+    client = Client.new(name: 'Loja', email: 'a@example.com', email_reply_to: 'nada')
+    assert_not client.valid?
+    assert client.errors.key?(:email_reply_to)
+  end
 end

@@ -1,13 +1,18 @@
 module Campaigns
   # Quem recebe uma mensagem da campanha, a partir da união dos segmentos escolhidos.
-  # E-mail: perfis com e-mail fora da lista de recusa (quem é inscrito em marketing é só informado;
-  # a loja decide se envia para quem não consentiu).
+  # E-mail: inscritos em marketing fora da lista de recusa. Quem não aceitou promoções só entra quando a
+  # loja confirma isso na revisão da campanha (include_not_subscribed).
   # WhatsApp: perfis com telefone válido, sem repetir o mesmo número.
   class Audience
     Result = Struct.new(:total, :without_email, :suppressed, :recipients, :subscribed, :not_subscribed,
                         :without_phone, :cost, :daily_limit, :used_today, keyword_init: true)
 
-    def initialize(client, segments, channel: 'email')
+    def self.for_campaign(campaign, channel:)
+      new(campaign.client, campaign.segments.to_a, channel:, include_not_subscribed: campaign.acknowledged_not_subscribed.present?)
+    end
+
+    def initialize(client, segments, channel: 'email', include_not_subscribed: false)
+      @include_not_subscribed = include_not_subscribed
       @client = client
       @segments = Array(segments).compact
       @channel = channel.to_s
@@ -22,7 +27,9 @@ module Campaigns
 
     # Perfis que de fato recebem (base do envio em lote), sem repetir perfil.
     def recipients_scope
-      whatsapp? ? profiles.where.not(phone: [nil, '']) : with_email.where.not(suppressed_sql)
+      return profiles.where.not(phone: [nil, '']) if whatsapp?
+
+      @include_not_subscribed ? reachable_by_email : subscribers
     end
 
     # Cada destinatário uma vez: |perfil, endereço| — e-mail em minúsculas ou telefone normalizado (+55...).
@@ -58,6 +65,8 @@ module Campaigns
       whatsapp? ? Whatsapp::Phone.normalize(profile.phone) : profile.email.to_s.strip.downcase.presence
     end
 
+    def reachable_by_email = with_email.where.not(suppressed_sql)
+    def subscribers = reachable_by_email.where(email_marketing_state: 'subscribed')
     def with_email = profiles.where.not(email: [nil, ''])
 
     def suppressed_sql
@@ -68,11 +77,10 @@ module Campaigns
     def email_counts
       total = profiles.count
       with_mail = with_email.count
-      recipients = recipients_scope
-      count = recipients.count
-      subscribed = recipients.where(email_marketing_state: 'subscribed').count
-      { total:, without_email: total - with_mail, suppressed: with_mail - count, recipients: count,
-        subscribed:, not_subscribed: count - subscribed }
+      reachable = reachable_by_email.count
+      subscribed = subscribers.count
+      { total:, without_email: total - with_mail, suppressed: with_mail - reachable,
+        recipients: @include_not_subscribed ? reachable : subscribed, subscribed:, not_subscribed: reachable - subscribed }
     end
 
     def whatsapp_counts
