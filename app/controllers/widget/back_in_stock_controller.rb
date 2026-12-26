@@ -7,6 +7,7 @@ module Widget
 
     rate_limit to: 10, within: 1.minute, only: :create_alert, with: -> { head :too_many_requests }
 
+    before_action :skip_disabled_widget, only: :show_config
     before_action :set_setting
     before_action :require_allowed_origin!, only: :create_alert
 
@@ -37,6 +38,16 @@ module Widget
     end
 
     private
+
+    # A loja desligou o Avise-me e o script continua no tema: resposta vazia (o widget não monta nada), sem virar erro.
+    def skip_disabled_widget
+      setting = BackInStockSetting.where(active: false).find_by(public_token: params[:token])
+      return unless setting
+
+      Rails.logger.info("[BackInStock] desligado, mas o script segue no tema (client #{setting.client_id})")
+      expires_in CONFIG_CACHE_TTL, public: true
+      head :no_content
+    end
 
     def set_setting
       @setting = BackInStockSetting.active.find_by(public_token: params[:token])

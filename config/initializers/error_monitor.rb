@@ -368,6 +368,8 @@ module ErrorMonitor
     def build(source, owner)
       result = {}
       client = nil
+      origin = origin_of(source.is_a?(ActionDispatch::Request) ? source : source.try(:request))
+      result["origem"] = origin if origin
       if source.respond_to?(:request) && source.respond_to?(:params)
         request = source.request
         user = user_of(source)
@@ -389,6 +391,15 @@ module ErrorMonitor
       client = client_of(owner) || from_ivars(owner) || client
       result.merge!("cliente_id" => client.id.to_s, "cliente" => client.name.to_s) if client
       result
+    end
+
+    # Site que chamou (widgets rodam na loja). Só o endereço: o caminho e a query podem levar dados.
+    def origin_of(request)
+      return unless request.is_a?(ActionDispatch::Request)
+
+      URI.parse(request.headers["Origin"].presence || request.referer.to_s).host&.first(200)
+    rescue URI::InvalidURIError
+      nil
     end
 
     # Só o usuário já carregado. Chamar current_user aqui faria o Devise autenticar com os dados do formulário,
