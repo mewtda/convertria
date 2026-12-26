@@ -95,6 +95,15 @@ class ErrorMonitorTest < ActiveSupport::TestCase
     assert_equal "GET /nao-existe", @sent.first[:context]["requisicao"]
   end
 
+  test "leva o site que chamou, só o endereço, sem o caminho nem a query" do
+    app = ErrorMonitor::Middleware.new(->(_env) { [ 404, {}, [] ] })
+    app.call(Rack::MockRequest.env_for("/widget", "HTTP_ORIGIN" => "https://loja.com"))
+    app.call(Rack::MockRequest.env_for("/widget", "HTTP_REFERER" => "https://outra.com/conta?token=abc"))
+    app.call(Rack::MockRequest.env_for("/widget", "HTTP_REFERER" => "isto não é endereço"))
+
+    assert_equal [ "loja.com", "outra.com", nil ], @sent.map { |payload| payload[:context]["origem"] }
+  end
+
   test "registro não encontrado que vira 404 é enviado" do
     app = ErrorMonitor::Middleware.new(->(_env) { raise ActiveRecord::RecordNotFound, "sem pedido" })
     assert_raises(ActiveRecord::RecordNotFound) { app.call(Rack::MockRequest.env_for("/pedidos/1")) }

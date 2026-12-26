@@ -105,10 +105,14 @@ class OrdersUpdateJob < ApplicationJob
     # Filtra apenas orders do client atual
     Order.where(client_id: @client.id)
          .where.not(shopify_order_id: nil)
-         .where(customer_id: nil)
+         .where(customer_id: nil, shopify_missing_at: nil)
          .find_in_batches(batch_size: batch_size) do |orders|
       orders.each do |order|
         sync_customer_for_order(order, session)
+      rescue ShopifyAPI::Errors::HttpResponseError => e
+        # Pedido apagado na Shopify: marca para não consultar de novo a cada rodada.
+        order.update!(shopify_missing_at: Time.current) if e.code == 404
+        Rails.logger.error "[OrdersUpdateJob] Erro no order #{order.id}: #{e.message}"
       rescue StandardError => e
         Rails.logger.error "[OrdersUpdateJob] Erro no order #{order.id}: #{e.message}"
       end

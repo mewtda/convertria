@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_25_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_26_120000) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -965,6 +965,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_25_120000) do
     t.datetime "fulfilled_at"
     t.string "discount_code"
     t.bigint "landing_page_id"
+    t.datetime "shopify_missing_at"
     t.index ["cancelled_at"], name: "index_orders_on_cancelled_at"
     t.index ["client_id", "shopify_order_id"], name: "index_orders_on_client_id_and_shopify_order_id", unique: true
     t.index ["client_id"], name: "index_orders_on_client_id"

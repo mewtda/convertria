@@ -22,6 +22,22 @@ class Widget::BackInStockControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test 'store that turned the widget off gets an empty answer, not an error' do
+    @setting.update!(active: false)
+    get widget_back_in_stock_config_path(token: @setting.public_token)
+
+    assert_response :no_content
+    assert_match 'max-age=300', response.headers['Cache-Control']
+  end
+
+  test 'store that turned the widget off does not take alerts' do
+    @setting.update!(active: false)
+    assert_no_difference -> { BackInStockAlert.count } do
+      post_alert
+    end
+    assert_response :not_found
+  end
+
   test 'install snippet loads the widget with async (fetches start without waiting for the whole page)' do
     snippet = back_in_stock_snippet(@setting)
     assert_match ' async></script>', snippet
