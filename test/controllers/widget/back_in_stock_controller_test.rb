@@ -91,4 +91,23 @@ class Widget::BackInStockControllerTest < ActionDispatch::IntegrationTest
     end
     assert_response :too_many_requests
   end
+
+  test 'accepts every domain connected to the store on Shopify, and nothing else' do
+    client = @setting.client
+    client.stub(:shopify_domains, ['loja-oficial.myshopify.com']) do
+      assert @setting.allowed_origin?('https://loja-oficial.myshopify.com')
+      assert @setting.allowed_origin?('https://www.loja.com')
+      assert_not @setting.allowed_origin?('https://evil.example')
+      assert_not @setting.allowed_origin?(nil)
+    end
+  end
+
+  test 'alert link opens the Shopify storefront even when site_url is still the old platform' do
+    client = @setting.client
+    alert = client.back_in_stock_alerts.new(product_handle: 'vestido', shopify_variant_id: 7)
+    assert_equal 'https://loja.com/products/vestido?variant=7', alert.product_url
+    client.stub(:shopify_primary_url, 'https://loja-oficial.myshopify.com') do
+      assert_equal 'https://loja-oficial.myshopify.com/products/vestido?variant=7', alert.product_url
+    end
+  end
 end

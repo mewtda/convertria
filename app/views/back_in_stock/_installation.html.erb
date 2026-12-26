@@ -38,7 +38,7 @@
       <h2 class="scr-card__title"><i class="fa-solid fa-shield-halved"></i> Domínios autorizados</h2>
       <p class="scr-card__hint">O botão só registra alertas vindos destes domínios, cadastrados no cliente.</p>
       <ul class="bis-hosts">
-        <% setting.allowed_hosts.each do |host| %>
+        <% setting.client.storefront_hosts.each do |host| %>
           <li><i class="fa-solid fa-globe"></i> <%= host %></li>
         <% end %>
       </ul>

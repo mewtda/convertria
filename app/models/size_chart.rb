@@ -1,8 +1,8 @@
 # Tabela de medidas de uma modelagem. Cada linha (row) é um tamanho com a faixa de cada medida do corpo em cm:
 #   { "size" => "M/38-40", "values" => { "busto" => [88, 96], "cintura" => [70, 78], "quadril" => [96, 104] } }
 # O tamanho precisa ter o mesmo nome da variação na Shopify (é ele que o provador seleciona na página).
-# Produto usa a tabela quando o id dele está em product_ids, ou o tipo de produto em product_types, ou
-# alguma tag em product_tags (nessa ordem de prioridade).
+# Produto usa a tabela quando o id dele está em product_ids; senão, ganha a que combina tipo de produto e tag,
+# depois só o tipo, depois só a tag. Produto com a tag "Masculino" ou "Feminino" (uma delas) só usa tabela desse público.
 class SizeChart < ApplicationRecord
   MEASURES = { 'busto' => 'Busto', 'cintura' => 'Cintura', 'quadril' => 'Quadril',
                'comprimento' => 'Comprimento', 'ombro' => 'Ombro', 'manga' => 'Manga' }.freeze
@@ -25,9 +25,18 @@ class SizeChart < ApplicationRecord
     id = product_id.to_s
     type = product_type.to_s.strip.downcase
     tag_set = Array(tags).map { |t| t.to_s.strip.downcase }
-    charts.find { |c| id.present? && c.product_ids.include?(id) } ||
-      charts.find { |c| type.present? && c.product_types.map(&:downcase).include?(type) } ||
-      charts.find { |c| c.product_tags.map(&:downcase).intersect?(tag_set) }
+    chosen = charts.find { |c| id.present? && c.product_ids.include?(id) }
+    return chosen if chosen
+
+    genders = GENDERS.keys & tag_set
+    charts.select! { |c| c.gender == genders.first } if genders.one?
+    charts.map { |c| [c.match_score(type, tag_set), c] }.select { |score, _| score.positive? }
+          .min_by { |score, c| [-score, c.id] }&.last
+  end
+
+  # 3 = tipo e tag, 2 = só o tipo, 1 = só a tag, 0 = não serve.
+  def match_score(type, tags)
+    (type.present? && product_types.map(&:downcase).include?(type) ? 2 : 0) + (product_tags.map(&:downcase).intersect?(tags) ? 1 : 0)
   end
 
   def sizes = rows.map { |row| row['size'] }

@@ -181,11 +181,31 @@ class Client < ApplicationRecord
   def storefront_origin?(origin)
     return false if origin.blank?
 
-    host = ->(url) { URI.parse(url.match?(%r{\Ahttps?://}) ? url : "https://#{url}").host.to_s.delete_prefix('www.') rescue '' }
-    asked = host.call(origin)
+    asked = host_of(origin)
     return false if asked.blank?
 
-    [site_url, shopify_shop_url].compact_blank.map(&host).include?(asked) || shopify_domains.include?(asked)
+    storefront_hosts(remote: false).include?(asked) || shopify_domains.include?(asked)
+  end
+
+  # remote: também os outros domínios ligados à loja na Shopify (consulta guardada por 1 hora).
+  def storefront_hosts(remote: true)
+    hosts = [site_url, shopify_shop_url].compact_blank.map { |url| host_of(url) }
+    hosts += shopify_domains if remote
+    hosts.compact_blank.uniq
+  end
+
+  # Endereço em que a vitrine da Shopify abre hoje (domínio principal). O site_url pode ainda apontar para a
+  # plataforma antiga durante uma migração, e lá o link do produto não existe.
+  def shopify_primary_url
+    return storefront_url unless shopify_configured?
+
+    host = Rails.cache.fetch(['shopify_primary_domain', id, shopify_shop_url], expires_in: 1.hour, skip_nil: true) do
+      Shopify::Client.new(self).query('{ shop { primaryDomain { host } } }').dig('shop', 'primaryDomain', 'host').presence
+    rescue StandardError => e
+      Rails.logger.warn("[Client] Domínio principal da Shopify do cliente #{id}: #{e.message}")
+      nil
+    end
+    host ? "https://#{host}" : storefront_url
   end
 
   # Falha ao consultar não fica guardada: a próxima visita tenta de novo.
@@ -267,6 +287,12 @@ class Client < ApplicationRecord
   end
 
   private
+
+  def host_of(url)
+    URI.parse(url.match?(%r{\Ahttps?://}) ? url : "https://#{url}").host.to_s.delete_prefix('www.')
+  rescue URI::InvalidURIError
+    ''
+  end
 
   # Relatórios só para um endereço do próprio domínio: em outro, o DMARC exige autorização no DNS de lá.
   def suggested_dmarc

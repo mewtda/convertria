@@ -255,7 +255,7 @@
     const recommend = (data) => {
       result.innerHTML = '<p class="mwsz-hint">Calculando…</p>';
       show(result);
-      return post("recommend", { chart_id: chart.id, sizes, ...data }).then((r) => r.json().then((json) => ({ ok: r.ok, json })))
+      return post("recommend", { chart_id: chart.id, sizes, ...data }).then((r) => r.json().catch(() => ({})).then((json) => ({ ok: r.ok && Boolean(json.size), json })))
         .then(({ ok, json }) => {
           if (!ok) throw new Error(json.error || "Não foi possível calcular agora.");
           const labels = Object.fromEntries(chart.measures.map((m) => [m.key, m.label]));

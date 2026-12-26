@@ -58,4 +58,18 @@ class SizeCharts::RecommenderTest < ActiveSupport::TestCase
     assert_equal other, SizeChart.for_product(@client, product_type: 'Bolsa', tags: ['ampla'])
     assert_nil SizeChart.for_product(@client, product_type: 'Bolsa')
   end
+
+  test 'produto masculino não usa tabela feminina do mesmo tipo, e tipo com tag ganha de só tipo' do
+    row = [{ 'size' => '38', 'values' => { 'cintura' => [82, 88] } }]
+    women = @client.size_charts.create!(name: 'Fem', gender: 'feminino', measures: %w[cintura], rows: row, product_types: ['Calças'])
+    skinny = @client.size_charts.create!(name: 'Skinny', gender: 'feminino', measures: %w[cintura], rows: row, product_types: ['Calças'], product_tags: ['Skinny'])
+    men = @client.size_charts.create!(name: 'Masc', gender: 'masculino', measures: %w[cintura], rows: row, product_types: ['Calças'])
+
+    pick = ->(*tags) { SizeChart.for_product(@client, product_type: 'Calças', tags:) }
+    assert_equal women, pick.call('Feminino', 'Reta')
+    assert_equal skinny, pick.call('Feminino', 'Skinny')
+    assert_equal men, pick.call('Masculino', 'Skinny')
+    assert_equal women, pick.call('Feminino', 'Masculino')
+    assert_nil SizeChart.for_product(@client, product_type: 'Vestido', tags: ['Masculino'])
+  end
 end

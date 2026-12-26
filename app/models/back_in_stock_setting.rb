@@ -16,13 +16,8 @@ class BackInStockSetting < ApplicationRecord
     "#{WIDGET_HOST}/widget/back_in_stock.js"
   end
 
-  def allowed_hosts
-    [client.site_url, client.shopify_shop_url].compact_blank.map { |url| host_of(url) }.uniq
-  end
-
-  def allowed_origin?(origin)
-    origin.present? && allowed_hosts.include?(host_of(origin))
-  end
+  # O site e todos os domínios ligados à loja na Shopify.
+  def allowed_origin?(origin) = client.storefront_origin?(origin)
 
   private
 
@@ -30,11 +25,5 @@ class BackInStockSetting < ApplicationRecord
     return if email_template_id.blank? || client.email_templates.exists?(email_template_id)
 
     errors.add(:email_template_id, 'não pertence a esta loja')
-  end
-
-  def host_of(url)
-    URI.parse(url.match?(%r{\Ahttps?://}) ? url : "https://#{url}").host.to_s.delete_prefix('www.')
-  rescue URI::InvalidURIError
-    ''
   end
 end

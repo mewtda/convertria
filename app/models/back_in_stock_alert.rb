@@ -80,7 +80,7 @@ class BackInStockAlert < ApplicationRecord
   end
 
   def product_url
-    "#{client.storefront_url}/products/#{product_handle}?variant=#{shopify_variant_id}"
+    "#{client.shopify_primary_url}/products/#{product_handle}?variant=#{shopify_variant_id}"
   end
 
   def unsubscribe_url
