@@ -1,10 +1,12 @@
 // Provador de tamanho Mewtda para páginas de produto Shopify.
 // <script src="https://www.mewtda.com.br/widget/size_chart.js" data-token="..." async></script>
+// data-layout="novo" liga o visual editorial (foto grande, linhas finas, "como tirar suas medidas").
 // Mostra "Descubra seu tamanho" nos produtos com tabela de medidas e abre a tabela + o passo a passo
 // (altura, peso, caimento → formato do corpo e idade → tamanho recomendado), selecionando o tamanho na página.
 (() => {
   const script = document.currentScript;
   const token = script?.dataset.token;
+  const editorial = script?.dataset.layout === "novo";
   const handle = location.pathname.match(/\/products\/([^/?#]+)/)?.[1];
   if (!token || !handle || window.__mewtdaSizeChart) return;
   window.__mewtdaSizeChart = true;
@@ -81,6 +83,74 @@
     .mwsz-table td:last-child { border-radius: 0 8px 8px 0; }
     .mwsz-table tr.is-rec td { background: #c9f0cf; }
   `;
+
+  // Visual editorial: vale só para a loja que liga data-layout="novo".
+  const EDITORIAL = `
+    .mwsz-row--novo .mwsz-saved { background: #f2f0ec; }
+    .mwsz-novo { padding: 24px; background: rgba(17, 15, 13, .5); backdrop-filter: blur(6px); animation: mwsz-fade .2s ease-out; }
+    .mwsz-novo .mwsz-modal { max-width: 520px; padding: 0; border-radius: 4px; animation: mwsz-rise .3s cubic-bezier(.2, .8, .2, 1); }
+    .mwsz-novo .mwsz-main { display: block; padding: 32px 28px 28px; min-width: 0; }
+    .mwsz-novo .mwsz-product { display: none; }
+    .mwsz-novo .mwsz-head { margin-bottom: 6px; }
+    .mwsz-novo .mwsz-title { font-size: 26px; line-height: 1.2; font-weight: 400; letter-spacing: -.01em; }
+    .mwsz-novo .mwsz-close { width: 40px; height: 40px; margin: -6px -8px 0 0; border: 0; font-size: 18px; }
+    .mwsz-novo .mwsz-close:hover { background: #f2f0ec; }
+    .mwsz-novo .mwsz-intro { margin-bottom: 22px; font-size: 14px; line-height: 1.5; color: #6a645c; }
+    .mwsz-novo .mwsz-card { margin: 0 0 26px; padding: 20px; border-radius: 4px; background: #f7f5f2; }
+    .mwsz-novo .mwsz-card__head { font-size: 16px; }
+    .mwsz-novo .mwsz-card__icon { width: 28px; height: 28px; border: 0; background: #fff; font-size: 17px; }
+    .mwsz-novo .mwsz-body { margin-top: 14px; }
+    .mwsz-novo .mwsz-step { gap: 18px; }
+    .mwsz-novo form.mwsz-step { grid-template-columns: 1fr 1fr; }
+    .mwsz-novo form.mwsz-step > * { grid-column: 1 / -1; }
+    .mwsz-novo form[data-step="1"] > .mwsz-label { grid-column: auto; }
+    .mwsz-novo .mwsz-label { gap: 8px; font-weight: 500; }
+    .mwsz-novo .mwsz-hint { color: #6a645c; }
+    .mwsz-novo.mwsz-overlay .mwsz-input, .mwsz-novo.mwsz-overlay .mwsz-select { height: 50px; padding: 0 14px; border: 1px solid #d8d3cb; border-radius: 2px; font-size: 16px; }
+    .mwsz-novo .mwsz-range input { -webkit-appearance: none; appearance: none; height: 24px; background: linear-gradient(#cfc9c0, #cfc9c0) center / 100% 2px no-repeat; }
+    .mwsz-novo .mwsz-range input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border: 5px solid #fff; border-radius: 50%; background: var(--mwsz-accent); box-shadow: 0 0 0 1px var(--mwsz-accent); cursor: grab; }
+    .mwsz-novo .mwsz-range input::-moz-range-thumb { width: 12px; height: 12px; border: 5px solid #fff; border-radius: 50%; background: var(--mwsz-accent); box-shadow: 0 0 0 1px var(--mwsz-accent); }
+    .mwsz-novo .mwsz-range__labels { color: #6a645c; }
+    .mwsz-novo .mwsz-btn { height: 52px; border-radius: 2px; font-size: 14px; font-weight: 600; transition: opacity .15s; }
+    .mwsz-novo .mwsz-btn:hover:not(:disabled) { opacity: .85; }
+    .mwsz-novo .mwsz-btn--ghost { border-color: #bdb6ab; background: transparent; }
+    .mwsz-novo .mwsz-consent { color: #6a645c; font-size: 12px; line-height: 1.5; }
+    .mwsz-novo .mwsz-badge { min-width: 104px; height: 104px; border-radius: 52px; background: #fff; box-shadow: inset 0 0 0 1px var(--mwsz-accent), inset 0 0 0 6px #fff, inset 0 0 0 7px #d8d3cb; font-size: 36px; font-weight: 400; }
+    .mwsz-novo .mwsz-result { padding-top: 6px; }
+    .mwsz-novo .mwsz-table { border-collapse: collapse; border-spacing: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .mwsz-novo .mwsz-table th { padding: 0 8px 12px; font-size: 13px; color: #6a645c; }
+    .mwsz-novo .mwsz-table td { padding: 13px 8px; border-top: 1px solid #e8e4dd !important; border-radius: 0 !important; background: none; }
+    .mwsz-novo .mwsz-table tr.is-rec td { background: var(--mwsz-accent); color: #fff; }
+    .mwsz-how { margin-top: 22px; border-top: 1px solid #e8e4dd; font-size: 14px; }
+    .mwsz-how summary { padding: 16px 0 4px; cursor: pointer; font-weight: 500; }
+    .mwsz-how dl { display: grid; gap: 12px; margin: 10px 0 0; }
+    .mwsz-how dt { font-weight: 600; }
+    .mwsz-how dd { margin: 2px 0 0; color: #6a645c; line-height: 1.5; }
+    .mwsz-novo :is(button, summary, input, select):focus-visible { outline: 2px solid var(--mwsz-accent); outline-offset: 2px; }
+    @media (min-width: 860px) {
+      .mwsz-novo .mwsz-modal--wide { max-width: 960px; overflow: hidden; }
+      .mwsz-novo .mwsz-modal--wide .mwsz-layout { grid-template-columns: 400px minmax(0, 1fr); gap: 0; align-items: stretch; height: min(700px, calc(100vh - 48px)); }
+      .mwsz-novo .mwsz-modal--wide .mwsz-main { padding: 36px 40px; overflow-y: auto; }
+      .mwsz-novo .mwsz-modal--wide .mwsz-product { position: relative; display: block; height: 100%; min-height: 0; }
+      .mwsz-novo .mwsz-modal--wide .mwsz-product__img { height: 100%; aspect-ratio: auto; border-radius: 0; }
+      .mwsz-novo .mwsz-modal--wide .mwsz-product__name { position: absolute; inset: auto 0 0; padding: 70px 24px 22px; background: linear-gradient(transparent, rgba(17, 15, 13, .72)); color: #fff; font-size: 16px; }
+    }
+    @media (max-width: 859px) { .mwsz-novo .mwsz-modal--wide .mwsz-layout { display: block; } }
+    @media (max-width: 640px) { .mwsz-novo { padding: 0; } .mwsz-novo .mwsz-modal { border-radius: 14px 14px 0 0; } .mwsz-novo .mwsz-main { padding: 26px 20px 24px; } .mwsz-novo .mwsz-title { font-size: 23px; } }
+    @keyframes mwsz-fade { from { opacity: 0; } }
+    @keyframes mwsz-rise { from { opacity: 0; transform: translateY(18px); } }
+    @media (prefers-reduced-motion: reduce) { .mwsz-novo, .mwsz-novo .mwsz-modal { animation: none; } }
+  `;
+  const HOW = {
+    busto: "Passe a fita na parte mais larga do busto, sem apertar, com os braços soltos.",
+    cintura: "Meça na parte mais fina do tronco, um pouco acima do umbigo.",
+    quadril: "Com os pés juntos, passe a fita na parte mais larga do quadril.",
+  };
+  const howTo = (measures) => {
+    const items = measures.filter((m) => HOW[m.key]);
+    if (!editorial || !items.length) return "";
+    return `<details class="mwsz-how"><summary>Como tirar suas medidas</summary><dl>${items.map((m) => `<div><dt>${escapeHtml(m.label)}</dt><dd>${HOW[m.key]}</dd></div>`).join("")}</dl></details>`;
+  };
 
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const loadProfile = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY)) || null; } catch (_) { return null; } };
@@ -177,7 +247,7 @@
     const hasHip = chart.measures.some((m) => m.key === "quadril");
     const ages = Array.from({ length: 73 }, (_, i) => i + 16);
     const overlay = document.createElement("div");
-    overlay.className = "mwsz-overlay";
+    overlay.className = editorial ? "mwsz-overlay mwsz-novo" : "mwsz-overlay";
     overlay.style.setProperty("--mwsz-accent", config.accent_color || "#111");
     overlay.innerHTML = `
       <div class="mwsz-modal${image ? " mwsz-modal--wide" : ""}" role="dialog" aria-modal="true" aria-label="Tabela de medidas">
@@ -219,8 +289,9 @@
         </div>
         <table class="mwsz-table">
           <thead><tr><th>Tamanho</th>${chart.measures.map((m) => `<th>${escapeHtml(m.label)}</th>`).join("")}</tr></thead>
-          <tbody>${chart.rows.filter((r) => !sizes.length || sizes.includes(r.size)).map((r) => `<tr data-size="${escapeHtml(r.size)}"><td>${escapeHtml(r.size)}</td>${chart.measures.map((m) => `<td>${escapeHtml(r.values[m.key])}</td>`).join("")}</tr>`).join("")}</tbody>
+          <tbody>${(chart.rows.some((r) => sizes.includes(r.size)) ? chart.rows.filter((r) => sizes.includes(r.size)) : chart.rows).map((r) => `<tr data-size="${escapeHtml(r.size)}"><td>${escapeHtml(r.size)}</td>${chart.measures.map((m) => `<td>${escapeHtml(r.values[m.key])}</td>`).join("")}</tr>`).join("")}</tbody>
         </table>
+        ${howTo(chart.measures)}
         </div>
        </div>
       </div>`;
@@ -324,10 +395,10 @@
     if (!config?.active) return;
 
     const style = document.createElement("style");
-    style.textContent = STYLE;
+    style.textContent = editorial ? STYLE + EDITORIAL : STYLE;
     document.head.appendChild(style);
     const row = document.createElement("div");
-    row.className = "mwsz-row";
+    row.className = editorial ? "mwsz-row mwsz-row--novo" : "mwsz-row";
     const link = document.createElement("button");
     link.type = "button";
     link.className = "mwsz-link";

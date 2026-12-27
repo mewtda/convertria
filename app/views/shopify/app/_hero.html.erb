@@ -1,0 +1,22 @@
+<%# Topo de um módulo. locals: icon, title, text, status (bool: situação e botão de ligar), actions (HTML, opcional) %>
+<%
+  icons = {
+    'medidas' => '<rect x="2.5" y="7" width="19" height="10" rx="2"/><path d="M6.5 7v4M10.2 7v3M13.8 7v4M17.5 7v3"/>',
+    'estoque' => '<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>',
+    'favoritos' => '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z"/>',
+    'imagens' => '<rect x="3" y="6" width="13" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v11M3.5 17l4-4 3.5 3.5 2-2 3 3"/>',
+    'colecao' => '<rect x="3" y="4" width="7.5" height="10" rx="1.8"/><rect x="13.5" y="4" width="7.5" height="10" rx="1.8"/><path d="M4 18h5.5M14.5 18H20"/>',
+    'inicio' => '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>'
+  }
+%>
+<div class="cv-ui cv-hero">
+  <div class="cv-hero__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><%= icons.fetch(icon).html_safe %></svg></div>
+  <div>
+    <h2><%= title %><% if local_assigns[:status] %> <span class="cv-status" id="status-badge">…</span><% end %></h2>
+    <p><%= text %></p>
+  </div>
+  <div class="cv-hero__actions">
+    <%= local_assigns[:actions] %>
+    <% if local_assigns[:status] %><button type="button" class="cv-btn" id="toggle" hidden></button><% end %>
+  </div>
+</div>

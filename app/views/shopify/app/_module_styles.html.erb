@@ -34,4 +34,19 @@
   .cv-bar { position: sticky; bottom: 12px; z-index: 5; display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 16px; padding: 10px 14px; border-radius: 12px; background: #1a1a1a; color: #fff; font: 550 13px/20px Inter, sans-serif; }
   .cv-bar span { margin-right: auto; }
   @media (max-width: 800px) { .cv-settings { grid-template-columns: 1fr; } .cv-aside { position: static; } }
+  /* Mesma cara das outras telas do app (_ui.html.erb) */
+  .cv-tabs { display: flex; flex-wrap: nowrap; gap: 4px; padding: 4px; overflow-x: auto; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--cv-line); }
+  .cv-tabs button { flex: none; padding: 7px 16px; border-radius: 9px; color: var(--cv-mute); font-weight: 600; }
+  .cv-tabs button:hover { background: #f7f5fc; color: var(--cv-ink); }
+  .cv-tabs button[aria-selected=true] { background: var(--cv); color: #fff; box-shadow: none; }
+  .cv-seg { background: #f1eef8; }
+  .cv-seg button[aria-pressed=true] { color: #4312b8; }
+  .cv-shortcut { border: 0; border-radius: 14px; background: linear-gradient(180deg, #faf8ff, #fff); box-shadow: inset 0 0 0 1px var(--cv-line); transition: box-shadow .18s, transform .18s; }
+  .cv-shortcut:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px #cbbcff, 0 10px 24px -14px #3a12a855; }
+  .cv-choice { border-color: #ddd7ee; border-radius: 12px; }
+  .cv-choice input { accent-color: var(--cv); }
+  .cv-choice:has(input:checked) { border-color: var(--cv); background: #faf8ff; box-shadow: inset 0 0 0 1px var(--cv); }
+  .cv-table th { background: #faf8ff; color: var(--cv-mute); }
+  .cv-table td { border-bottom-color: #f1eef8; } .cv-table tbody tr:hover td { background: #faf8ff; }
+  .cv-bar { background: var(--cv-deep); border-radius: 14px; }
 </style>

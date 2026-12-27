@@ -1,0 +1,129 @@
+<%# Visual das telas do app: topo do módulo, abas, cartões, gráfico, funil e tabelas (classes cv-* e CV.ui). %>
+<style>
+  :root { --cv: #5b21e6; --cv-deep: #1c0b4b; --cv-soft: #f3efff; --cv-line: #e9e6f2; --cv-ink: #1d1a26; --cv-mute: #6b6678; }
+  .cv-ui, .cv-ui * { box-sizing: border-box; }
+  .cv-ui { font: 14px/20px Inter, -apple-system, sans-serif; color: var(--cv-ink); }
+  .cv-page { display: grid; gap: 16px; min-width: 0; }
+  .cv-page > *, #content > * { min-width: 0; }
+  #content { display: grid; gap: 16px; }
+  .cv-hero { position: relative; overflow: hidden; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 26px 28px; border-radius: 18px; color: #fff; background: radial-gradient(90% 160% at 100% 0, #8b5cf6 0, transparent 55%), radial-gradient(70% 140% at 60% 120%, #4c1fd0 0, transparent 60%), var(--cv-deep); }
+  .cv-hero::after { content: ""; position: absolute; right: -60px; top: -90px; width: 260px; height: 260px; border: 1px solid #ffffff26; border-radius: 50%; box-shadow: 0 0 0 34px #ffffff0a, 0 0 0 78px #ffffff08; pointer-events: none; }
+  .cv-hero > * { position: relative; z-index: 1; }
+  .cv-hero__icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: #ffffff1f; box-shadow: inset 0 0 0 1px #ffffff33; }
+  .cv-hero__icon svg { width: 28px; height: 28px; }
+  .cv-hero h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 4px; font-size: 20px; line-height: 26px; font-weight: 650; letter-spacing: -.01em; }
+  .cv-hero p { margin: 0; max-width: 62ch; color: #ddd4ff; }
+  .cv-hero__actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+  .cv-status { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 99px; background: #ffffff24; font-size: 12px; line-height: 20px; font-weight: 600; letter-spacing: 0; }
+  .cv-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #ffd166; }
+  .cv-status[tone=success]::before { background: #4ade80; box-shadow: 0 0 0 3px #4ade8040; }
+  .cv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: #fff; color: var(--cv-deep); font: 600 13px/20px Inter, sans-serif; text-decoration: none; cursor: pointer; box-shadow: inset 0 0 0 1px var(--cv-line); }
+  .cv-btn:hover { background: var(--cv-soft); }
+  .cv-btn:disabled { opacity: .55; cursor: wait; }
+  .cv-btn[hidden] { display: none; }
+  .cv-hero .cv-btn { box-shadow: none; }
+  .cv-hero .cv-btn[variant=secondary] { background: #ffffff1f; color: #fff; box-shadow: inset 0 0 0 1px #ffffff40; }
+  .cv-hero .cv-btn[variant=secondary]:hover { background: #ffffff33; }
+  .cv-btn:focus-visible, .cv-nav a:focus-visible, .cv-select:focus-visible, .cv-module:focus-visible { outline: 2px solid var(--cv); outline-offset: 2px; }
+  .cv-nav { display: flex; gap: 4px; padding: 4px; overflow-x: auto; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--cv-line); }
+  .cv-nav a { flex: none; padding: 7px 16px; border-radius: 9px; color: var(--cv-mute); font: 600 13px/20px Inter, sans-serif; text-decoration: none; }
+  .cv-nav a:hover { color: var(--cv-ink); background: #f7f5fc; }
+  .cv-nav a[aria-current] { background: var(--cv); color: #fff; }
+  .cv-panel-card { padding: 20px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px var(--cv-line), 0 1px 2px #1c0b4b0a; }
+  .cv-panel-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+  .cv-panel-card__head h3 { margin: 0; font-size: 15px; line-height: 22px; font-weight: 650; }
+  .cv-panel-card__head small { display: block; color: var(--cv-mute); font-size: 13px; font-weight: 400; }
+  .cv-select { height: 36px; padding: 0 32px 0 12px; border: 0; border-radius: 10px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%236b6678' stroke-width='1.6'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E") no-repeat right 12px center; appearance: none; box-shadow: inset 0 0 0 1px #d5d0e3; color: var(--cv-ink); font: 500 13px/20px Inter, sans-serif; cursor: pointer; }
+  .cv-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .cv-metric { display: grid; align-content: start; gap: 4px; padding: 16px; border-radius: 14px; background: linear-gradient(180deg, #faf8ff, #fff); box-shadow: inset 0 0 0 1px var(--cv-line); }
+  .cv-metric span { color: var(--cv-mute); font-size: 13px; line-height: 18px; }
+  .cv-metric b { font-size: 26px; line-height: 32px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .cv-metric small { color: var(--cv-mute); font-size: 12px; line-height: 16px; }
+  .cv-delta { display: inline-block; white-space: nowrap; margin-left: 6px; padding: 1px 7px; border-radius: 99px; font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0; vertical-align: 4px; background: #e6f8ec; color: #14713a; }
+  .cv-delta.is-down { background: #fdeaea; color: #a4262c; }
+  .cv-chart { position: relative; padding-left: 38px; }
+  .cv-chart svg { display: block; width: 100%; height: 190px; overflow: visible; }
+  .cv-chart__y { position: absolute; left: 0; top: 0; height: 190px; width: 32px; display: flex; flex-direction: column; justify-content: space-between; color: var(--cv-mute); font-size: 11px; line-height: 12px; text-align: right; }
+  .cv-chart__x { display: flex; justify-content: space-between; margin-top: 8px; color: var(--cv-mute); font-size: 12px; }
+  .cv-chart rect.bar { fill: var(--cv); } .cv-chart g:hover rect.bar { fill: #1c0b4b; } .cv-chart rect.hit { fill: transparent; } .cv-chart rect.zero { fill: #ddd7ee; }
+  .cv-funnel { display: grid; gap: 10px; }
+  .cv-funnel > div { display: grid; grid-template-columns: minmax(130px, 230px) minmax(0, 1fr) 96px; gap: 14px; align-items: center; }
+  .cv-funnel i { display: block; height: 26px; border-radius: 8px; background: #f3f0fa; overflow: hidden; }
+  .cv-funnel i::before { content: ""; display: block; width: var(--w); min-width: 3px; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #5b21e6, #9b6bff); }
+  .cv-funnel b { font-variant-numeric: tabular-nums; } .cv-funnel small { color: var(--cv-mute); margin-left: 6px; }
+  .cv-list { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 20px; }
+  .cv-list th { padding: 0 12px 10px; color: var(--cv-mute); font-weight: 550; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--cv-line); }
+  .cv-list td { padding: 12px; border-bottom: 1px solid #f1eef8; vertical-align: middle; }
+  .cv-list tr:last-child td { border-bottom: 0; } .cv-list tbody tr:hover td { background: #faf8ff; }
+  .cv-list .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .cv-list-wrap { overflow-x: auto; margin: 0 -8px; }
+  .cv-prod { display: flex; align-items: center; gap: 12px; min-width: 190px; }
+  .cv-prod img, .cv-prod > i { width: 40px; height: 52px; flex: none; object-fit: cover; border-radius: 8px; background: #efebf8; }
+  .cv-prod strong { display: block; font-weight: 600; } .cv-prod small { color: var(--cv-mute); }
+  .cv-empty { display: grid; justify-items: center; gap: 6px; padding: 34px 20px; text-align: center; color: var(--cv-mute); }
+  .cv-empty svg { width: 44px; height: 44px; padding: 10px; border-radius: 14px; background: var(--cv-soft); color: var(--cv); }
+  .cv-empty strong { color: var(--cv-ink); font-weight: 600; }
+  .cv-chip { display: inline-block; white-space: nowrap; padding: 2px 10px; border-radius: 99px; background: #f1eef8; font-size: 12px; line-height: 20px; font-weight: 550; }
+  .cv-chip.is-on { background: #e6f8ec; color: #14713a; } .cv-chip.is-off { background: #fff3d6; color: #7a5200; }
+  .cv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cv-sizes { width: 100%; border-collapse: separate; border-spacing: 0; text-align: center; font-variant-numeric: tabular-nums; }
+  .cv-sizes th { padding: 10px; color: var(--cv-mute); font-size: 12px; font-weight: 550; }
+  .cv-sizes td { padding: 9px 10px; border-top: 1px solid #f1eef8; } .cv-sizes tbody tr:hover td { background: #faf8ff; }
+  .cv-sizes td:first-child b { display: inline-grid; place-items: center; min-width: 42px; height: 28px; padding: 0 8px; border-radius: 8px; background: var(--cv-soft); color: #4312b8; }
+  .cv-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; align-items: start; }
+  .cv-modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
+  .cv-module { display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 1px var(--cv-line), 0 1px 2px #1c0b4b0a; color: inherit; text-decoration: none; transition: transform .18s, box-shadow .18s; }
+  .cv-module:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 1px #cbbcff, 0 14px 30px -14px #3a12a855; }
+  .cv-module img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+  .cv-module > div { display: grid; gap: 6px; padding: 16px 18px 18px; flex: 1; align-content: start; }
+  .cv-module h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 15px; line-height: 22px; font-weight: 650; }
+  .cv-module p { margin: 0; color: var(--cv-mute); font-size: 13px; }
+  .cv-module em { margin-top: 4px; color: var(--cv); font-style: normal; font-weight: 600; font-size: 13px; }
+  @media (max-width: 700px) { .cv-hero { grid-template-columns: auto minmax(0, 1fr); padding: 20px; } .cv-hero__actions { grid-column: 1 / -1; justify-content: flex-start; } .cv-funnel > div { grid-template-columns: 1fr auto; } .cv-funnel i { grid-column: 1 / -1; grid-row: 2; height: 14px; } .cv-duo { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .cv-module { transition: none; } }
+</style>
+<script>
+  // Peças de tela comuns: recebem texto já escapado (CV.esc) e devolvem HTML.
+  (() => {
+    const num = (n) => Number(n || 0).toLocaleString('pt-BR');
+    const pct = (n) => (n == null ? '–' : `${Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
+    const empty = (title, detail = '') => `<div class="cv-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9m5.3 10V5m5.4 14v-7M20 19v-4"/></svg><strong>${title}</strong>${detail ? `<span>${detail}</span>` : ''}</div>`;
+    CV.ui = {
+      num, pct, empty,
+      card: (title, body, { aside = '', detail = '' } = {}) => `<section class="cv-ui cv-panel-card"><div class="cv-panel-card__head"><h3>${title}${detail ? `<small>${detail}</small>` : ''}</h3>${aside}</div>${body}</section>`,
+      metric: (label, value, hint = '', extra = '') => `<div class="cv-metric"><span>${label}</span><b>${value}${extra}</b>${hint ? `<small>${hint}</small>` : ''}</div>`,
+      metrics: (html) => `<div class="cv-metrics">${html}</div>`,
+      delta: (v) => (v == null ? '' : `<span class="cv-delta${v < 0 ? ' is-down' : ''}">${v >= 0 ? '▲' : '▼'} ${pct(Math.abs(v))}</span>`),
+      select: (id, label, options, selected) => `<select class="cv-select" id="${id}" aria-label="${label}">${options.map(([k, v]) => `<option value="${CV.esc(k)}" ${k === selected ? 'selected' : ''}>${CV.esc(v)}</option>`).join('')}</select>`,
+      period: (d) => CV.ui.select('f-periodo', 'Período', Object.entries(d.period.presets), d.period.key),
+      // points: [{ label, value, tip }]
+      chart: (points, { format = num, none = 'Sem dados no período' } = {}) => {
+        if (!points.some((p) => Number(p.value) > 0)) return empty(none, 'Os números aparecem aqui assim que houver uso na loja.');
+        const max = Math.max(...points.map((p) => Number(p.value)), 1);
+        const w = 1000 / points.length;
+        const bar = Math.min(w * 0.68, 46);
+        return `<div class="cv-chart"><div class="cv-chart__y"><span>${format(max)}</span><span>0</span></div>
+          <svg viewBox="0 0 1000 190" preserveAspectRatio="none" role="img" aria-label="Gráfico por dia">
+            ${[0, 95, 189].map((y) => `<line x1="0" x2="1000" y1="${y + 0.5}" y2="${y + 0.5}" stroke="#ece8f6" vector-effect="non-scaling-stroke"/>`).join('')}
+            ${points.map((p, i) => { const h = (Number(p.value) / max) * 184; return `<g><rect class="hit" x="${i * w}" y="0" width="${w}" height="190"/><rect class="${h ? 'bar' : 'zero'}" x="${i * w + (w - bar) / 2}" y="${190 - Math.max(h, 2)}" width="${bar}" height="${Math.max(h, 2)}" rx="3"/><title>${p.tip || `${CV.esc(p.label)}: ${format(p.value)}`}</title></g>`; }).join('')}
+          </svg>
+          <div class="cv-chart__x"><span>${CV.esc(points[0].label)}</span><span>${CV.esc(points[points.length - 1].label)}</span></div></div>`;
+      },
+      funnel: (steps) => {
+        const top = Math.max(...steps.map((s) => Number(s.value)), 0);
+        return `<div class="cv-funnel">${steps.map((s) => `<div><span>${s.label}</span><i style="--w:${top ? (s.value * 100) / top : 0}%"></i><span><b>${num(s.value)}</b><small>${top ? pct((s.value * 100) / top) : ''}</small></span></div>`).join('')}</div>`;
+      },
+      product: (p) => `<div class="cv-prod">${p.image ? `<img src="${CV.esc(p.image)}" alt="" loading="lazy">` : '<i></i>'}<span><strong>${CV.esc(p.name)}</strong>${p.detail ? `<small>${CV.esc(p.detail)}</small>` : ''}</span></div>`,
+      chip: (text, tone = '') => `<span class="cv-chip ${tone}">${text}</span>`,
+      table: (headers, rows, none) => (rows.length ? `<div class="cv-list-wrap"><table class="cv-list"><thead><tr>${headers.map(([h, f]) => `<th class="${f ? 'num' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td class="${headers[i]?.[1] ? 'num' : ''}">${c ?? ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : empty(none)),
+      setActive: (active, exists = true) => {
+        const badge = document.getElementById('status-badge'); const button = document.getElementById('toggle');
+        badge.setAttribute('tone', active ? 'success' : 'warning');
+        badge.textContent = exists ? (active ? 'Ativo na loja' : 'Pausado') : 'Desligado';
+        button.textContent = active ? 'Pausar' : 'Ativar na loja';
+        button.setAttribute('variant', active ? 'secondary' : 'primary');
+        button.hidden = false;
+      },
+    };
+  })();
+</script>

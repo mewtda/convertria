@@ -4,40 +4,19 @@
   <s-button slot="primary-action" variant="primary" id="export">Exportar planilha</s-button>
   <s-button slot="secondary-actions" id="export-all">Planilha completa</s-button>
 
-  <s-section>
-    <s-stack direction="inline" gap="base" alignItems="center" justifyContent="space-between">
-      <s-stack gap="small-300">
-        <s-stack direction="inline" gap="small-200" alignItems="center">
-          <s-heading>Botão “avise-me” na loja</s-heading>
-          <s-badge id="status-badge">…</s-badge>
-        </s-stack>
-        <s-text color="subdued">Nos produtos esgotados, o cliente deixa o contato e recebe um e-mail quando a peça volta ao estoque.</s-text>
-      </s-stack>
-      <s-stack direction="inline" gap="small-200">
-        <s-button href="<%= crm_settings_url %>" target="_blank" icon="email">E-mail e aparência</s-button>
-        <s-button id="toggle" hidden></s-button>
-      </s-stack>
-    </s-stack>
-  </s-section>
-
-  <s-stack direction="inline" gap="small-200">
-    <% Shopify::BackInStockController::TABS.each do |key, label| %>
-      <% href = key == 'painel' ? shopify_app_back_in_stock_path(client_slug: @client.slug) : "#{shopify_app_back_in_stock_path(client_slug: @client.slug)}/#{key}" %>
-      <s-button href="<%= href %>" variant="<%= key == @tab ? 'primary' : 'secondary' %>"><%= label %></s-button>
-    <% end %>
-  </s-stack>
-
-  <div id="content">
-    <s-section><s-spinner accessibilityLabel="Carregando"></s-spinner></s-section>
+  <div class="cv-page">
+    <%= render 'shopify/app/hero', icon: 'estoque', title: 'Avise-me quando chegar', status: true,
+               text: 'Nos produtos esgotados, a cliente deixa o contato e recebe um e-mail quando a peça volta ao estoque.',
+               actions: link_to('E-mail e aparência', crm_settings_url, target: '_blank', rel: 'noopener', class: 'cv-btn', variant: 'secondary') %>
+    <nav class="cv-ui cv-nav" aria-label="De volta ao estoque">
+      <% Shopify::BackInStockController::TABS.each do |key, label| %>
+        <% href = key == 'painel' ? shopify_app_back_in_stock_path(client_slug: @client.slug) : "#{shopify_app_back_in_stock_path(client_slug: @client.slug)}/#{key}" %>
+        <%= link_to label, href, 'aria-current': (key == @tab ? 'page' : nil) %>
+      <% end %>
+    </nav>
+    <div id="content"><s-spinner accessibilityLabel="Carregando"></s-spinner></div>
+    <%= render 'shopify/app/footer' %>
   </div>
-
-  <s-section heading="E-mail do aviso e aparência do botão">
-    <s-stack direction="inline" gap="base" alignItems="center" justifyContent="space-between">
-      <s-paragraph color="subdued">O texto do botão, a janela do “avise-me”, as cores e o e-mail enviado ao cliente são configurados no Convertria.</s-paragraph>
-      <s-button href="<%= crm_settings_url %>" target="_blank">Configurar no Convertria</s-button>
-    </s-stack>
-  </s-section>
-  <%= render 'shopify/app/footer' %>
 </s-page>
 
 <script>
@@ -48,167 +27,61 @@
     const state = { periodo: '30d', pagina: 1, status: '', q: '', ordem: 'demand' };
     let active = false;
 
-    const num = (n) => Number(n || 0).toLocaleString('pt-BR');
-    const pct = (n) => (n == null ? '–' : `${Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
+    const { num, pct, card, metric, metrics, delta, period, select, chart, funnel, chip, empty, setActive: paint, table: list } = CV.ui;
     const days = (n) => (n == null ? '–' : `${num(Math.round(n))} ${Math.round(n) === 1 ? 'dia' : 'dias'}`);
-    const change = (v) => (v == null ? '' : ` <s-badge tone="${v >= 0 ? 'success' : 'critical'}">${v >= 0 ? '▲' : '▼'} ${pct(Math.abs(v))}</s-badge>`);
-    const metric = (label, value, hint = '') => `
-      <s-box padding="base" background="subdued" borderRadius="base">
-        <s-stack gap="small-300"><s-text color="subdued">${label}</s-text><s-heading>${value}${hint}</s-heading></s-stack>
-      </s-box>`;
-    const grid = (html) => `<s-grid gridTemplateColumns="repeat(auto-fit, minmax(160px, 1fr))" gap="base">${html}</s-grid>`;
-    const statusBadge = { pending: '<s-badge tone="warning">Esperando</s-badge>', notified: '<s-badge tone="success">Avisado</s-badge>', cancelled: '<s-badge>Cancelado</s-badge>' };
+    const statusBadge = { pending: chip('Esperando', 'is-off'), notified: chip('Avisado', 'is-on'), cancelled: chip('Cancelado') };
     const eventLabel = { delivery: 'Entregue', open: 'Aberto', click: 'Clicado', bounce: 'Devolvido', complaint: 'Spam' };
-    const product = (r) => `
-      <s-stack direction="inline" gap="small-200" alignItems="center">
-        ${r.image ? `<s-thumbnail src="${CV.esc(r.image)}" alt="" size="small-200"></s-thumbnail>` : ''}
-        <s-stack gap="none"><s-text type="strong">${CV.esc(r.product)}</s-text><s-text color="subdued">${CV.esc(r.variant || '')}${r.sku ? ` · ${CV.esc(r.sku)}` : ''}</s-text></s-stack>
-      </s-stack>`;
-
-    // Gráfico de barras por dia (SVG simples, sem biblioteca).
+    const product = (r) => CV.ui.product({ image: r.image, name: r.product, detail: [r.variant, r.sku].filter(Boolean).join(' · ') });
+    const muted = (text) => (text ? `<br><small style="color:var(--cv-mute)">${CV.esc(text)}</small>` : '');
     const bars = (series, format = num) => {
-      const entries = Object.entries(series || {});
-      if (!entries.length) return '<s-paragraph color="subdued">Sem dados no período.</s-paragraph>';
-      const max = Math.max(...entries.map(([, v]) => Number(v)), 1);
-      const w = 100 / entries.length;
-      const total = entries.reduce((s, [, v]) => s + Number(v), 0);
-      return `
-        <s-stack gap="small-200">
-          <s-text color="subdued">Total: ${format(total)} · ${CV.br(entries[0][0])} a ${CV.br(entries[entries.length - 1][0])}</s-text>
-          <svg viewBox="0 0 100 40" preserveAspectRatio="none" style="width:100%;height:160px;display:block">
-            ${entries.map(([d, v], i) => {
-              const h = (Number(v) / max) * 38;
-              return `<rect x="${i * w + w * 0.15}" y="${40 - h}" width="${w * 0.7}" height="${Math.max(h, 0.3)}" fill="${Number(v) ? '#5b3fd4' : '#e3e3e3'}"><title>${CV.br(d)}: ${format(v)}</title></rect>`;
-            }).join('')}
-          </svg>
-        </s-stack>`;
+      const points = Object.entries(series || {}).map(([d, v]) => ({ label: CV.br(d), value: Number(v) }));
+      return points.length ? chart(points, { format }) : empty('Sem dados no período');
     };
-    const funnel = (f) => grid(metric('Esperando', num(f.waiting)) + metric('Avisados', num(f.notified)) + metric('Compraram', num(f.ordered)) + metric('Cancelados', num(f.cancelled)));
-    const table = (headers, rows, empty) => (rows.length ? `
-      <s-table>
-        <s-table-header-row>${headers.map(([h, fmt], i) => `<s-table-header ${i === 0 ? 'listSlot="primary"' : ''} ${fmt ? `format="${fmt}"` : ''}>${h}</s-table-header>`).join('')}</s-table-header-row>
-        <s-table-body>${rows.map((cells) => `<s-table-row>${cells.map((c) => `<s-table-cell>${c ?? ''}</s-table-cell>`).join('')}</s-table-row>`).join('')}</s-table-body>
-      </s-table>` : `<s-paragraph color="subdued">${empty}</s-paragraph>`);
+    const situation = (f) => funnel([['Esperando', f.waiting], ['Avisados', f.notified], ['Compraram', f.ordered], ['Cancelados', f.cancelled]].map(([label, value]) => ({ label, value: Number(value || 0) })));
     const pager = (d) => (d.pages > 1 ? `
-      <s-stack direction="inline" gap="small-200" alignItems="center" justifyContent="center">
-        <s-button data-page="${d.page - 1}" ${d.page <= 1 ? 'disabled' : ''}>Anterior</s-button>
-        <s-text color="subdued">Página ${d.page} de ${d.pages} · ${num(d.total)} itens</s-text>
-        <s-button data-page="${d.page + 1}" ${d.page >= d.pages ? 'disabled' : ''}>Próxima</s-button>
-      </s-stack>` : (d.total != null ? `<s-text color="subdued">${num(d.total)} itens</s-text>` : ''));
-    const periodSelect = (d) => `
-      <s-select label="Período" id="f-periodo">${Object.entries(d.period.presets).map(([k, v]) => `<s-option value="${k}" ${k === d.period.key ? 'selected' : ''}>${CV.esc(v)}</s-option>`).join('')}</s-select>`;
-    const sortSelect = () => `
-      <s-select label="Ordenar por" id="f-ordem">
-        ${[['demand', 'Mais pessoas esperando'], ['value', 'Maior valor esperando'], ['trending', 'Em alta (7 dias)']].map(([k, v]) => `<s-option value="${k}" ${k === state.ordem ? 'selected' : ''}>${v}</s-option>`).join('')}
-      </s-select>`;
-    const variantRows = (rows) => rows.map((v) => [product(v), num(v.waiting), num(v.recent), CV.money(v.value), days(v.avg_age_days), num(v.history), num(v.notified),
-      v.stock == null ? '–' : (v.stock > 0 ? `<s-badge tone="success">${num(v.stock)} em estoque</s-badge>` : '<s-badge tone="critical">Esgotado</s-badge>')]);
-    const variantHeaders = [['Produto'], ['Esperando', 'numeric'], ['Últimos 7 dias', 'numeric'], ['Valor esperando', 'currency'], ['Idade média'], ['Total histórico', 'numeric'], ['Já avisados', 'numeric'], ['Estoque']];
+      <div style="display:flex;gap:10px;align-items:center;justify-content:center;margin-top:16px">
+        <button type="button" class="cv-btn" data-page="${d.page - 1}" ${d.page <= 1 ? 'disabled' : ''}>Anterior</button>
+        <span>Página ${d.page} de ${d.pages} · ${num(d.total)} itens</span>
+        <button type="button" class="cv-btn" data-page="${d.page + 1}" ${d.page >= d.pages ? 'disabled' : ''}>Próxima</button>
+      </div>` : '');
+    const variantHeaders = [['Produto'], ['Esperando', 1], ['Últimos 7 dias', 1], ['Valor esperando', 1], ['Idade média', 1], ['Histórico', 1], ['Avisados', 1], ['Estoque']];
+    const variantRows = (rows) => rows.map((v) => [product(v), `<b>${num(v.waiting)}</b>`, num(v.recent), CV.money(v.value), days(v.avg_age_days), num(v.history), num(v.notified),
+      v.stock == null ? '–' : (v.stock > 0 ? chip(`${num(v.stock)} em estoque`, 'is-on') : chip('Esgotado', 'is-off'))]);
+    const label = (d) => ({ aside: period(d), detail: CV.esc(d.period.label) });
 
     const views = {
       painel: (d) => {
         const t = d.totals; const c = d.changes;
-        return `
-          <s-section heading="Resultados · ${CV.esc(d.period.label)}">
-            <s-stack gap="base">
-              ${periodSelect(d)}
-              ${grid(metric('Produtos pedidos', num(t.variants), change(c.variants)) + metric('Pedidos de aviso', num(t.requests), change(c.requests))
-                + metric('Avisos enviados', num(t.notified), change(c.notified)) + metric('Compras depois do aviso', num(t.purchases))
-                + metric('Receita', CV.money(t.revenue), change(c.revenue)))}
-            </s-stack>
-          </s-section>
-          <s-section heading="Agora">
-            ${grid(metric('Pessoas esperando', num(d.waiting.people)) + metric('Variantes esperadas', num(d.waiting.variants)) + metric('Valor esperando', CV.money(d.waiting.value)))}
-          </s-section>
-          <s-section heading="Funil dos pedidos de aviso do período">${funnel(d.funnel)}</s-section>
-          <s-section heading="Mais esperados">
-            ${table(variantHeaders, variantRows(d.top), 'Ninguém esperando por enquanto.')}
-            <s-box paddingBlockStart="base"><s-button href="${base}/produtos" variant="tertiary">Ver todos os produtos</s-button></s-box>
-          </s-section>`;
+        return card('Resultados', metrics(metric('Receita depois do aviso', CV.money(t.revenue), '', delta(c.revenue)) + metric('Compras depois do aviso', num(t.purchases))
+            + metric('Avisos enviados', num(t.notified), '', delta(c.notified)) + metric('Pedidos de aviso', num(t.requests), '', delta(c.requests))
+            + metric('Produtos pedidos', num(t.variants), '', delta(c.variants))), label(d))
+          + card('Esperando agora', metrics(metric('Pessoas esperando', num(d.waiting.people)) + metric('Variantes esperadas', num(d.waiting.variants)) + metric('Valor esperando', CV.money(d.waiting.value))))
+          + card('Situação dos pedidos do período', situation(d.funnel))
+          + card('Mais esperados', list(variantHeaders, variantRows(d.top), 'Ninguém esperando por enquanto'), { aside: `<a class="cv-btn" href="${base}/produtos">Ver todos</a>` });
       },
-      produtos: (d) => `
-        <s-section heading="Métricas · ${CV.esc(d.period.label)}">
-          <s-stack gap="base">
-            ${periodSelect(d)}
-            ${grid(metric('Compraram depois do aviso', pct(d.metrics.conversion)) + metric('Tempo médio até repor', days(d.metrics.avg_notify_days)) + metric('Idade média dos pedidos esperando', days(d.metrics.avg_age_days)))}
-          </s-stack>
-        </s-section>
-        <s-section heading="Há quanto tempo os clientes esperam">
-          ${grid(d.age_buckets.map((b) => metric(CV.esc(b.label), num(b.count), ` <s-text color="subdued">${pct(b.percent)}</s-text>`)).join(''))}
-        </s-section>
-        <s-section heading="Produtos esperados">
-          <s-stack gap="base">
-            ${sortSelect()}
-            ${table(variantHeaders, variantRows(d.rows), 'Ninguém esperando por enquanto.')}
-            ${pager(d)}
-          </s-stack>
-        </s-section>`,
-      pedidos: (d) => `
-        <s-section heading="Pedidos de aviso por dia · ${CV.esc(d.period.label)}">
-          <s-stack gap="base">${periodSelect(d)}${bars(d.by_day)}</s-stack>
-        </s-section>
-        <s-section heading="Situação dos pedidos do período">${funnel(d.funnel)}</s-section>
-        <s-section heading="Pedidos de aviso">
-          <s-stack gap="base">
-            <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-              <s-select label="Status" id="f-status">
-                ${[['', `Todos (${num(Object.values(d.counts).reduce((a, b) => a + b, 0))})`], ['pending', `Esperando (${num(d.counts.pending)})`], ['notified', `Avisados (${num(d.counts.notified)})`], ['cancelled', `Cancelados (${num(d.counts.cancelled)})`]]
-                  .map(([k, v]) => `<s-option value="${k}" ${k === state.status ? 'selected' : ''}>${v}</s-option>`).join('')}
-              </s-select>
-              <s-search-field label="Buscar" id="f-q" placeholder="Produto, SKU ou e-mail" value="${CV.esc(state.q)}"></s-search-field>
-            </s-grid>
-            ${table([['Produto'], ['Cliente'], ['Pedido em'], ['Avisado em'], ['Status']], d.rows.map((a) => [product(a),
-              `${CV.esc(a.email)}${a.phone ? `<br><s-text color="subdued">${CV.esc(a.phone)}</s-text>` : ''}`,
-              CV.dateTime(a.created_at), CV.dateTime(a.notified_at) || '–', statusBadge[a.status] || CV.esc(a.status)]), 'Nenhum pedido de aviso com esses filtros.')}
-            ${pager(d)}
-          </s-stack>
-        </s-section>`,
-      avisos: (d) => `
-        <s-section heading="Avisos enviados por dia · ${CV.esc(d.period.label)}">
-          <s-stack gap="base">${periodSelect(d)}${bars(d.by_day)}</s-stack>
-        </s-section>
-        <s-section heading="Desempenho dos e-mails">
-          ${grid(metric('Enviados', num(d.rates.sent)) + metric('Abertos', num(d.rates.opened), ` <s-text color="subdued">${pct(d.rates.open_rate)}</s-text>`)
-            + metric('Clicados', num(d.rates.clicked), ` <s-text color="subdued">${pct(d.rates.click_rate)}</s-text>`)
-            + metric('Compraram em 7 dias', num(d.rates.ordered), ` <s-text color="subdued">${pct(d.rates.order_rate)}</s-text>`)
-            + metric('Tempo médio até avisar', days(d.avg_notify_days)))}
-        </s-section>
-        <s-section heading="Avisos enviados">
-          <s-stack gap="base">
-            ${table([['Produto'], ['Cliente'], ['Pedido em'], ['Avisado em'], ['E-mail'], ['Comprou']], d.rows.map((a) => [product(a), CV.esc(a.email),
-              CV.dateTime(a.created_at), CV.dateTime(a.notified_at), a.events.map((e) => eventLabel[e] || e).join(', ') || '–',
-              a.ordered ? '<s-badge tone="success">Sim</s-badge>' : 'Não']), 'Nenhum aviso enviado no período.')}
-            ${pager(d)}
-          </s-stack>
-        </s-section>`,
-      receita: (d) => `
-        <s-section heading="Receita por dia · ${CV.esc(d.period.label)}">
-          <s-stack gap="base">
-            ${periodSelect(d)}
-            ${grid(metric('Receita', CV.money(d.totals.revenue)) + metric('Pedidos', num(d.totals.purchases)) + metric('Compraram depois do aviso', pct(d.conversion)))}
-            ${bars(d.by_day, (v) => CV.money(v))}
-            <s-text color="subdued">Conta o pedido feito até 7 dias depois do aviso, pelo mesmo cliente, com o produto avisado.</s-text>
-          </s-stack>
-        </s-section>
-        <s-section heading="Pedidos depois do aviso">
-          <s-stack gap="base">
-            ${table([['Pedido'], ['Data'], ['Valor', 'currency'], ['Cliente'], ['Produto avisado'], ['Avisado em']], d.rows.map((o) => [
-              o.order_id ? `<s-link href="shopify://admin/orders/${CV.esc(o.order_id)}" target="_top">${CV.esc(o.order_number || o.order_id)}</s-link>` : CV.esc(o.order_number),
-              CV.dateTime(o.ordered_at), CV.money(o.total), CV.esc(o.email), `${CV.esc(o.product)}<br><s-text color="subdued">${CV.esc(o.variant || '')}</s-text>`,
-              CV.dateTime(o.notified_at)]), 'Nenhuma compra depois de aviso no período.')}
-            ${pager(d)}
-          </s-stack>
-        </s-section>`,
+      produtos: (d) => card('Métricas', metrics(metric('Compraram depois do aviso', pct(d.metrics.conversion)) + metric('Tempo médio até repor', days(d.metrics.avg_notify_days)) + metric('Idade média dos pedidos', days(d.metrics.avg_age_days))), label(d))
+        + card('Há quanto tempo esperam', funnel(d.age_buckets.map((b) => ({ label: CV.esc(b.label), value: Number(b.count || 0) }))))
+        + card('Produtos esperados', list(variantHeaders, variantRows(d.rows), 'Ninguém esperando por enquanto') + pager(d),
+          { aside: select('f-ordem', 'Ordenar por', [['demand', 'Mais pessoas esperando'], ['value', 'Maior valor esperando'], ['trending', 'Em alta (7 dias)']], state.ordem) }),
+      pedidos: (d) => card('Pedidos de aviso por dia', bars(d.by_day), label(d))
+        + card('Situação dos pedidos do período', situation(d.funnel))
+        + card('Pedidos de aviso', list([['Produto'], ['Cliente'], ['Pedido em'], ['Avisado em'], ['Situação']], d.rows.map((a) => [product(a), CV.esc(a.email) + muted(a.phone),
+            CV.dateTime(a.created_at), CV.dateTime(a.notified_at) || '–', statusBadge[a.status] || CV.esc(a.status)]), 'Nenhum pedido de aviso com esses filtros') + pager(d),
+          { aside: `<div class="cv-chips">${select('f-status', 'Situação', [['', `Todos (${num(Object.values(d.counts).reduce((a, b) => a + b, 0))})`], ['pending', `Esperando (${num(d.counts.pending)})`], ['notified', `Avisados (${num(d.counts.notified)})`], ['cancelled', `Cancelados (${num(d.counts.cancelled)})`]], state.status)}
+            <input class="cv-select" style="padding:0 12px;background:#fff;cursor:text" type="search" id="f-q" aria-label="Buscar" placeholder="Produto, SKU ou e-mail" value="${CV.esc(state.q)}"></div>` }),
+      avisos: (d) => card('Avisos enviados por dia', bars(d.by_day), label(d))
+        + card('Desempenho dos e-mails', metrics(metric('Enviados', num(d.rates.sent)) + metric('Abertos', num(d.rates.opened), pct(d.rates.open_rate)) + metric('Clicados', num(d.rates.clicked), pct(d.rates.click_rate))
+            + metric('Compraram em 7 dias', num(d.rates.ordered), pct(d.rates.order_rate)) + metric('Tempo médio até avisar', days(d.avg_notify_days))))
+        + card('Avisos enviados', list([['Produto'], ['Cliente'], ['Pedido em'], ['Avisado em'], ['E-mail'], ['Comprou']], d.rows.map((a) => [product(a), CV.esc(a.email), CV.dateTime(a.created_at), CV.dateTime(a.notified_at),
+            CV.esc(a.events.map((e) => eventLabel[e] || e).join(', ')) || '–', a.ordered ? chip('Sim', 'is-on') : 'Não']), 'Nenhum aviso enviado no período') + pager(d)),
+      receita: (d) => card('Receita por dia', metrics(metric('Receita', CV.money(d.totals.revenue)) + metric('Pedidos', num(d.totals.purchases)) + metric('Compraram depois do aviso', pct(d.conversion)))
+            + `<div style="margin-top:20px">${bars(d.by_day, (v) => CV.money(v))}</div>`, { aside: period(d), detail: 'Pedidos feitos até 7 dias depois do aviso, pela mesma cliente, com o produto avisado.' })
+        + card('Pedidos depois do aviso', list([['Pedido'], ['Data'], ['Valor', 1], ['Cliente'], ['Produto avisado'], ['Avisado em']], d.rows.map((o) => [
+            o.order_id ? `<a href="shopify://admin/orders/${CV.esc(o.order_id)}" target="_top">${CV.esc(o.order_number || o.order_id)}</a>` : CV.esc(o.order_number),
+            CV.dateTime(o.ordered_at), CV.money(o.total), CV.esc(o.email), CV.esc(o.product) + muted(o.variant), CV.dateTime(o.notified_at)]), 'Nenhuma compra depois de aviso no período') + pager(d)),
     };
 
-    const setActive = (value, exists = true) => {
-      active = value;
-      $('status-badge').setAttribute('tone', active ? 'success' : 'warning');
-      $('status-badge').textContent = exists ? (active ? 'Ativo' : 'Pausado') : 'Desligado';
-      $('toggle').textContent = active ? 'Pausar' : 'Ativar';
-      $('toggle').setAttribute('variant', active ? 'secondary' : 'primary');
-      $('toggle').hidden = false;
-    };
+    const setActive = (value, exists) => { active = value; paint(value, exists); };
 
     const bind = (id, key, event = 'change') => {
       const el = $(id);
@@ -218,7 +91,7 @@
     const render = (d) => {
       if (!d.setting) {
         setActive(false, false);
-        $('content').innerHTML = '<s-section><s-paragraph>O “De volta ao estoque” ainda não está ligado nesta loja. Clique em Ativar; a equipe Convertria instala o botão no tema.</s-paragraph></s-section>';
+        $('content').innerHTML = card('De volta ao estoque', empty('Ainda não está ligado nesta loja', 'Clique em “Ativar na loja”; a equipe Convertria instala o botão no tema.'));
         return;
       }
       setActive(d.setting.active);
@@ -227,7 +100,7 @@
       const q = $('f-q');
       if (q) {
         let timer;
-        q.addEventListener('input', (e) => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value; state.pagina = 1; load(); }, 400); });
+        q.addEventListener('input', (e) => { clearTimeout(timer); timer = setTimeout(() => { state.q = e.target.value; state.pagina = 1; load().then(() => { const f = $('f-q'); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }); }, 400); });
       }
       $('content').querySelectorAll('[data-page]').forEach((b) => b.addEventListener('click', () => { state.pagina = Number(b.dataset.page); load(); }));
     };
@@ -236,7 +109,7 @@
       .catch((e) => { $('content').innerHTML = `<s-section><s-banner tone="critical">${CV.esc(e.message)}</s-banner></s-section>`; });
 
     $('toggle').addEventListener('click', async () => {
-      $('toggle').loading = true;
+      $('toggle').disabled = true;
       try {
         const d = await CV.api(`${base}/ativo`, { method: 'POST', body: JSON.stringify({ active: !active }) });
         shopify.toast.show(d.active ? 'Botão “avise-me” ativado' : 'Botão “avise-me” pausado');
@@ -244,7 +117,7 @@
       } catch (e) {
         shopify.toast.show(e.message, { isError: true });
       } finally {
-        $('toggle').loading = false;
+        $('toggle').disabled = false;
       }
     });
     const exportParams = (report) => ({ ...state, pagina: '', report });

@@ -187,7 +187,8 @@ class ShopifyAppControllerTest < ActionDispatch::IntegrationTest
     %w[/ /produtos /pedidos /avisos /receita].each do |tab|
       get "/shopify/apps/#{@client.slug}/de-volta-ao-estoque#{tab.delete_suffix('/')}"
       assert_response :success
-      assert_select "s-button[href$='/crm/de-volta-ao-estoque#configuracoes']", minimum: 1
+      assert_select ".cv-hero a[href$='/crm/de-volta-ao-estoque#configuracoes']", minimum: 1
+      assert_select '.cv-nav a[aria-current=page]', 1
     end
 
     get shopify_app_back_in_stock_data_path(client_slug: @client.slug, report: 'painel'), headers: bearer
@@ -243,12 +244,12 @@ class ShopifyAppControllerTest < ActionDispatch::IntegrationTest
     @client.update!(shopify_app_modules: %w[pre_venda tabela_medidas])
     get shopify_app_path(client_slug: @client.slug)
     assert_select "s-app-nav s-link[href='/shopify/apps/#{@client.slug}/tabela-de-medidas']", text: 'Tabela de medidas'
-    assert_match 'Abrir Tabela de medidas', response.body
+    assert_select "a.cv-module[href='/shopify/apps/#{@client.slug}/tabela-de-medidas'] h3", text: /Tabela de medidas/
 
     [shopify_app_size_charts_path(client_slug: @client.slug), shopify_app_size_charts_tables_path(client_slug: @client.slug)].each do |path|
       get path
       assert_response :success
-      assert_select "s-button[href*='/crm/tabelas-de-medidas']", minimum: 1
+      assert_select ".cv-hero a[href*='/crm/tabelas-de-medidas']", minimum: 1
     end
 
     get shopify_app_size_charts_data_path(client_slug: @client.slug, report: 'painel')
@@ -294,7 +295,7 @@ class ShopifyAppControllerTest < ActionDispatch::IntegrationTest
     @client.update!(shopify_app_modules: %w[pre_venda favoritos])
     get shopify_app_path(client_slug: @client.slug)
     assert_select "s-app-nav s-link[href='/shopify/apps/#{@client.slug}/favoritos']", text: 'Favoritos'
-    assert_match 'Abrir Favoritos', response.body
+    assert_select "a.cv-module[href='/shopify/apps/#{@client.slug}/favoritos'] h3", text: /Favoritos/
 
     [shopify_app_wishlists_path(client_slug: @client.slug), shopify_app_wishlists_products_path(client_slug: @client.slug),
      shopify_app_wishlists_customers_path(client_slug: @client.slug)].each do |path|

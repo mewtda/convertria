@@ -1,6 +1,7 @@
 (() => {
   const script = document.currentScript;
   const token = script?.dataset.token;
+  const editorial = script?.dataset.layout === "novo";
   const productEnabled = script?.dataset.aviseMe === "true";
   const handle = location.pathname.match(/\/products\/([^/?#]+)/)?.[1];
   if (!token || !handle) return;
@@ -44,6 +45,36 @@
     .mewtda-bis-success__icon { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 50%; background: var(--mewtda-bis-accent); color: #fff; }
     .mewtda-bis-success .mewtda-bis-title { margin: 0; }
     .mewtda-bis-success .mewtda-bis-message { margin-bottom: 12px; color: #555; font-size: 15px; line-height: 1.5; }
+  `;
+
+  // Visual editorial (data-layout="novo"): foto da peça ao lado, linhas finas. Só na loja que liga.
+  const EDITORIAL = `
+    .mewtda-bis-button--novo { min-height: 50px; border-radius: 0; font-size: 14px; font-weight: 600; transition: opacity .15s; }
+    .mewtda-bis-button--novo:hover { opacity: .85; }
+    .mewtda-bis-novo { padding: 24px; background: rgba(17, 15, 13, .5); backdrop-filter: blur(6px); animation: mewtda-bis-fade .2s ease-out; }
+    .mewtda-bis-novo .mewtda-bis-modal { display: grid; max-width: 480px; max-height: calc(100vh - 48px); overflow-y: auto; border-radius: 4px; animation: mewtda-bis-rise .3s cubic-bezier(.2, .8, .2, 1); }
+    .mewtda-bis-novo .mewtda-bis-photo { display: none; }
+    .mewtda-bis-novo .mewtda-bis-body { gap: 18px; padding: 34px 32px 8px; }
+    .mewtda-bis-novo .mewtda-bis-title { font-size: 26px; line-height: 1.2; font-weight: 400; letter-spacing: -.01em; }
+    .mewtda-bis-novo .mewtda-bis-product { margin: -10px 0 4px; font-size: 14px; line-height: 1.5; color: #6a645c; }
+    .mewtda-bis-novo .mewtda-bis-close { top: 16px; right: 16px; z-index: 1; width: 40px; height: 40px; border: 0; background: #fff; font-size: 24px; }
+    .mewtda-bis-novo .mewtda-bis-close:hover { background: #f2f0ec; }
+    .mewtda-bis-novo .mewtda-bis-label { gap: 8px; font-size: 13px; font-weight: 500; }
+    .mewtda-bis-novo.mewtda-bis-overlay .mewtda-bis-input { min-height: 50px; border-color: #d8d3cb; border-radius: 2px; }
+    .mewtda-bis-novo .mewtda-bis-phone { border-color: #d8d3cb; border-radius: 2px; }
+    .mewtda-bis-novo .mewtda-bis-footer { padding: 14px 32px 32px; background: none; }
+    .mewtda-bis-novo .mewtda-bis-submit { min-height: 52px; border-radius: 2px; font-size: 14px; font-weight: 600; }
+    .mewtda-bis-novo .mewtda-bis-success { align-content: center; padding: 56px 32px 32px; }
+    .mewtda-bis-novo :is(button, input, select):focus-visible { outline: 2px solid var(--mewtda-bis-accent); outline-offset: 2px; }
+    @media (min-width: 780px) {
+      .mewtda-bis-novo .mewtda-bis-modal--photo { max-width: 800px; grid-template-columns: 340px minmax(0, 1fr); }
+      .mewtda-bis-novo .mewtda-bis-photo { display: block; width: 100%; height: 100%; min-height: 460px; object-fit: cover; }
+      .mewtda-bis-novo .mewtda-bis-modal--photo form { align-self: center; }
+    }
+    @media (max-width: 640px) { .mewtda-bis-novo { align-items: flex-end; padding: 0; } .mewtda-bis-novo .mewtda-bis-modal { max-width: none; max-height: 92vh; border-radius: 14px 14px 0 0; } .mewtda-bis-novo .mewtda-bis-body { padding: 28px 20px 6px; } .mewtda-bis-novo .mewtda-bis-footer { padding: 14px 20px 24px; } }
+    @keyframes mewtda-bis-fade { from { opacity: 0; } }
+    @keyframes mewtda-bis-rise { from { opacity: 0; transform: translateY(18px); } }
+    @media (prefers-reduced-motion: reduce) { .mewtda-bis-novo, .mewtda-bis-novo .mewtda-bis-modal { animation: none; } }
   `;
 
   const SUCCESS = `
@@ -140,10 +171,28 @@
   const buildButton = (config) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "mewtda-bis-button";
+    button.className = editorial ? "mewtda-bis-button mewtda-bis-button--novo" : "mewtda-bis-button";
     button.innerHTML = `${ICONS.bell}<span></span>`;
     button.querySelector("span").textContent = config.button_text;
     return button;
+  };
+
+  const addProduct = (overlay, product, variant) => {
+    overlay.classList.add("mewtda-bis-novo");
+    const name = document.createElement("p");
+    name.className = "mewtda-bis-product";
+    name.textContent = product.title;
+    overlay.querySelector(".mewtda-bis-title").after(name);
+    const src = absoluteUrl(variant?.featured_image?.src || product.featured_image);
+    if (!src) return;
+    const image = document.createElement("img");
+    image.className = "mewtda-bis-photo";
+    image.alt = "";
+    image.src = src.replace(/(\.(?:jpe?g|png|webp|gif))(\?|$)/i, "_700x$1$2");
+    image.addEventListener("error", () => { image.remove(); modal.classList.remove("mewtda-bis-modal--photo"); });
+    const modal = overlay.querySelector(".mewtda-bis-modal");
+    modal.classList.add("mewtda-bis-modal--photo");
+    modal.prepend(image);
   };
 
   const buildModal = (config, product, variant) => {
@@ -151,6 +200,7 @@
     overlay.className = "mewtda-bis-overlay";
     overlay.innerHTML = MODAL;
     overlay.querySelector(".mewtda-bis-title").textContent = config.modal_title;
+    if (editorial) addProduct(overlay, product, variant);
 
     const select = overlay.querySelector('[name="variant_id"]');
     select.hidden = !hasOptions(product);
@@ -243,7 +293,7 @@
 
   const injectStyle = (config) => {
     const style = document.createElement("style");
-    style.textContent = STYLE;
+    style.textContent = editorial ? STYLE + EDITORIAL : STYLE;
     document.head.append(style);
     document.documentElement.style.setProperty("--mewtda-bis-accent", config.accent_color);
   };

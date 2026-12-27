@@ -66,6 +66,7 @@
 </style>
 
 <s-page heading="Imagens por variação">
+  <div style="margin-bottom:16px"><%= render 'shopify/app/hero', icon: 'imagens', title: 'Fotos certas para cada cor', text: 'A cliente escolhe a cor e a galeria do produto mostra só as fotos daquela cor.' %></div>
   <div id="error"></div>
   <div class="cv-tabs" role="tablist" id="tabs">
     <% [%w[painel Painel], %w[produtos Produtos], ['massa', 'Em massa'], %w[amostras Amostras], %w[configuracoes Configurações]].each_with_index do |(id, title), i| %>
