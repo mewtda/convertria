@@ -131,6 +131,13 @@ Rails.application.routes.draw do
       get  'dados',         action: :data,          as: :data
       post 'configuracoes', action: :save_settings, as: :settings
     end
+    scope 'frete', controller: 'shopify/shipping', as: :shipping do
+      get  '/',             action: :page
+      get  'dados',         action: :data,          as: :data
+      post 'configuracoes', action: :save_settings, as: :settings
+      post 'ligar',         action: :toggle,        as: :toggle
+      post 'simular',       action: :simulate,      as: :simulate
+    end
     scope 'favoritos', controller: 'shopify/wishlists', as: :wishlists do
       get  '/',             action: :page, tab: 'painel'
       get  'produtos',      action: :page, tab: 'produtos', as: :products
@@ -155,6 +162,8 @@ Rails.application.routes.draw do
       get  'planilha/:token', action: :download,    as: :download
     end
   end
+  # Opções de frete no checkout da Shopify (CarrierService do módulo Frete).
+  post 'shopify/frete/:token', to: 'shopify/shipping_rates#create', as: :shopify_shipping_rates
   # Loja Nuvemshop (app "Mewtda CRM"): retorno da instalação, avisos e os três webhooks da LGPD
   # cadastrados no Portal de Parceiros.
   get  'nuvemshop/callback', to: 'nuvemshop_auth#callback', as: :nuvemshop_callback
@@ -173,6 +182,7 @@ Rails.application.routes.draw do
     post 'size_chart/open',      to: 'size_chart#open'
     post 'size_chart/recommend', to: 'size_chart#recommend'
     post 'size_chart/select',    to: 'size_chart#pick'
+    post 'frete/cotacao',        to: 'shipping#quote'
     post 'wishlist/sync',        to: 'wishlist#sync'
     post 'wishlist/event',       to: 'wishlist#event'
     get  'back_in_stock/config', to: 'back_in_stock#show_config'

@@ -107,3 +107,8 @@ busca_frete_retention:
   cron: "30 4 1 * * America/Sao_Paulo"
   class: "BuscaFrete::RetentionJob"
   queue: default
+
+shipping_retention:
+  cron: "45 4 * * * America/Sao_Paulo"
+  class: "Shipping::RetentionJob"
+  queue: default

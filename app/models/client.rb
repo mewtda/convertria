@@ -14,6 +14,8 @@ class Client < ApplicationRecord
   has_many :size_charts, dependent: :destroy
   has_many :size_chart_events, dependent: :delete_all
   has_one :size_chart_setting, dependent: :destroy
+  has_one :shipping_setting, dependent: :destroy
+  has_many :shipping_quotes, dependent: :delete_all
   has_many :customer_wishlists, dependent: :delete_all
   has_many :wishlist_events, dependent: :delete_all
   has_many :whatsapp_quick_replies, dependent: :delete_all
@@ -167,7 +169,7 @@ class Client < ApplicationRecord
                           'notas_entrada' => 'Notas de Entrada', 'pedidos_filial' => 'Venda entre filiais',
                           'mushrooms' => 'Mushrooms', 'tabela_medidas' => 'Tabela de medidas',
                           'favoritos' => 'Favoritos', 'imagens_variacao' => 'Imagens por variação',
-                          'variantes_colecao' => 'Variantes na coleção' }.freeze
+                          'variantes_colecao' => 'Variantes na coleção', 'frete' => 'Frete' }.freeze
 
   def shopify_app_module?(key) = shopify_app_modules.include?(key.to_s)
 

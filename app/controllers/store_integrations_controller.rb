@@ -83,7 +83,9 @@ class StoreIntegrationsController < ApplicationController
     'imagens_variacao' => { icon: 'fa-images',
                             description: 'A cliente escolhe a cor e a galeria do produto mostra só as fotos daquela cor.' },
     'variantes_colecao' => { icon: 'fa-table-cells-large',
-                             description: 'Cada cor do produto aparece como um card próprio nas páginas de coleção.' }
+                             description: 'Cada cor do produto aparece como um card próprio nas páginas de coleção.' },
+    'frete' => { icon: 'fa-truck-fast',
+                 description: 'Frete e prazo dos Correios no produto, no carrinho e no checkout, com taxa de backup.' }
   }.freeze
 
   def addons

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_26_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_28_120100) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -1128,6 +1128,57 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_26_120000) do
     t.index ["client_id"], name: "index_segments_on_client_id"
   end
 
+  create_table "shipping_quotes", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.string "source", null: false
+    t.string "outcome", null: false
+    t.string "cep"
+    t.jsonb "options", default: [], null: false
+    t.string "error_message"
+    t.integer "duration_ms"
+    t.datetime "created_at", null: false
+    t.index ["client_id", "created_at"], name: "index_shipping_quotes_on_client_id_and_created_at"
+    t.index ["created_at"], name: "index_shipping_quotes_on_created_at"
+  end
+
+  create_table "shipping_settings", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.string "public_token", null: false
+    t.string "checkout_token", null: false
+    t.boolean "widget_active", default: false, null: false
+    t.boolean "checkout_active", default: false, null: false
+    t.string "carrier_service_gid"
+    t.string "origin_cep"
+    t.string "correios_user"
+    t.text "correios_access_code"
+    t.string "correios_postcard"
+    t.jsonb "correios_services", default: ["03220", "03298"], null: false
+    t.decimal "default_weight_kg", precision: 8, scale: 3, default: "0.3", null: false
+    t.decimal "default_length_cm", precision: 8, scale: 1, default: "16.0", null: false
+    t.decimal "default_width_cm", precision: 8, scale: 1, default: "11.0", null: false
+    t.decimal "default_height_cm", precision: 8, scale: 1, default: "2.0", null: false
+    t.string "length_metafield", default: "custom.comprimento", null: false
+    t.string "width_metafield", default: "custom.largura", null: false
+    t.string "height_metafield", default: "custom.altura", null: false
+    t.integer "extra_days", default: 0, null: false
+    t.decimal "extra_price_fixed", precision: 10, scale: 2, default: "0.0", null: false
+    t.decimal "extra_price_percent", precision: 6, scale: 2, default: "0.0", null: false
+    t.string "display_mode", default: "all", null: false
+    t.string "delivery_format", default: "days", null: false
+    t.jsonb "fixed_rates", default: [], null: false
+    t.jsonb "backup_rates", default: [], null: false
+    t.string "title", default: "Calcule o frete e o prazo", null: false
+    t.string "button_text", default: "Calcular", null: false
+    t.string "accent_color", default: "#111111", null: false
+    t.boolean "show_on_product", default: true, null: false
+    t.boolean "show_on_cart", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["checkout_token"], name: "index_shipping_settings_on_checkout_token", unique: true
+    t.index ["client_id"], name: "index_shipping_settings_on_client_id", unique: true
+    t.index ["public_token"], name: "index_shipping_settings_on_public_token", unique: true
+  end
+
   create_table "shopify_events", force: :cascade do |t|
     t.bigint "client_id", null: false
     t.bigint "integration_user_id", null: false
@@ -1540,6 +1591,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_26_120000) do
   add_foreign_key "segment_memberships", "customers"
   add_foreign_key "segment_memberships", "segments", on_delete: :cascade
   add_foreign_key "segments", "clients"
+  add_foreign_key "shipping_quotes", "clients", on_delete: :cascade
+  add_foreign_key "shipping_settings", "clients", on_delete: :cascade
   add_foreign_key "shopify_events", "clients"
   add_foreign_key "shopify_events", "integration_users"
   add_foreign_key "shopify_proxy_calls", "clients"

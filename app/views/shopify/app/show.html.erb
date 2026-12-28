@@ -52,6 +52,15 @@
           <div><h3>Variantes na coleção</h3><p>Cada cor do produto aparece como um card próprio nas páginas de coleção.</p><em>Abrir →</em></div>
         </a>
         <% end %>
+        <% if @client.shopify_app_module?('frete') %>
+        <a class="cv-module" href="<%= shopify_app_shipping_path(client_slug: @client.slug) %>">
+          <img src="<%= image_url('shopify_app/frete.svg') %>" alt="">
+          <div><h3>Frete
+            <% on = @client.shipping_setting&.widget_active? || @client.shipping_setting&.checkout_active? %>
+            <span class="cv-chip <%= on ? 'is-on' : 'is-off' %>"><%= on ? 'Ativo' : 'Desligado' %></span>
+          </h3><p>Frete e prazo dos Correios no produto, no carrinho e no checkout, com taxa de backup.</p><em>Abrir →</em></div>
+        </a>
+        <% end %>
         <% if @client.shopify_app_module?('notas_entrada') %>
         <a class="cv-module" href="<%= shopify_app_entry_notes_path(client_slug: @client.slug) %>">
           <img src="<%= image_url('shopify_app/notas_entrada.svg') %>" alt="">

@@ -45,8 +45,11 @@ class ShopifyAuthController < ApplicationController
 
   private
 
-  # Editar produtos só é pedido às lojas com o módulo que grava as fotos de cada cor no produto.
-  def scope = @client.shopify_app_module?('imagens_variacao') ? "#{SCOPE},write_products" : SCOPE
+  # Editar produtos e responder o frete do checkout só são pedidos às lojas com os módulos que usam isso.
+  def scope
+    extra = { 'imagens_variacao' => 'write_products', 'frete' => 'write_shipping' }.select { |key, _| @client.shopify_app_module?(key) }
+    [SCOPE, *extra.values].join(',')
+  end
 
   def set_client
     @client = Client.find(params[:id])

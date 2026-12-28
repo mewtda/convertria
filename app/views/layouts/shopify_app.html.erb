@@ -59,6 +59,9 @@
         <% if @client.shopify_app_module?('variantes_colecao') %>
           <s-link href="<%= shopify_app_collection_variants_path(client_slug: @client.slug) %>">Variantes na coleção</s-link>
         <% end %>
+        <% if @client.shopify_app_module?('frete') %>
+          <s-link href="<%= shopify_app_shipping_path(client_slug: @client.slug) %>">Frete</s-link>
+        <% end %>
         <% if @client.shopify_app_module?('notas_entrada') %>
           <s-link href="<%= shopify_app_entry_notes_path(client_slug: @client.slug) %>">Notas de Entrada</s-link>
         <% end %>

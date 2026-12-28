@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Copia as credenciais dos Correios de uma loja do Pode Trocar para o módulo Frete do Convertria.
+# Os valores vão direto de um servidor para o outro: não aparecem na tela nem ficam em arquivo.
+# Uso: bin/frete-credenciais-pode-trocar patoge
+set -euo pipefail
+LOJA="${1:?Informe o slug da loja, por exemplo: patoge}"
+[[ "$LOJA" =~ ^[a-z0-9-]+$ ]] || { echo "Slug inválido." >&2; exit 1; }
+
+heroku run -a pode-trocar --no-tty -x "bin/rails runner -" <<RUBY | heroku run -a mewtda-painel --no-tty -x "bin/rails frete:importar_correios CLIENTE=$LOJA"
+contracts = CarrierContract.joins(:exchange_config).where(carrier: 'correios', exchange_configs: { slug: '$LOJA' })
+abort 'Loja sem contrato dos Correios no Pode Trocar.' unless contracts.one?
+contract = contracts.first
+puts 'CORREIOS:' + { user: contract.username, access_code: contract.access_code, postcard: contract.posting_card }.to_json
+RUBY

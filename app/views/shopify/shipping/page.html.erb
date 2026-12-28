@@ -1,0 +1,258 @@
+<% content_for :title, 'Frete' %>
+<%
+  field = lambda do |key, label, hint = nil, **attrs|
+    tag.label(class: 'fr-field') do
+      safe_join([tag.span(label), tag.input(**{ type: 'text', 'data-field': key }.merge(attrs)), (tag.small(hint) if hint)].compact)
+    end
+  end
+  choice = lambda do |key, options|
+    tag.div(class: 'cv-choices') do
+      safe_join(options.map do |value, title, detail|
+        tag.label(class: 'cv-choice') { safe_join([tag.input(type: 'radio', name: key, value:, 'data-choice': key), tag.strong(title), (tag.small(detail) if detail)].compact) }
+      end)
+    end
+  end
+  check = ->(key, label) { tag.label(class: 'fr-check') { tag.input(type: 'checkbox', 'data-check': key) + tag.span(label) } }
+%>
+<%= render 'shopify/app/module_styles' %>
+<style>
+  .fr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+  .fr-field { display: grid; gap: 5px; align-content: start; font: 13px/18px Inter, sans-serif; color: var(--cv-ink); }
+  .fr-field > span { font-weight: 550; } .fr-field small { color: var(--cv-mute); }
+  .fr-in, .fr-field input, .fr-table input, .fr-table select { box-sizing: border-box; width: 100%; height: 38px; padding: 0 12px; border: 1px solid #d5d0e3; border-radius: 10px; background: #fff; color: var(--cv-ink); font: 14px/20px Inter, sans-serif; }
+  .fr-field input[type=color] { padding: 4px; }
+  .fr-field input:focus, .fr-table input:focus, .fr-table select:focus { outline: 2px solid var(--cv); outline-offset: -1px; border-color: transparent; }
+  .fr-check { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid #ddd7ee; border-radius: 12px; font: 13px/20px Inter, sans-serif; cursor: pointer; }
+  .fr-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--cv); } .fr-check:has(input:checked) { border-color: var(--cv); background: #faf8ff; }
+  .fr-table { display: grid; gap: 8px; } .fr-row { display: grid; gap: 8px; align-items: center; }
+  .fr-row.is-fixed { grid-template-columns: 1.4fr .8fr 1fr 1.3fr 36px; } .fr-row.is-backup { grid-template-columns: 1.4fr .8fr .8fr 1.2fr 36px; }
+  .fr-row.is-head { color: var(--cv-mute); font: 550 12px/16px Inter, sans-serif; }
+  .fr-del { width: 36px; height: 36px; border: 0; border-radius: 10px; background: #f6f3fc; color: #a4262c; font-size: 18px; cursor: pointer; }
+  .fr-note { margin: 0; padding: 12px 14px; border-radius: 12px; background: #f3efff; font: 13px/19px Inter, sans-serif; color: #3b2a75; } .fr-note.is-warn { background: #fff3d6; color: #6b4800; }
+  .fr-switch { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; align-items: center; } .fr-switch p { margin: 2px 0 0; color: var(--cv-mute); font-size: 13px; } .fr-switch strong { font-size: 15px; }
+  .fr-opt { display: grid; grid-template-columns: 1fr auto; padding: 12px 0; border-top: 1px solid #ececec; font: 14px/20px Inter, sans-serif; } .fr-opt:first-child { border-top: 0; } .fr-opt b { grid-row: span 2; align-self: center; } .fr-opt small { color: #6b6b6b; }
+  .fr-shop { padding: 18px; border: 1px solid #e8e8e8; border-radius: 4px; background: #fff; color: #111; } .fr-shop h4 { margin: 0 0 10px; font: 500 14px/20px Inter, sans-serif; }
+  .fr-cep { display: flex; border: 1px solid #111; } .fr-cep span { flex: 1; padding: 11px 12px; color: #8a8a8a; } .fr-cep b { padding: 11px 18px; background: var(--accent); color: #fff; font-weight: 500; }
+  #sim-result { min-height: 20px; }
+  #app .cv-btn[variant=primary] { background: var(--cv); color: #fff; box-shadow: none; } #app .cv-btn[variant=primary]:hover { background: #4a17c4; }
+  @media (max-width: 700px) { .fr-row.is-head { display: none; } .fr-row.is-fixed, .fr-row.is-backup { grid-template-columns: 1fr 1fr; padding: 10px; border: 1px solid var(--cv-line); border-radius: 12px; } }
+</style>
+
+<s-page heading="Frete">
+  <div style="margin-bottom:16px"><%= render 'shopify/app/hero', icon: 'frete', title: 'Frete e prazo na loja', text: 'Preço e prazo dos Correios no produto, no carrinho e no checkout, com taxa de backup se algo sair do ar.' %></div>
+  <div id="error"></div>
+  <div class="cv-tabs" role="tablist">
+    <% [%w[painel Painel], ['correios', 'Correios e medidas'], ['opcoes', 'Opções e backup'], %w[aparencia Aparência], %w[simular Simular]].each_with_index do |(key, title), i| %>
+      <button type="button" role="tab" data-tab="<%= key %>" aria-selected="<%= i.zero? %>"><%= title %></button>
+    <% end %>
+  </div>
+  <div id="loading"><s-spinner accessibilityLabel="Carregando"></s-spinner></div>
+
+  <div id="app" class="cv-ui" hidden>
+    <div class="cv-panel" data-panel="painel">
+      <div id="missing"></div>
+      <div class="cv-duo">
+        <section class="cv-panel-card fr-switch"><div><strong>Widget na loja</strong> <span id="chip-widget"></span><p>Consulta por CEP no produto e no carrinho.</p></div><button type="button" class="cv-btn" data-toggle="widget"></button></section>
+        <section class="cv-panel-card fr-switch"><div><strong>Checkout</strong> <span id="chip-checkout"></span><p>Desligue o outro app de frete depois de conferir os preços, para não aparecer em dobro.</p></div><button type="button" class="cv-btn" data-toggle="checkout"></button></section>
+      </div>
+      <div id="report" class="cv-stack"></div>
+    </div>
+
+    <div class="cv-panel" data-panel="correios" hidden>
+      <section class="cv-panel-card cv-stack">
+        <div class="cv-panel-card__head" style="margin:0"><h3>Contrato<small>Os mesmos dados do Correios Empresas. O contrato e a DR são encontrados pelo cartão de postagem.</small></h3></div>
+        <div class="fr-grid">
+          <%= field.call('origin_cep', 'CEP de origem', nil, inputmode: 'numeric', maxlength: 9) %>
+          <%= field.call('correios_user', 'Usuário (idCorreios)', nil, autocomplete: 'off') %>
+          <%= field.call('correios_access_code', 'Código de acesso à API', nil, type: 'password', autocomplete: 'new-password', id: 'access-code') %>
+          <%= field.call('correios_postcard', 'Cartão de postagem', nil, inputmode: 'numeric') %>
+        </div>
+        <div><p class="cv-label">Serviços</p><div class="fr-grid">
+          <% ShippingSetting::SERVICES.each do |code, name| %>
+            <label class="fr-check"><input type="checkbox" data-service="<%= code %>"><span><%= name %> <small style="color:var(--cv-mute)"><%= code %></small></span></label>
+          <% end %>
+        </div></div>
+      </section>
+      <section class="cv-panel-card cv-stack">
+        <div class="cv-panel-card__head" style="margin:0"><h3>Medidas da embalagem<small>Usadas quando o produto não tem peso ou medida na Shopify.</small></h3></div>
+        <div class="fr-grid">
+          <%= field.call('default_weight_kg', 'Peso (kg)', nil, inputmode: 'decimal') %>
+          <%= field.call('default_height_cm', 'Altura (cm)', nil, inputmode: 'decimal') %>
+          <%= field.call('default_width_cm', 'Largura (cm)', nil, inputmode: 'decimal') %>
+          <%= field.call('default_length_cm', 'Comprimento (cm)', nil, inputmode: 'decimal') %>
+        </div>
+        <div class="fr-grid">
+          <%= field.call('height_metafield', 'Metafield da altura') %>
+          <%= field.call('width_metafield', 'Metafield da largura') %>
+          <%= field.call('length_metafield', 'Metafield do comprimento') %>
+        </div>
+      </section>
+      <section class="cv-panel-card cv-stack">
+        <div class="cv-panel-card__head" style="margin:0"><h3>Ajustes no preço e no prazo<small>Valem para o que vem dos Correios. As taxas de backup não mudam.</small></h3></div>
+        <div class="fr-grid">
+          <%= field.call('extra_days', 'Dias para preparar o pedido', nil, inputmode: 'numeric') %>
+          <%= field.call('extra_price_fixed', 'Somar ao frete (R$)', 'Use um valor negativo para dar desconto.') %>
+          <%= field.call('extra_price_percent', 'Somar ao frete (%)') %>
+        </div>
+      </section>
+    </div>
+
+    <div class="cv-panel" data-panel="opcoes" hidden>
+      <section class="cv-panel-card cv-stack">
+        <div class="cv-panel-card__head" style="margin:0"><h3>Taxas de backup<small>Aparecem quando os Correios ou o Convertria não respondem.</small></h3><button type="button" class="cv-btn" variant="secondary" data-add="backup_rates">Adicionar</button></div>
+        <div class="fr-table" id="backup_rates"></div>
+        <p class="fr-note">Uma taxa da região vale no lugar da taxa de Todo o Brasil. Se o Convertria inteiro cair, o widget continua mostrando estas taxas; no checkout, vale a opção fixa cadastrada na Shopify.</p>
+      </section>
+      <section class="cv-panel-card cv-stack">
+        <div class="cv-panel-card__head" style="margin:0"><h3>Opções fixas da Shopify<small>Copie aqui as que estão em Configurações → Frete e entrega. O widget mostra junto com os Correios.</small></h3><button type="button" class="cv-btn" variant="secondary" data-add="fixed_rates">Adicionar</button></div>
+        <div class="fr-table" id="fixed_rates"></div>
+      </section>
+      <section class="cv-panel-card cv-stack">
+        <div><p class="cv-label">Quais opções dos Correios mostrar</p><%= choice.call('display_mode', [['all', 'Todas'], ['cheapest', 'Só a mais barata'], ['fastest', 'Só a mais rápida'], ['cheapest_and_fastest', 'A mais barata e a mais rápida']]) %></div>
+        <div><p class="cv-label">Prazo</p><%= choice.call('delivery_format', [['days', 'Até 5 dias úteis'], ['date', 'Chega até 12/01']]) %></div>
+      </section>
+    </div>
+
+    <div class="cv-panel" data-panel="aparencia" hidden>
+      <div class="cv-settings">
+        <section class="cv-panel-card cv-stack">
+          <div class="fr-grid"><%= field.call('title', 'Título', nil, maxlength: 60) %><%= field.call('button_text', 'Texto do botão', nil, maxlength: 60) %><%= field.call('accent_color', 'Cor do botão', nil, type: 'color') %></div>
+          <div class="fr-grid"><%= check.call('show_on_product', 'Mostrar na página de produto') %><%= check.call('show_on_cart', 'Mostrar no carrinho') %></div>
+        </section>
+        <div class="cv-aside"><section class="cv-panel-card"><div class="cv-panel-card__head"><h3>Prévia<small>Valores de exemplo</small></h3></div><div id="preview"></div></section></div>
+      </div>
+    </div>
+
+    <div class="cv-panel" data-panel="simular" hidden>
+      <section class="cv-panel-card cv-stack">
+        <div class="cv-panel-card__head" style="margin:0"><h3>Simular uma cotação<small>Usa o que já está salvo. Bom para comparar com o app de frete atual antes de ligar.</small></h3></div>
+        <form id="sim" class="fr-grid" style="align-items:end">
+          <label class="fr-field"><span>CEP de destino</span><input name="cep" inputmode="numeric" maxlength="9" required placeholder="00000-000"></label>
+          <label class="fr-field"><span>Peso (kg)</span><input name="weight_kg" inputmode="decimal" value="0,5"></label>
+          <label class="fr-field"><span>ID do produto (opcional)</span><input name="product_id" inputmode="numeric" placeholder="Para usar as medidas dele"></label>
+          <button class="cv-btn" variant="primary" style="height:38px">Simular</button>
+        </form>
+        <div id="sim-result" aria-live="polite"></div>
+      </section>
+    </div>
+    <div class="cv-bar" id="bar" hidden><span>Alterações não salvas</span><button type="button" class="cv-btn" variant="secondary" id="discard">Descartar</button><button type="button" class="cv-btn" variant="primary" id="save">Salvar</button></div>
+  </div>
+  <%= render 'shopify/app/footer' %>
+</s-page>
+
+<script>
+  (() => {
+    const base = '<%= shopify_app_shipping_path(client_slug: @client.slug) %>';
+    const REGIONS = <%= raw json_escape(Shipping::Region::NAMES.to_a.to_json) %>;
+    const NEW = { backup_rates: { name: '', price: '', days: '', region: 'todas' }, fixed_rates: { name: '', price: '', free_from: '', deadline: '' } };
+    const $ = (id) => document.getElementById(id);
+    const all = (selector) => [...document.querySelectorAll(selector)];
+    const copy = (value) => JSON.parse(JSON.stringify(value));
+    const esc = CV.esc;
+    const show = (n) => (/^-?\d+\.\d+$/.test(n) ? String(n).replace('.', ',') : String(n ?? ''));
+    const toNumber = (v) => Number(String(v ?? '').replace(',', '.')) || 0;
+    const TONE = { success: 'is-on', backup: 'is-off' };
+    let saved, state;
+
+    const post = (path, body) => CV.api(`${base}/${path}`, { method: 'POST', body: JSON.stringify(body) });
+    const dirty = () => { $('bar').hidden = JSON.stringify(state) === JSON.stringify(saved); };
+    const cell = (list, i, key, label, extra = '') => `<input data-list="${list}" data-i="${i}" data-key="${key}" value="${esc(show(state[list][i][key]))}" aria-label="${label}" placeholder="${label}" ${extra}>`;
+    const del = (list, i) => `<button type="button" class="fr-del" data-del="${list}" data-i="${i}" aria-label="Remover">×</button>`;
+    const head = (kind, titles) => `<div class="fr-row ${kind} is-head">${titles.map((t) => `<span>${t}</span>`).join('')}<span></span></div>`;
+
+    const renderRates = () => {
+      $('backup_rates').innerHTML = state.backup_rates.length ? head('is-backup', ['Nome', 'Preço (R$)', 'Dias úteis', 'Região']) + state.backup_rates.map((r, i) => `<div class="fr-row is-backup">
+        ${cell('backup_rates', i, 'name', 'Nome')}${cell('backup_rates', i, 'price', 'Preço', 'inputmode="decimal"')}${cell('backup_rates', i, 'days', 'Dias úteis', 'inputmode="numeric"')}
+        <select data-list="backup_rates" data-i="${i}" data-key="region" aria-label="Região">${REGIONS.map(([k, v]) => `<option value="${k}" ${k === r.region ? 'selected' : ''}>${v}</option>`).join('')}</select>${del('backup_rates', i)}</div>`).join('')
+        : '<p class="fr-note">Nenhuma taxa própria: sem os Correios, o cliente vê só as opções fixas da Shopify.</p>';
+      $('fixed_rates').innerHTML = state.fixed_rates.length ? head('is-fixed', ['Nome', 'Preço (R$)', 'Grátis a partir de (R$)', 'Prazo']) + state.fixed_rates.map((r, i) => `<div class="fr-row is-fixed">
+        ${cell('fixed_rates', i, 'name', 'Nome')}${cell('fixed_rates', i, 'price', 'Preço', 'inputmode="decimal"')}${cell('fixed_rates', i, 'free_from', 'Sem frete grátis', 'inputmode="decimal"')}${cell('fixed_rates', i, 'deadline', '5 a 8 dias úteis')}${del('fixed_rates', i)}</div>`).join('') : '';
+    };
+    const option = (name, detail, price) => `<div class="fr-opt"><span>${esc(name)}</span><b>${esc(price)}</b><small>${esc(detail)}</small></div>`;
+    const renderPreview = () => {
+      const sample = [...state.fixed_rates.map((r) => [r.name, r.deadline, toNumber(r.price)]), ['PAC', 'Até 6 dias úteis', 18.39], ['SEDEX', 'Até 2 dias úteis', 24.9]];
+      const rows = sample.sort((a, b) => a[2] - b[2]).map(([name, term, price]) => option(name, term, CV.money(price))).join('');
+      $('preview').innerHTML = `<div class="fr-shop" style="--accent:${esc(state.accent_color)}"><h4>${esc(state.title)}</h4><div class="fr-cep"><span>30130-010</span><b>${esc(state.button_text)}</b></div>
+        <div style="margin-top:12px">${rows}</div></div>`;
+    };
+    const render = () => {
+      all('[data-field]').forEach((el) => { el.value = show(state[el.dataset.field]); });
+      all('[data-choice]').forEach((el) => { el.checked = state[el.dataset.choice] === el.value; });
+      all('[data-check]').forEach((el) => { el.checked = state[el.dataset.check]; });
+      all('[data-service]').forEach((el) => { el.checked = state.correios_services.includes(el.dataset.service); });
+      $('access-code').placeholder = state.correios_access_code_saved ? 'Salvo. Preencha só para trocar' : '';
+      [['widget', state.widget_active], ['checkout', state.checkout_active]].forEach(([key, on]) => {
+        $(`chip-${key}`).innerHTML = CV.ui.chip(on ? 'Ligado' : 'Desligado', on ? 'is-on' : 'is-off');
+        const button = document.querySelector(`[data-toggle="${key}"]`);
+        button.textContent = on ? 'Desligar' : 'Ligar';
+        button.setAttribute('variant', on ? 'secondary' : 'primary');
+      });
+      const missing = saved.missing;
+      $('missing').innerHTML = missing.length ? `<p class="fr-note is-warn">Falta configurar: ${missing.map(esc).join(', ')}.</p>` : '';
+      renderRates(); renderPreview(); dirty();
+    };
+    const load = (settings) => { saved = { ...settings, correios_access_code: '' }; state = copy(saved); render(); };
+
+    const renderReport = (r) => {
+      const share = (n) => CV.ui.pct(r.total ? (n * 100) / r.total : null);
+      $('report').innerHTML = CV.ui.card('Cotações nos últimos 30 dias', CV.ui.metrics(
+        CV.ui.metric('Cotações', CV.ui.num(r.total)) + CV.ui.metric('Com taxa de backup', CV.ui.num(r.outcomes.backup), share(r.outcomes.backup || 0))
+        + CV.ui.metric('No checkout', CV.ui.num(r.sources.checkout)) + CV.ui.metric('Tempo médio', r.average_ms == null ? '–' : `${show((r.average_ms / 1000).toFixed(1))} s`)
+      ) + `<div style="margin-top:20px">${CV.ui.chart(r.days)}</div>`)
+        + CV.ui.card('Últimas cotações', CV.ui.table([['Quando'], ['Onde'], ['CEP'], ['Resultado'], ['Opções']], r.recent.map((q) => [
+          CV.dateTime(q.at), esc(q.source), esc(q.cep), CV.ui.chip(esc(q.label), TONE[q.outcome] || '') + (q.error ? `<br><small>${esc(q.error)}</small>` : ''),
+          q.options.map((o) => `${esc(o.name)} ${CV.money(o.price)}`).join('<br>'),
+        ]), 'Nenhuma cotação ainda'));
+    };
+    const refresh = () => CV.api(`${base}/dados`).then((d) => { load(d.settings); renderReport(d.report); });
+    const busy = async (button, work) => {
+      button.disabled = true;
+      try { await work(); } catch (e) { shopify.toast.show(e.message, { isError: true }); } finally { button.disabled = false; }
+    };
+
+    document.addEventListener('click', (e) => {
+      const el = e.target.closest?.('[data-tab],[data-add],[data-del],[data-toggle]');
+      if (!el) return;
+      const { tab, add, del: list, toggle } = el.dataset;
+      if (tab) {
+        all('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b === el));
+        all('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
+      } else if (add) { state[add].push({ ...NEW[add] }); renderRates(); dirty(); }
+      else if (list) { state[list].splice(Number(el.dataset.i), 1); renderRates(); renderPreview(); dirty(); }
+      else if (toggle) {
+        if (!$('bar').hidden) { shopify.toast.show('Salve as alterações antes de ligar ou desligar.', { isError: true }); return; }
+        busy(el, async () => { load((await post('ligar', { target: toggle, active: !state[`${toggle}_active`] })).settings); shopify.toast.show('Pronto'); });
+      }
+    });
+    document.addEventListener('input', (e) => {
+      const { field, choice, check, service, list, i, key } = e.target.dataset || {};
+      if (!state) return;
+      if (field) state[field] = e.target.value;
+      else if (choice) state[choice] = e.target.value;
+      else if (check) state[check] = e.target.checked;
+      else if (service) state.correios_services = all('[data-service]').filter((el) => el.checked).map((el) => el.dataset.service);
+      else if (list) state[list][i][key] = e.target.value;
+      else return;
+      renderPreview(); dirty();
+    });
+    $('discard').addEventListener('click', () => load(saved));
+    $('save').addEventListener('click', () => busy($('save'), async () => {
+      const numeric = ['default_weight_kg', 'default_length_cm', 'default_width_cm', 'default_height_cm', 'extra_price_fixed', 'extra_price_percent'];
+      const settings = { ...state, ...Object.fromEntries(numeric.map((k) => [k, String(state[k]).replace(',', '.')])) };
+      load((await post('configuracoes', { settings })).settings);
+      shopify.toast.show('Configuração salva');
+    }));
+    $('sim').addEventListener('submit', (e) => {
+      e.preventDefault();
+      busy(e.submitter || $('sim').querySelector('button'), async () => {
+        const r = await post('simular', Object.fromEntries(new FormData($('sim'))));
+        $('sim-result').innerHTML = `${CV.ui.chip(esc(r.label), TONE[r.outcome] || '')} ${esc(r.address || '')}${r.error ? `<p class="fr-note is-warn" style="margin-top:10px">Correios: ${esc(r.error)}</p>` : ''}
+          <div style="margin-top:8px">${r.options.map((o) => option(o.name, o.delivery_label, o.price_formatted)).join('')}</div>`;
+      });
+    });
+
+    refresh().then(() => { $('app').hidden = false; })
+      .catch((e) => { $('error').innerHTML = `<s-banner tone="critical">${esc(e.message)}</s-banner>`; })
+      .finally(() => { $('loading').hidden = true; });
+  })();
+</script>
