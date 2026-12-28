@@ -73,8 +73,9 @@ module Widget
       head :not_found unless @setting
     end
 
+    # Há navegador que não manda o Origin; nesse caso vale o Referer, que também traz o site que chamou.
     def require_allowed_origin!
-      head :forbidden unless @setting.allowed_origin?(request.origin)
+      head :forbidden unless @setting.allowed_origin?(request.origin.presence || request.referer)
     end
 
     def handle = params[:product_handle].to_s.first(200).presence

@@ -43,6 +43,19 @@ class Widget::SizeChartControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'P/36', @client.size_chart_events.last.size
   end
 
+  test 'navegador que não manda Origin é conferido pelo Referer' do
+    open_with = lambda do |headers|
+      post '/widget/size_chart/open', params: { token: @setting.public_token, chart_id: @chart.id }, as: :json, headers: headers
+      response.status
+    end
+    assert_equal 204, open_with.call('Referer' => 'https://loja.com.br/products/vestido-x?variant=1')
+    assert_equal 403, open_with.call('Referer' => 'https://evil.example/loja.com.br')
+    assert_equal 403, open_with.call('Referer' => 'isto não é url')
+    assert_equal 403, open_with.call('Origin' => 'https://evil.example', 'Referer' => 'https://loja.com.br/')
+    assert_equal 403, open_with.call('Origin' => 'null', 'Referer' => 'https://loja.com.br/')
+    assert_equal 403, open_with.call({})
+  end
+
   test 'recomendação passiva (selo com as medidas salvas) responde o tamanho sem registrar evento' do
     post '/widget/size_chart/recommend', params: { token: @setting.public_token, chart_id: @chart.id, product_handle: 'vestido-x',
                                                    height: 165, weight: 56, age: 28, fit: 3, abdomen: 3, hip: 3,
