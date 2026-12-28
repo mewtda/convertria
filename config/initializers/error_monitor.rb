@@ -48,6 +48,8 @@ module ErrorMonitor
   # Gems levantam e resolvem estes sozinhas (autoload, arquivo temporário do cache, conexão reaproveitada que fechou);
   # só interessam quando nascem no código do app.
   INTERNAL_CLASSES = [ NameError, TypeError, ArgumentError, Errno::ENOENT, EOFError ].freeze
+  # 404 que faz parte da API: a Nuvemshop responde assim quando a lista está vazia.
+  EXPECTED_404 = { "api.nuvemshop.com.br" => "Last page" }.freeze
   SECRETS = [
     [ /[\w.+-]+@[\w-]+\.[\w.-]+/, "[email]" ],
     [ /\b(?:shp[a-z]{2}_|sk_|pk_|rk_|EAA)[A-Za-z0-9_]+/, "[token]" ],
@@ -122,7 +124,10 @@ module ErrorMonitor
       if (scope = current_scope)
         scope.add(error, owner: owner)
       elsif from_app?(error)
-        # Fora de requisição e job: rake do Scheduler, thread solta.
+        # Fora de requisição e job: rake do Scheduler, thread solta. Relançar (transação, ensure) passa aqui de novo com o mesmo erro.
+        return if Thread.current.thread_variable_get(:error_monitor_last).equal?(error)
+
+        Thread.current.thread_variable_set(:error_monitor_last, error)
         flush(Scope.new(nil).tap { |solo| solo.add(error, owner: owner) })
       end
     rescue StandardError
@@ -159,8 +164,10 @@ module ErrorMonitor
     end
 
     # Só o host e o caminho: a query pode levar token.
-    def on_external(host, method, path, status)
+    def on_external(host, method, path, status, body = nil)
       return if status < 400 || Thread.current.thread_variable_get(:error_monitor_busy) || host.to_s.end_with?(".amazonaws.com")
+
+      return if status == 404 && EXPECTED_404.key?(host) && body.to_s.include?(EXPECTED_404[host])
 
       place = caller_locations(1, 80).to_a.map { |line| relative(line.to_s) }.select { |line| app_line?(line) }
       return if place.empty?
@@ -478,7 +485,11 @@ module ErrorMonitor
     def request(req, body = nil, &block)
       return super unless started?
 
-      super.tap { |response| ErrorMonitor.on_external(address, req.method, req.path, response.code.to_i) }
+      super.tap do |response|
+        status = response.code.to_i
+        body = response.body if status == 404 && EXPECTED_404.key?(address)
+        ErrorMonitor.on_external(address, req.method, req.path, status, body)
+      end
     end
   end
 

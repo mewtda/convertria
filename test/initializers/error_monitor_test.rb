@@ -104,6 +104,21 @@ class ErrorMonitorTest < ActiveSupport::TestCase
     assert_equal [ "loja.com", "outra.com", nil ], @sent.map { |payload| payload[:context]["origem"] }
   end
 
+  test "erro relançado fora de requisição e job (rake do Scheduler) conta uma vez" do
+    integration = Integration.new(nil)
+    2.times do
+      begin
+        integration.fail!
+      rescue IOError => e
+        raise e # como a transação do Active Record faz
+      end
+    rescue IOError
+      nil
+    end
+
+    assert_equal 2, @sent.size
+  end
+
   test "registro não encontrado que vira 404 é enviado" do
     app = ErrorMonitor::Middleware.new(->(_env) { raise ActiveRecord::RecordNotFound, "sem pedido" })
     assert_raises(ActiveRecord::RecordNotFound) { app.call(Rack::MockRequest.env_for("/pedidos/1")) }
@@ -117,6 +132,13 @@ class ErrorMonitorTest < ActiveSupport::TestCase
 
     assert_equal [ [ "externa", "HTTP 404 de loja.myshopify.com", "GET /admin/orders.json" ] ],
                  @sent.map { |payload| payload.values_at(:kind, :error_class, :message) }
+  end
+
+  test "lista vazia da Nuvemshop, que vem como 404, não é erro" do
+    ErrorMonitor.on_external("api.nuvemshop.com.br", "GET", "/2025-03/1/orders", 404, '{"code":404,"description":"Last page is 0"}')
+    ErrorMonitor.on_external("api.nuvemshop.com.br", "GET", "/2025-03/1/orders/9", 404, '{"code":404,"description":"Order not found"}')
+
+    assert_equal [ "GET /2025-03/1/orders/9" ], @sent.pluck(:message)
   end
 
   test "mostra o usuário logado, pelo nome ou pelo e-mail" do
