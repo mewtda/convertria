@@ -72,8 +72,6 @@ class StoreIntegrationsController < ApplicationController
                                description: 'Botão “avise-me” nos esgotados, com quem está esperando e as vendas depois do aviso.' },
     'notas_entrada' => { icon: 'fa-file-import',
                          description: 'Transferências entre as filiais entram sozinhas no Tiny de destino; o estoque é lançado por um botão.' },
-    'pedidos_filial' => { icon: 'fa-cart-arrow-down',
-                          description: 'Pedido de venda de uma filial para a outra, quando enviado, vira ordem de compra na filial que comprou.' },
     'mushrooms' => { icon: 'fa-ticket',
                      description: 'Cupons das trocas de Mushrooms do portal de assinaturas: brinde de graça e frete grátis com a assinatura.' },
     'tabela_medidas' => { icon: 'fa-ruler',

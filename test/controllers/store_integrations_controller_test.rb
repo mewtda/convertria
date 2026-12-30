@@ -185,7 +185,7 @@ class StoreIntegrationsControllerTest < ActionDispatch::IntegrationTest
     assert_select 'a.integ-card', count: 0
     assert_select 'div.integ-addon', Client::SHOPIFY_APP_MODULES.size
     assert_select 'div.integ-addon', text: /Notas de Entrada/
-    assert_select 'div.integ-addon', text: /Venda entre filiais/
+    assert_select 'div.integ-addon', text: /Venda entre filiais/, count: 0
     assert_select 'div.integ-addon', text: /Pré-venda/ do
       assert_select '.integ-card__status--ok', text: 'Ativo'
     end

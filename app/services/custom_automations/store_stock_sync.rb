@@ -1,8 +1,11 @@
 module CustomAutomations
   # Estoque do Tiny de uma empresa → um local da Shopify (Fernanda Farah: Tiny da 02 → loja Belvedere). Deixa o
   # "disponível" do local igual ao saldo do produto no Tiny: entrada de nota soma, venda (a loja vende pela Rainbow,
-  # ligada ao Tiny) e transferência tiram, ajuste à mão também vale. A Shopify não vende por esse local, então o Tiny
-  # é a fonte da verdade e cada rodada grava o saldo exato (não soma nem subtrai: rodar de novo não duplica nada).
+  # ligada ao Tiny) e transferência tiram, ajuste à mão também vale. A venda do site por esse local
+  # passa para o Tiny da 02 (StoreOrder), então o Tiny é a fonte da verdade e cada rodada grava o saldo exato (não soma
+  # nem subtrai: rodar de novo não duplica nada).
+  # Exceção: pedido do site separado para a Belvedere que ainda não baixou o estoque da 02 (TinyStoreOrder) é descontado,
+  # senão a peça vendida voltaria ao site.
   #
   # Lê pela API v3 (conexão OAuth da conta): o estoque inteiro a cada rodada (GET /estoque, ~45 páginas) e, uma vez por
   # dia, o cadastro, só para saber quais ids são de produto pai (pai não tem saldo próprio e pode repetir o código de uma
@@ -58,11 +61,12 @@ module CustomAutomations
       stock = fetch_tiny_stock
       variants = fetch_shopify_variants
       @failures = []
+      reserved = TinyStoreOrder.reserved_quantities(client)
 
       pending = variants.filter_map do |sku, variant|
         next unless stock.key?(sku)
 
-        quantity = [stock[sku], 0].max
+        quantity = [stock[sku] - reserved.fetch(sku, 0), 0].max
         # Fora do local e sem saldo: não precisa entrar no local só para ficar com zero.
         next if variant[:available].nil? && quantity.zero?
 

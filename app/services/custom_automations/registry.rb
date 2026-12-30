@@ -102,20 +102,19 @@ module CustomAutomations
         status_partial: 'custom_automations/routines/tiny_entry_notes_status',
         client_keys: %w[fernandafarah]
       },
-      # Temporário: a chave na tela desliga. Também fica no app Shopify (módulo pedidos_filial).
-      'tiny_branch_orders' => {
-        title: 'Venda entre filiais → pedido de compra',
-        tab_label: 'Venda → Compra',
-        description: 'Acompanha os pedidos de venda que uma empresa faz para a outra (o cliente do pedido é a outra filial). ' \
-                     'Quando o pedido fica "Enviado", gera na empresa compradora uma ordem de compra com os mesmos itens, ' \
-                     'quantidades e valores, com a empresa que vendeu como fornecedor.',
-        icon: 'fa-solid fa-cart-arrow-down',
+      # Emite nota de verdade: nasce desligada. Desligada, a lista só atualiza por clique e cada pedido só anda por clique.
+      'tiny_store_orders' => {
+        title: 'Pedidos da Belvedere: Tiny da 03 → Tiny da 02',
+        tab_label: 'Pedidos Belvedere',
+        description: 'Pedido pago do site que a Shopify separou para o local "Belvedere" sai do Tiny da 03: é criado no Tiny da 02 com ' \
+                     'os mesmos itens e valores, a nota é emitida, o pedido da 03 é cancelado e o da 02 fica como Enviado.',
+        icon: 'fa-solid fa-shop',
         frequency: 'A cada 10 minutos',
-        run_label: 'Verificar agora',
+        run_label: 'Atualizar lista',
         toggleable: true,
-        enabled_by_default: true,
-        service: 'CustomAutomations::BranchOrder::Sync',
-        status_partial: 'custom_automations/routines/tiny_branch_orders_status',
+        enabled_by_default: false,
+        service: 'CustomAutomations::StoreOrderSync',
+        status_partial: 'custom_automations/routines/tiny_store_orders_status',
         client_keys: %w[fernandafarah]
       },
       # Sem rotina agendada: é a ponte que o portal da Mushin usa para criar os cupons (ShopifyProxy). A chave desliga.

@@ -106,15 +106,6 @@ Rails.application.routes.draw do
       get  'dados',          action: :data,   as: :data
       post 'ligar-desligar', action: :toggle, as: :toggle
     end
-    scope 'venda-entre-filiais', controller: 'shopify/branch_orders', as: :branch_orders do
-      get  '/',               action: :page
-      get  'dados',           action: :data,    as: :data
-      post 'ligar-desligar',  action: :toggle,  as: :toggle
-      post 'verificar',       action: :refresh, as: :refresh
-      post ':id/gerar',       action: :run,     as: :run
-      post ':id/conferencia', action: :resolve, as: :resolve
-      post ':id/ignorar',     action: :ignore,  as: :ignore
-    end
     scope 'imagens-por-variacao', controller: 'shopify/variant_images', as: :variant_images do
       get  '/',                     action: :page
       get  'dados',                 action: :data,          as: :data
@@ -291,10 +282,9 @@ Rails.application.routes.draw do
       end
     end
 
-    resources :tiny_branch_orders, path: 'custom-automations/venda-entre-filiais', only: [] do
+    resources :tiny_store_orders, path: 'custom-automations/pedidos-belvedere', only: [] do
       member do
-        post :run, path: 'gerar'
-        post :resolve
+        post :run, path: 'passar'
         post :ignore
       end
     end

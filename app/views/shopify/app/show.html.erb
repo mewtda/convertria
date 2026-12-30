@@ -67,12 +67,6 @@
           <div><h3>Notas de Entrada</h3><p>Transferências entre as filiais entram sozinhas no Tiny de destino. Confira cada nota e lance o estoque.</p><em>Abrir →</em></div>
         </a>
         <% end %>
-        <% if @client.shopify_app_module?('pedidos_filial') %>
-        <a class="cv-module" href="<%= shopify_app_branch_orders_path(client_slug: @client.slug) %>">
-          <img src="<%= image_url('shopify_app/pedidos_filial.svg') %>" alt="">
-          <div><h3>Venda entre filiais</h3><p>Pedido de venda de uma filial para a outra, quando enviado, vira ordem de compra na filial que comprou.</p><em>Abrir →</em></div>
-        </a>
-        <% end %>
         <% if @client.shopify_app_module?('mushrooms') %>
         <a class="cv-module" href="<%= shopify_app_mushrooms_path(client_slug: @client.slug) %>">
           <img src="<%= image_url('shopify_app/mushrooms.svg') %>" alt="">

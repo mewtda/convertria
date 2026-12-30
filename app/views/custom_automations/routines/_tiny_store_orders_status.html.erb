@@ -1,0 +1,60 @@
+<% service = CustomAutomations::StoreOrder %>
+<% orders = @client.tiny_store_orders.recent.limit(100) %>
+<% info = CustomAutomationSetting.find_by(client: @client, kind:)&.settings || {} %>
+<% source = @client.tiny_accounts.find_by(cnpj: service::SOURCE_CNPJ) %>
+<div class="crm-card custom-automations-history">
+  <h2 class="custom-automations-history__title">Pedidos do site separados na Belvedere</h2>
+  <p class="custom-automations-history__empty">
+    Pedidos feitos a partir de <%= l(service::START_DATE, format: '%d/%m/%Y') %>. O pedido só é cancelado na 03 depois que a nota da 02 é autorizada.
+    Pedido com itens de mais de um local não passa sozinho. Para testar, use <strong>Criar sem emitir</strong>: a nota fica pendente no Tiny da 02 para você conferir.
+    <% if info['refreshed_at'] %>Última verificação em <%= l(Time.zone.parse(info['refreshed_at']), format: '%d/%m/%Y %H:%M') %>.<% end %>
+    <% if info['last_error'].present? %><br><span class="tiny-transfer__error"><%= info['last_error'] %></span><% end %>
+    <% if info['reimported'].present? %>
+      <br><span class="tiny-transfer__error">Já passaram para a 02, mas há outro pedido aberto na 03 (cancele lá): <%= info['reimported'].join(', ') %></span>
+    <% end %>
+    <% if info['missing_in_source'].present? %>
+      <br><span class="tiny-transfer__error">Na Shopify são da Belvedere, mas não achei no Tiny da 03: <%= info['missing_in_source'].join(', ') %></span>
+    <% end %>
+  </p>
+  <% if source %>
+    <details class="custom-automations-history__empty">
+      <summary>Webhook do Tiny (passa o pedido logo que ele cai, sem esperar a rodada de 10 minutos)</summary>
+      No Tiny da 03, cadastre este endereço nos avisos de pedido: <code><%= tiny_webhook_url(token: source.signed_id(purpose: Webhooks::TinyController::PURPOSE)) %></code>
+    </details>
+  <% end %>
+  <% if orders.empty? %>
+    <p class="custom-automations-history__empty">Nenhum pedido da Belvedere encontrado ainda.</p>
+  <% else %>
+    <div class="custom-automations-table-wrap">
+      <table class="crm-table">
+        <thead><tr><th>Pedido</th><th>Cliente</th><th class="text-right">Valor</th><th>Itens</th><th>Tiny da 03</th><th>Tiny da 02</th><th>Situação</th><th></th></tr></thead>
+        <tbody>
+          <% orders.each do |o| %>
+            <tr>
+              <td><%= o.shopify_order_name %><br><small><%= o.order_date && l(o.order_date, format: '%d/%m/%Y') %></small></td>
+              <td><%= o.customer_name %></td>
+              <td class="text-right"><%= number_to_currency(o.total, unit: 'R$ ', separator: ',', delimiter: '.') %></td>
+              <td><small><% o.items.each do |i| %><%= i['quantity'] %> × <%= i['sku'] %><br><% end %></small></td>
+              <td><%= o.source_order_number %><% if o.source_cancelled_at %><br><small>cancelado</small><% end %></td>
+              <td><%= o.target_order_number.presence || '—' %><% if o.note_id %><br><small>nota <%= o.note_number.presence || "id #{o.note_id}" %></small><% end %></td>
+              <td><span class="crm-tag crm-tag--<%= o.tag_class %>"><%= o.status_label %></span>
+                <% if o.error_message.present? %><br><small class="tiny-transfer__error"><%= o.error_message %></small><% end %></td>
+              <td class="text-right">
+                <% if o.runnable? %>
+                  <%= button_to o.status == 'review' ? 'Emitir e concluir' : 'Passar para a 02', run_tiny_store_order_path(o), class: 'crm-btn crm-btn--primary',
+                                onclick: "return confirm('Emitir a nota na 02 e cancelar o pedido na 03?')" %>
+                  <% if o.note_id.nil? %>
+                    <%= button_to 'Criar sem emitir', run_tiny_store_order_path(o, review: '1'), class: 'crm-btn crm-btn--secondary' %>
+                  <% end %>
+                <% end %>
+                <% if o.ignorable? %>
+                  <%= button_to o.status == 'ignored' ? 'Voltar para a lista' : 'Ignorar', ignore_tiny_store_order_path(o), class: 'crm-btn crm-btn--secondary' %>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</div>

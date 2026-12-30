@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_28_120100) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_30_120100) do
   create_schema "_heroku"
 
   # These are extensions that must be enabled in order to support this database
@@ -1338,6 +1338,34 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_28_120100) do
     t.index ["tiny_account_id"], name: "index_tiny_entry_notes_on_tiny_account_id"
   end
 
+  create_table "tiny_store_orders", force: :cascade do |t|
+    t.bigint "client_id", null: false
+    t.string "source_order_id", null: false
+    t.string "source_order_number"
+    t.string "shopify_order_id", null: false
+    t.string "shopify_order_name"
+    t.date "order_date"
+    t.string "customer_name"
+    t.decimal "total", precision: 12, scale: 2
+    t.jsonb "items", default: [], null: false
+    t.string "status", default: "waiting", null: false
+    t.boolean "review", default: false, null: false
+    t.integer "attempts", default: 0, null: false
+    t.datetime "step_started_at"
+    t.string "target_order_id"
+    t.string "target_order_number"
+    t.string "note_id"
+    t.string "note_number"
+    t.string "access_key"
+    t.datetime "source_cancelled_at"
+    t.datetime "stock_posted_at"
+    t.text "error_message"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["client_id", "shopify_order_id"], name: "index_tiny_store_orders_on_client_id_and_shopify_order_id", unique: true
+    t.index ["client_id"], name: "index_tiny_store_orders_on_client_id"
+  end
+
   create_table "tiny_transfers", force: :cascade do |t|
     t.bigint "client_id", null: false
     t.string "tiny_order_id", null: false
@@ -1609,6 +1637,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_28_120100) do
   add_foreign_key "tiny_entry_notes", "clients"
   add_foreign_key "tiny_entry_notes", "tiny_accounts"
   add_foreign_key "tiny_entry_notes", "tiny_accounts", column: "source_account_id"
+  add_foreign_key "tiny_store_orders", "clients"
   add_foreign_key "tiny_transfers", "clients"
   add_foreign_key "users", "clients"
   add_foreign_key "users", "profiles"

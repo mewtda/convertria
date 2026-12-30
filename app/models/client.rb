@@ -38,6 +38,7 @@ class Client < ApplicationRecord
   has_many :tiny_transfers, dependent: :delete_all
   has_many :tiny_entry_notes, dependent: :delete_all
   has_many :tiny_branch_orders, dependent: :delete_all
+  has_many :tiny_store_orders, dependent: :delete_all
   has_many :shopify_proxy_calls, dependent: :delete_all
   has_many :custom_automation_settings, dependent: :delete_all
   has_many :pre_sale_variants, dependent: :destroy
@@ -166,7 +167,7 @@ class Client < ApplicationRecord
 
   # Módulos do app próprio da loja no admin da Shopify (Shopify::AppController). Cada cliente liga os seus.
   SHOPIFY_APP_MODULES = { 'pre_venda' => 'Pré-venda', 'de_volta_ao_estoque' => 'De volta ao estoque',
-                          'notas_entrada' => 'Notas de Entrada', 'pedidos_filial' => 'Venda entre filiais',
+                          'notas_entrada' => 'Notas de Entrada',
                           'mushrooms' => 'Mushrooms', 'tabela_medidas' => 'Tabela de medidas',
                           'favoritos' => 'Favoritos', 'imagens_variacao' => 'Imagens por variação',
                           'variantes_colecao' => 'Variantes na coleção', 'frete' => 'Frete' }.freeze
