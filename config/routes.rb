@@ -174,6 +174,7 @@ Rails.application.routes.draw do
     post 'size_chart/recommend', to: 'size_chart#recommend'
     post 'size_chart/select',    to: 'size_chart#pick'
     post 'frete/cotacao',        to: 'shipping#quote'
+    get  'store_availability',   to: 'store_availability#show'
     post 'wishlist/sync',        to: 'wishlist#sync'
     post 'wishlist/event',       to: 'wishlist#event'
     get  'back_in_stock/config', to: 'back_in_stock#show_config'
@@ -288,6 +289,8 @@ Rails.application.routes.draw do
         post :ignore
       end
     end
+
+    patch 'custom-automations/disponibilidade-em-loja', to: 'store_availability_settings#update', as: :store_availability_settings
 
     resources :custom_automations, path: 'custom-automations', only: [:index, :new, :create, :show] do
       collection do

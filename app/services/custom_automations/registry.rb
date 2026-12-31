@@ -117,6 +117,20 @@ module CustomAutomations
         status_partial: 'custom_automations/routines/tiny_store_orders_status',
         client_keys: %w[fernandafarah]
       },
+      # Sem rotina agendada: o tema da loja (snippets/ff-disponibilidade-loja.liquid) consulta o Widget::StoreAvailabilityController.
+      'store_availability' => {
+        title: 'Consultar Disponibilidade em loja',
+        tab_label: 'Disponibilidade em loja',
+        description: 'Na página de produto, abaixo do botão de comprar, a cliente abre "Consultar disponibilidade em loja", vê se a ' \
+                     'peça está na loja física e chama a loja no WhatsApp com a mensagem pronta. A quantidade nunca aparece.',
+        icon: 'fa-solid fa-location-dot',
+        toggleable: true,
+        enabled_by_default: true,
+        toggle_off_confirm: 'Desligar? "Consultar disponibilidade em loja" some das páginas de produto em até 2 minutos.',
+        options: { location_id: '111351529781' },
+        status_partial: 'custom_automations/routines/store_availability_status',
+        client_keys: %w[fernandafarah]
+      },
       # Sem rotina agendada: é a ponte que o portal da Mushin usa para criar os cupons (ShopifyProxy). A chave desliga.
       # Também fica no app Shopify (módulo mushrooms).
       'mushrooms_portal' => {
@@ -128,6 +142,7 @@ module CustomAutomations
         icon: 'fa-solid fa-ticket',
         toggleable: true,
         enabled_by_default: true,
+        toggle_off_confirm: 'Desligar? O portal deixa de conseguir criar cupons até ligar de novo.',
         status_partial: 'custom_automations/routines/mushrooms_portal_status',
         client_keys: %w[mushin]
       }

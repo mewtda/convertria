@@ -45,7 +45,7 @@
             <% if routine[:toggleable] %>
               <%= button_to routine_on ? 'Desligar' : 'Ligar', toggle_routine_custom_automations_path(kind: @current_tab),
                             class: "crm-btn #{routine_on ? 'crm-btn--secondary' : 'crm-btn--primary'} automations-card__cta",
-                            onclick: routine_on ? "return confirm('Desligar? O portal deixa de conseguir criar cupons até ligar de novo.')" : nil %>
+                            onclick: (routine_on && routine[:toggle_off_confirm]) ? "return confirm(#{routine[:toggle_off_confirm].to_json})" : nil %>
             <% end %>
           <% elsif routine[:configurable] %>
             <%= link_to 'Configurar', edit_routine_custom_automations_path(kind: @current_tab),

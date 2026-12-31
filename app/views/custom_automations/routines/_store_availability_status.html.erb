@@ -1,0 +1,24 @@
+<% availability = CustomAutomations::StoreAvailability.new(@client) %>
+<% store = availability.store %>
+<% sync = CustomAutomationSetting.for(@client, CustomAutomations::StoreStockSync::KIND) %>
+<div class="crm-card custom-automations-history">
+  <h2 class="custom-automations-history__title">Dados da loja</h2>
+  <p class="custom-automations-history__empty">Aparecem na página de produto. O site atualiza em até 2 minutos.</p>
+  <% unless sync.enabled?(default: false) %>
+    <p class="custom-automations-history__empty tiny-transfer__error">
+      A rotina "Estoque Belvedere" está desligada: o saldo da loja na Shopify pode estar desatualizado e o site mostrar
+      "Disponível" para uma peça que já foi vendida na loja.
+    </p>
+  <% end %>
+  <%= form_with scope: :store, url: store_availability_settings_path, method: :patch, data: { turbo: false } do |form| %>
+    <% { store_name: 'Nome da loja', address: 'Endereço', map_url: 'Link do mapa', contact_name: 'Quem atende',
+         whatsapp: 'WhatsApp (com DDD)' }.each do |field, label| %>
+      <div class="users-form-page__field" style="max-width: 480px; margin-bottom: 14px;">
+        <%= form.label field, label, class: 'crm-label' %>
+        <%= form.text_field field, value: store[field.to_s], class: 'crm-input', maxlength: 200,
+                                   required: %i[store_name whatsapp].include?(field) %>
+      </div>
+    <% end %>
+    <%= form.submit 'Salvar', class: 'crm-btn crm-btn--primary' %>
+  <% end %>
+</div>
