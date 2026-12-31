@@ -3,7 +3,7 @@ module Shopify
   # do produto, que a Shopify limita (429) quando consultamos muitos produtos seguidos.
   # Devolve { id => produto | nil }; nil = o produto não existe mais na loja.
   class ProductsByIds
-    BATCH_SIZE = 15 # mantém o custo estimado da consulta abaixo do teto de 1000 pontos
+    BATCH_SIZE = 10 # mantém o custo estimado da consulta abaixo do teto de 1000 pontos
     VARIANTS_LIMIT = 50
 
     def initialize(client, shopify: nil)
@@ -30,7 +30,13 @@ module Shopify
             ... on Product {
               legacyResourceId handle title status onlineStoreUrl
               featuredImage { url }
-              variants(first: #{VARIANTS_LIMIT}) { nodes { legacyResourceId title availableForSale image { url } } }
+              variants(first: #{VARIANTS_LIMIT}) {
+                nodes {
+                  legacyResourceId title availableForSale inventoryPolicy sellableOnlineQuantity
+                  inventoryItem { tracked }
+                  image { url }
+                }
+              }
             }
           }
         }
@@ -55,9 +61,18 @@ module Shopify
       {
         'id' => variant['legacyResourceId'].to_i,
         'title' => variant['title'],
-        'available' => variant['availableForSale'] == true,
+        'available' => available_online?(variant),
         'featured_image' => ({ 'src' => variant.dig('image', 'url') } if variant.dig('image', 'url'))
       }
+    end
+
+    # availableForSale também é true quando a peça só tem saldo num local que não vende pelo site (loja física),
+    # e o site segue mostrando "esgotado". Por isso vale o saldo vendável online, menos para quem vende sem estoque.
+    def available_online?(variant)
+      return false unless variant['availableForSale'] == true
+      return true if variant['inventoryPolicy'] == 'CONTINUE' || variant.dig('inventoryItem', 'tracked') == false
+
+      variant['sellableOnlineQuantity'].to_i.positive?
     end
   end
 end
