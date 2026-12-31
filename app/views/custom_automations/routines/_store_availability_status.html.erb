@@ -1,15 +1,8 @@
 <% availability = CustomAutomations::StoreAvailability.new(@client) %>
 <% store = availability.store %>
-<% sync = CustomAutomationSetting.for(@client, CustomAutomations::StoreStockSync::KIND) %>
 <div class="crm-card custom-automations-history">
   <h2 class="custom-automations-history__title">Dados da loja</h2>
-  <p class="custom-automations-history__empty">Aparecem na página de produto. O site atualiza em até 2 minutos.</p>
-  <% unless sync.enabled?(default: false) %>
-    <p class="custom-automations-history__empty tiny-transfer__error">
-      A rotina "Estoque Belvedere" está desligada: o saldo da loja na Shopify pode estar desatualizado e o site mostrar
-      "Disponível" para uma peça que já foi vendida na loja.
-    </p>
-  <% end %>
+  <p class="custom-automations-history__empty">Aparecem na página de produto. A disponibilidade vem do inventário do local Belvedere na Shopify. O site atualiza em até 2 minutos.</p>
   <%= form_with scope: :store, url: store_availability_settings_path, method: :patch, data: { turbo: false } do |form| %>
     <% { store_name: 'Nome da loja', address: 'Endereço', map_url: 'Link do mapa', contact_name: 'Quem atende',
          whatsapp: 'WhatsApp (com DDD)' }.each do |field, label| %>
