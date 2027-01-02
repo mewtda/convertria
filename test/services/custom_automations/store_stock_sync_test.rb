@@ -19,11 +19,16 @@ class CustomAutomations::StoreStockSyncTest < ActiveSupport::TestCase
     def query(graphql, variables: nil)
       if graphql.include?('inventorySetQuantities')
         input = variables[:input]
-        raise 'compare' unless input[:ignoreCompareQuantity] && input[:name] == 'available'
+        raise 'name' unless input[:name] == 'available'
+        raise 'legacy compare' if input.key?(:ignoreCompareQuantity)
+        raise 'compare' unless input[:quantities].all? { |q| q.key?(:changeFromQuantity) && q[:changeFromQuantity].nil? }
+        raise 'idempotent' unless graphql.include?('@idempotent(key: $key)') && variables[:key].present?
 
         @sets.concat(input[:quantities].map { |q| [q[:inventoryItemId], q[:locationId], q[:quantity]] })
         { 'inventorySetQuantities' => { 'userErrors' => @errors } }
       elsif graphql.include?('inventoryActivate')
+        raise 'idempotent' unless graphql.include?('@idempotent(key: $key)') && variables[:key].present?
+
         @activations << [variables[:item], variables[:location], variables[:available]]
         { 'inventoryActivate' => { 'userErrors' => [] } }
       else

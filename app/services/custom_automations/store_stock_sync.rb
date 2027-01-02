@@ -168,32 +168,37 @@ module CustomAutomations
     GRAPHQL
 
     SET_QUANTITIES = <<~GRAPHQL.freeze
-      mutation($input: InventorySetQuantitiesInput!) {
-        inventorySetQuantities(input: $input) { userErrors { field message } }
+      mutation($input: InventorySetQuantitiesInput!, $key: String!) {
+        inventorySetQuantities(input: $input) @idempotent(key: $key) { userErrors { field message } }
       }
     GRAPHQL
 
     ACTIVATE = <<~GRAPHQL.freeze
-      mutation($item: ID!, $location: ID!, $available: Int) {
-        inventoryActivate(inventoryItemId: $item, locationId: $location, available: $available) { userErrors { field message } }
+      mutation($item: ID!, $location: ID!, $available: Int, $key: String!) {
+        inventoryActivate(inventoryItemId: $item, locationId: $location, available: $available) @idempotent(key: $key) { userErrors { field message } }
       }
     GRAPHQL
 
+    # changeFromQuantity nulo = grava sem comparar com o saldo atual (o Tiny é a fonte da verdade). Ele e a chave
+    # @idempotent são obrigatórios a partir da API 2026-04.
     # Item que ainda não está no local entra já com o saldo (inventoryActivate); o resto vai em lotes de saldo exato.
     def push(rows)
       updated = []
       inactive, active = rows.partition { |_sku, variant, _quantity| variant[:available].nil? }
       inactive.each do |sku, variant, quantity|
-        errors = shopify.query(ACTIVATE, variables: { item: variant[:item_id], location: @location_id, available: quantity })
+        errors = shopify.query(ACTIVATE, variables: { item: variant[:item_id], location: @location_id, available: quantity,
+                                                       key: SecureRandom.uuid })
                         .dig('inventoryActivate', 'userErrors')
         record_push(updated, [[sku, variant, quantity]], errors)
       rescue StandardError => e
         @failures << { 'sku' => sku, 'error' => "Shopify: #{e.message.truncate(200)}" }
       end
       active.each_slice(SHOPIFY_BATCH) do |batch|
-        input = { name: 'available', reason: 'correction', ignoreCompareQuantity: true,
-                  quantities: batch.map { |_sku, variant, quantity| { inventoryItemId: variant[:item_id], locationId: @location_id, quantity: } } }
-        errors = shopify.query(SET_QUANTITIES, variables: { input: }).dig('inventorySetQuantities', 'userErrors')
+        quantities = batch.map do |_sku, variant, quantity|
+          { inventoryItemId: variant[:item_id], locationId: @location_id, quantity:, changeFromQuantity: nil }
+        end
+        input = { name: 'available', reason: 'correction', quantities: }
+        errors = shopify.query(SET_QUANTITIES, variables: { input:, key: SecureRandom.uuid }).dig('inventorySetQuantities', 'userErrors')
         record_push(updated, batch, errors)
       rescue StandardError => e
         batch.each { |sku, _, _| @failures << { 'sku' => sku, 'error' => "Shopify: #{e.message.truncate(200)}" } }

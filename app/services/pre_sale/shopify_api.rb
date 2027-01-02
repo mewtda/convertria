@@ -61,12 +61,14 @@ module PreSale
         GQL
       end
       unless variant[:available].key?(location_id)
-        mutate(<<~GQL, { item: variant[:inventory_item_id], location: location_id }, 'inventoryActivate')
-          mutation($item: ID!, $location: ID!) { inventoryActivate(inventoryItemId: $item, locationId: $location) { userErrors { field message } } }
+        mutate(<<~GQL, { item: variant[:inventory_item_id], location: location_id, key: SecureRandom.uuid }, 'inventoryActivate')
+          mutation($item: ID!, $location: ID!, $key: String!) { inventoryActivate(inventoryItemId: $item, locationId: $location) @idempotent(key: $key) { userErrors { field message } } }
         GQL
       end
-      mutate(<<~GQL, { input: { name: 'available', reason: 'correction', changes: [{ delta:, inventoryItemId: variant[:inventory_item_id], locationId: location_id }] } }, 'inventoryAdjustQuantities')
-        mutation($input: InventoryAdjustQuantitiesInput!) { inventoryAdjustQuantities(input: $input) { userErrors { field message } } }
+      # changeFromQuantity nulo = soma sem comparar com o saldo atual; ele e a chave @idempotent são obrigatórios na API 2026-04+.
+      change = { delta:, inventoryItemId: variant[:inventory_item_id], locationId: location_id, changeFromQuantity: nil }
+      mutate(<<~GQL, { input: { name: 'available', reason: 'correction', changes: [change] }, key: SecureRandom.uuid }, 'inventoryAdjustQuantities')
+        mutation($input: InventoryAdjustQuantitiesInput!, $key: String!) { inventoryAdjustQuantities(input: $input) @idempotent(key: $key) { userErrors { field message } } }
       GQL
     end
 

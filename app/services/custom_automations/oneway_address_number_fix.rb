@@ -170,11 +170,13 @@ module CustomAutomations
 
     class ShopifyGateway
       PAGE_SIZE = 100
+      # Desde a 2026-10 o orderUpdate recalcula o imposto quando o endereço muda; versão fixa para já valer a regra nova.
+      API_VERSION = '2026-10'.freeze
 
       def initialize(client)
         session = ShopifyAPI::Auth::Session.new(shop: client.shopify_shop_url,
                                                 access_token: client.shopify_access_token)
-        @api = ShopifyAPI::Clients::Rest::Admin.new(session: session)
+        @api = ShopifyAPI::Clients::Rest::Admin.new(session: session, api_version: API_VERSION)
       end
 
       def unfulfilled_orders_since(since)
